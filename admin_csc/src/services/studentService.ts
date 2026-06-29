@@ -1,0 +1,117 @@
+import type { Student } from '../types';
+
+const API_BASE_URL = '/api';
+
+export interface PaginatedStudents {
+  data: Student[];
+  current_page: number;
+  last_page: number;
+  total: number;
+}
+
+export const studentService = {
+  /**
+   * Fetch students from the backend database with pagination and search.
+   */
+  async getStudents(
+    page: number = 1, 
+    search: string = '', 
+    category: string = 'All', 
+    signal?: AbortSignal
+  ): Promise<PaginatedStudents> {
+    const query = new URLSearchParams({ page: page.toString() });
+    if (search.trim()) query.append('search', search);
+    if (category !== 'All') query.append('category', category);
+
+    const response = await fetch(`${API_BASE_URL}/students?${query.toString()}`, { signal });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch students: ${response.statusText}`);
+    }
+    const json = await response.json();
+    
+    // Laravel paginate returns { data: [...], current_page: 1, ... }
+    const rawData = json.data || [];
+    
+    const students = rawData.map((item: any) => ({
+      id: item.id.toString(),
+      code: item.student_code,
+      name: `${item.first_name} ${item.last_name}`,
+      type: item.category,
+      schoolCollegeCompany: item.category === 'School' || item.category === 'College' 
+        ? item.school_college_name 
+        : item.company_name,
+      detail: item.category === 'School' || item.category === 'College' 
+        ? item.standard 
+        : item.manager_name,
+      mobile: item.mobile,
+      package: item.package ? item.package.package_name : 'No Package',
+      status: item.status || 'Active'
+    }));
+
+    return {
+      data: students,
+      current_page: json.current_page || 1,
+      last_page: json.last_page || 1,
+      total: json.total || 0
+    };
+  },
+
+  /**
+   * Fetch a single student's complete profile by ID.
+   */
+  async getStudentById(id: string | number, signal?: AbortSignal): Promise<any> {
+    const response = await fetch(`${API_BASE_URL}/students/${id}`, { signal });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch student profile: ${response.statusText}`);
+    }
+    return await response.json();
+  },
+
+  /**
+   * Update an existing student's core profile fields.
+   */
+  async updateStudent(id: string | number, payload: any): Promise<any> {
+    const response = await fetch(`${API_BASE_URL}/students/${id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to update student: ${response.statusText}`);
+    }
+    return await response.json();
+  },
+
+  /**
+   * Create a new student (Supports FormData for files)
+   */
+  async createStudent(payload: FormData | any): Promise<any> {
+    const isFormData = payload instanceof FormData;
+    
+    const headers: any = {
+      'Accept': 'application/json'
+    };
+    
+    // Do NOT set Content-Type for FormData, fetch does it automatically with boundaries
+    if (!isFormData) {
+      headers['Content-Type'] = 'application/json';
+    }
+
+    const response = await fetch(`${API_BASE_URL}/students`, {
+      method: 'POST',
+      headers,
+      body: isFormData ? payload : JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || `Failed to create student: ${response.statusText}`);
+    }
+    
+    return await response.json();
+  }
+};

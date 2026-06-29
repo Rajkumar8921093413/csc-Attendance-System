@@ -1,0 +1,103 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Package;
+use Illuminate\Http\Request;
+
+class PackageController extends Controller
+{
+    /**
+     * Display a listing of packages with their bundled courses.
+     */
+    public function index()
+    {
+        $packages = Package::with('courses')->orderBy('id', 'asc')->get();
+        return response()->json($packages);
+    }
+
+    /**
+     * Store a newly created package in storage.
+     */
+    public function store(Request $request)
+    {
+        $validated = $request->validate([
+            'package_name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'original_amount' => 'required|numeric|min:0',
+            'discount_amount' => 'required|numeric|min:0',
+            'final_amount' => 'required|numeric|min:0',
+            'duration_months' => 'required|integer|min:1',
+            'daily_hours' => 'required|numeric|min:0.5',
+            'status' => 'required|string|in:active,inactive',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'exists:courses,id'
+        ]);
+
+        $package = Package::create([
+            'package_name' => $validated['package_name'],
+            'description' => $validated['description'] ?? null,
+            'original_amount' => $validated['original_amount'],
+            'discount_amount' => $validated['discount_amount'],
+            'final_amount' => $validated['final_amount'],
+            'duration_months' => $validated['duration_months'],
+            'daily_hours' => $validated['daily_hours'],
+            'status' => $validated['status'] ?? 'active'
+        ]);
+
+        if (!empty($validated['course_ids'])) {
+            $package->courses()->sync($validated['course_ids']);
+        }
+
+        return response()->json($package->load('courses'), 201);
+    }
+
+    /**
+     * Display the specified package.
+     */
+    public function show($id)
+    {
+        $package = Package::with('courses')->findOrFail($id);
+        return response()->json($package);
+    }
+
+    /**
+     * Update the specified package in storage.
+     */
+    public function update(Request $request, $id)
+    {
+        $package = Package::findOrFail($id);
+
+        $validated = $request->validate([
+            'package_name' => 'required|string|max:255',
+            'description' => 'nullable|string',
+            'original_amount' => 'required|numeric|min:0',
+            'discount_amount' => 'required|numeric|min:0',
+            'final_amount' => 'required|numeric|min:0',
+            'duration_months' => 'required|integer|min:1',
+            'daily_hours' => 'required|numeric|min:0.5',
+            'status' => 'required|string|in:active,inactive',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'exists:courses,id'
+        ]);
+
+        $package->update([
+            'package_name' => $validated['package_name'],
+            'description' => $validated['description'] ?? null,
+            'original_amount' => $validated['original_amount'],
+            'discount_amount' => $validated['discount_amount'],
+            'final_amount' => $validated['final_amount'],
+            'duration_months' => $validated['duration_months'],
+            'daily_hours' => $validated['daily_hours'],
+            'status' => $validated['status']
+        ]);
+
+        if (isset($validated['course_ids'])) {
+            $package->courses()->sync($validated['course_ids']);
+        } else {
+            $package->courses()->sync([]);
+        }
+
+        return response()->json($package->load('courses'));
+    }
+}

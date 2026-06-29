@@ -1,0 +1,169 @@
+import type { StaffMember } from '../types';
+
+export const staffService = {
+  /**
+   * Fetch all staff members from the backend database.
+   */
+  async getStaff(signal?: AbortSignal): Promise<StaffMember[]> {
+    const response = await fetch('/api/staff', { signal });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch staff: ${response.statusText}`);
+    }
+    const data = await response.json();
+    if (!Array.isArray(data)) {
+      throw new Error('Invalid response format: expected array of staff.');
+    }
+    return data.map((item: any) => ({
+      id: item.id.toString(),
+      code: item.staff_code,
+      name: item.name,
+      email: item.email,
+      mobile: item.mobile,
+      gender: item.gender,
+      dob: item.dob ? new Date(item.dob).toISOString().split('T')[0] : '',
+      department: item.department,
+      designation: item.designation,
+      qualification: item.qualification,
+      experience: item.experience || '',
+      salary: Number(item.salary) || 0,
+      joining_date: item.joining_date ? new Date(item.joining_date).toISOString().split('T')[0] : '',
+      emergency_contact: item.emergency_contact,
+      address: item.address,
+      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive'
+    }));
+  },
+
+  /**
+   * Fetch detailed profile of a staff member, including batches and attendance.
+   */
+  async getStaffDetails(id: string, signal?: AbortSignal): Promise<StaffMember> {
+    const response = await fetch(`/api/staff/${id}`, { signal });
+    if (!response.ok) {
+      throw new Error(`Failed to fetch staff details: ${response.statusText}`);
+    }
+    const item = await response.json();
+    return {
+      id: item.id.toString(),
+      code: item.staff_code,
+      name: item.name,
+      email: item.email,
+      mobile: item.mobile,
+      gender: item.gender,
+      dob: item.dob ? new Date(item.dob).toISOString().split('T')[0] : '',
+      department: item.department,
+      designation: item.designation,
+      qualification: item.qualification,
+      experience: item.experience || '',
+      salary: Number(item.salary) || 0,
+      joining_date: item.joining_date ? new Date(item.joining_date).toISOString().split('T')[0] : '',
+      emergency_contact: item.emergency_contact,
+      address: item.address,
+      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+      batches: Array.isArray(item.batches) ? item.batches : [],
+      attendance: Array.isArray(item.attendance) ? item.attendance : []
+    };
+  },
+
+  /**
+   * Create a new staff member in the backend database.
+   */
+  async createStaff(payload: {
+    name: string;
+    email: string;
+    mobile: string;
+    gender: string;
+    dob: string;
+    department: string;
+    designation: string;
+    qualification: string;
+    experience?: string;
+    salary: number;
+    joining_date: string;
+    emergency_contact: string;
+    address: string;
+  }): Promise<StaffMember> {
+    const response = await fetch('/api/staff', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      const errData = await response.json();
+      throw new Error(errData.message || 'Failed to create staff member.');
+    }
+    const createdItem = await response.json();
+    return {
+      id: createdItem.id.toString(),
+      code: createdItem.staff_code,
+      name: createdItem.name,
+      email: createdItem.email,
+      mobile: createdItem.mobile,
+      gender: createdItem.gender,
+      dob: createdItem.dob ? new Date(createdItem.dob).toISOString().split('T')[0] : '',
+      department: createdItem.department,
+      designation: createdItem.designation,
+      qualification: createdItem.qualification,
+      experience: createdItem.experience || '',
+      salary: Number(createdItem.salary) || 0,
+      joining_date: createdItem.joining_date ? new Date(createdItem.joining_date).toISOString().split('T')[0] : '',
+      emergency_contact: createdItem.emergency_contact,
+      address: createdItem.address,
+      status: createdItem.status === 'active' || createdItem.status === 'Active' ? 'Active' : 'Inactive'
+    };
+  },
+
+  /**
+   * Update an existing staff member in the backend database.
+   */
+  async updateStaff(id: string, staffData: any): Promise<StaffMember> {
+    const response = await fetch(`/api/staff/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(staffData)
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.message || 'Failed to update staff member.');
+    }
+
+    const updatedItem = await response.json();
+    
+    // Map backend snake_case to frontend camelCase/interfaces
+    return {
+      id: updatedItem.id.toString(),
+      code: updatedItem.staff_code,
+      name: updatedItem.name,
+      email: updatedItem.email,
+      mobile: updatedItem.mobile,
+      gender: updatedItem.gender,
+      dob: updatedItem.dob ? new Date(updatedItem.dob).toISOString().split('T')[0] : '',
+      department: updatedItem.department,
+      designation: updatedItem.designation,
+      qualification: updatedItem.qualification,
+      experience: updatedItem.experience || '',
+      salary: Number(updatedItem.salary) || 0,
+      joining_date: updatedItem.joining_date ? new Date(updatedItem.joining_date).toISOString().split('T')[0] : '',
+      emergency_contact: updatedItem.emergency_contact,
+      address: updatedItem.address,
+      status: updatedItem.status === 'active' || updatedItem.status === 'Active' ? 'Active' : 'Inactive'
+    };
+  },
+
+  /**
+   * Update system access permissions for a specific staff member.
+   */
+  async updateStaffPermissions(id: string, permissions: Record<string, boolean>): Promise<{ success: boolean, message: string }> {
+    // Simulated API call for UI/UX demonstration purposes.
+    // In a full integration, this would PUT/POST to `/api/staff/${id}/permissions`
+    console.log(`Updating permissions for staff ${id}`, permissions);
+    return new Promise((resolve) => {
+      setTimeout(() => {
+        resolve({ success: true, message: 'Permissions successfully mapped to user role.' });
+      }, 800);
+    });
+  }
+};
+

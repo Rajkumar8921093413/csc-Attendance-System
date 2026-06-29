@@ -1,0 +1,470 @@
+import React, { useState, useEffect } from 'react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText } from 'lucide-react';
+import { studentService } from '../services/studentService';
+import { offerService } from '../services/offerService';
+import type { Offer } from '../types';
+
+interface StudentAddEditPageProps {
+  onBack: () => void;
+  packages: any[];
+  batches: any[];
+}
+
+const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, packages, batches }) => {
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Form State
+  const [formData, setFormData] = useState({
+    first_name: '',
+    last_name: '',
+    gender: 'Male',
+    dob: '',
+    mobile: '',
+    email: '',
+    category: 'College',
+    school_college_name: '',
+    standard: '',
+    company_name: '',
+    manager_name: '',
+    guardian_name: '',
+    guardian_occupation: '',
+    guardian_mobile: '',
+    father_name: '',
+    father_mobile: '',
+    temp_address: '',
+    perm_address: '',
+    remarks: '',
+    package_id: '',
+    batch_id: '',
+    offer_id: '',
+    enrollment_no_staff: '',
+    common_ent_no: ''
+  });
+
+  const [offers, setOffers] = useState<Offer[]>([]);
+
+  useEffect(() => {
+    const fetchOffers = async () => {
+      try {
+        const data = await offerService.getOffers();
+        setOffers(data.filter((offer: Offer) => offer.status === 'Active'));
+      } catch (err) {
+        console.error('Failed to load offers', err);
+      }
+    };
+    fetchOffers();
+  }, []);
+
+  const getEnrollmentPrefix = () => {
+    const d = new Date();
+    const yy = d.getFullYear().toString().slice(-2);
+    const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+    
+    let offerInitial = 'N';
+    if (formData.offer_id) {
+      const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
+      if (selectedOffer && selectedOffer.offer_name) {
+        offerInitial = selectedOffer.offer_name.charAt(0).toUpperCase();
+      }
+    }
+    
+    return `${yy}${mm}${offerInitial}`;
+  };
+
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [documentFiles, setDocumentFiles] = useState<{ file: File; name: string }[]>([]);
+  const [siblings, setSiblings] = useState<any[]>([]);
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
+    const { name, value } = e.target;
+    setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      setPhotoFile(e.target.files[0]);
+    }
+  };
+
+  const addSibling = () => {
+    setSiblings([...siblings, { sibling_name: '', relationship: '', dob: '', category: 'School', school_company: '', standard: '', manager_name: '', mobile: '' }]);
+  };
+
+  const updateSibling = (index: number, field: string, value: string) => {
+    const newSiblings = [...siblings];
+    newSiblings[index][field] = value;
+    setSiblings(newSiblings);
+  };
+
+  const removeSibling = (index: number) => {
+    setSiblings(siblings.filter((_, i) => i !== index));
+  };
+
+  const addDocument = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files).map(file => ({
+        file,
+        name: file.name
+      }));
+      setDocumentFiles([...documentFiles, ...newFiles]);
+    }
+  };
+
+  const removeDocument = (index: number) => {
+    setDocumentFiles(documentFiles.filter((_, i) => i !== index));
+  };
+
+  const updateDocumentName = (index: number, newName: string) => {
+    const updated = [...documentFiles];
+    updated[index].name = newName;
+    setDocumentFiles(updated);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    setError(null);
+
+    try {
+      const payload = new FormData();
+      
+      // Append standard fields (exclude our custom UI fields for enrollment)
+      Object.entries(formData).forEach(([key, value]) => {
+        if (value && key !== 'enrollment_no_staff') {
+          payload.append(key, value as string);
+        }
+      });
+
+      if (formData.enrollment_no_staff) {
+        payload.append('enrollment_no', getEnrollmentPrefix() + formData.enrollment_no_staff);
+      }
+
+      if (photoFile) {
+        payload.append('photo', photoFile);
+      }
+
+      if (siblings.length > 0) {
+        payload.append('siblings', JSON.stringify(siblings));
+      }
+
+      documentFiles.forEach((doc, i) => {
+        payload.append('documents[]', doc.file);
+        payload.append(`document_names[${i}]`, doc.name);
+      });
+
+      await studentService.createStudent(payload);
+      onBack(); // Return to list on success
+    } catch (err: any) {
+      setError(err.message || 'Failed to create student');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fade-in" style={{ paddingBottom: '40px', maxWidth: '1000px', margin: '0 auto' }}>
+      
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
+        <button className="btn-secondary" onClick={onBack} style={{ padding: '8px' }}>
+          <ArrowLeft size={20} />
+        </button>
+        <div>
+          <h2 className="page-title">Add New Student</h2>
+          <p className="page-subtitle">Register a new student and enroll them in a batch.</p>
+        </div>
+      </div>
+
+      {error && (
+        <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+          {error}
+        </div>
+      )}
+
+      <form onSubmit={handleSubmit}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          
+          {/* Personal Details Card */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
+              <User size={20} />
+              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Personal Details</h3>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="form-group">
+                <label>First Name <span style={{color: 'red'}}>*</span></label>
+                <input type="text" className="glass-input" name="first_name" required value={formData.first_name} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Last Name <span style={{color: 'red'}}>*</span></label>
+                <input type="text" className="glass-input" name="last_name" required value={formData.last_name} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Gender</label>
+                <select className="glass-input" name="gender" value={formData.gender} onChange={handleChange}>
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Date of Birth <span style={{color: 'red'}}>*</span></label>
+                <input type="date" className="glass-input" name="dob" required value={formData.dob} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Mobile Number <span style={{color: 'red'}}>*</span></label>
+                <input type="text" className="glass-input" name="mobile" required value={formData.mobile} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Email Address</label>
+                <input type="email" className="glass-input" name="email" value={formData.email} onChange={handleChange} />
+              </div>
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Student Photo</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                    <Upload size={16} /> Upload Photo
+                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
+                  </label>
+                  {photoFile && <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>{photoFile.name}</span>}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Education & Category */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
+              <BookOpen size={20} />
+              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Category & Education</h3>
+            </div>
+            
+            <div className="form-group" style={{ marginBottom: '16px' }}>
+              <label>Student Category</label>
+              <select className="glass-input" name="category" value={formData.category} onChange={handleChange}>
+                <option value="School">School Student</option>
+                <option value="College">College Student</option>
+                <option value="Employee">Employee / Working</option>
+                <option value="Other">Other</option>
+              </select>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              {(formData.category === 'School' || formData.category === 'College') && (
+                <>
+                  <div className="form-group">
+                    <label>{formData.category} Name</label>
+                    <input type="text" className="glass-input" name="school_college_name" value={formData.school_college_name} onChange={handleChange} />
+                  </div>
+                  <div className="form-group">
+                    <label>{formData.category === 'School' ? 'Standard / Grade' : 'Department / Year'}</label>
+                    <input type="text" className="glass-input" name="standard" value={formData.standard} onChange={handleChange} />
+                  </div>
+                </>
+              )}
+
+              {formData.category === 'Employee' && (
+                <>
+                  <div className="form-group">
+                    <label>Company Name</label>
+                    <input type="text" className="glass-input" name="company_name" value={formData.company_name} onChange={handleChange} />
+                  </div>
+                  <div className="form-group">
+                    <label>Manager Name</label>
+                    <input type="text" className="glass-input" name="manager_name" value={formData.manager_name} onChange={handleChange} />
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Academic / Enrollment Selection */}
+          <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
+              <FileText size={20} />
+              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Enrollment Configuration</h3>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+              <div className="form-group">
+                <label>Select Package / Course</label>
+                <select className="glass-input" name="package_id" value={formData.package_id} onChange={handleChange}>
+                  <option value="">-- None (Lead only) --</option>
+                  {packages.map(p => (
+                    <option key={p.id} value={p.id}>{p.package_name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="form-group">
+                <label>Assign to Batch (Optional)</label>
+                <select className="glass-input" name="batch_id" value={formData.batch_id} onChange={handleChange}>
+                  <option value="">-- Do not assign yet --</option>
+                  {batches.map(b => (
+                    <option key={b.id} value={b.id}>{b.batch_name} ({b.start_time} - {b.end_time})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+              <div className="form-group">
+                <label>Select Offer</label>
+                <select className="glass-input" name="offer_id" value={formData.offer_id} onChange={handleChange}>
+                  <option value="">-- No Offer --</option>
+                  {offers.map(o => (
+                    <option key={o.id} value={o.id}>{o.offer_name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group">
+                <label>Enrollment No (Staff 4-digits)</label>
+                <div style={{ display: 'flex', alignItems: 'center' }}>
+                  <span style={{ padding: '0 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-glass)', borderRight: 'none', borderRadius: '8px 0 0 8px', height: '42px', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
+                    {getEnrollmentPrefix()}
+                  </span>
+                  <input type="text" className="glass-input" style={{ borderRadius: '0 8px 8px 0' }} name="enrollment_no_staff" value={formData.enrollment_no_staff} onChange={handleChange} placeholder="e.g. 7526" maxLength={4} />
+                </div>
+              </div>
+              <div className="form-group">
+                <label>Common Ent No</label>
+                <input type="text" className="glass-input" name="common_ent_no" value={formData.common_ent_no} onChange={handleChange} placeholder="e.g. O127F260003" />
+              </div>
+            </div>
+          </div>
+
+          {/* Parents & Address */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
+              <Users size={20} />
+              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Parents & Guardian Details</h3>
+            </div>
+            
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="form-group">
+                <label>Father's Name</label>
+                <input type="text" className="glass-input" name="father_name" value={formData.father_name} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Father's Mobile</label>
+                <input type="text" className="glass-input" name="father_mobile" value={formData.father_mobile} onChange={handleChange} />
+              </div>
+              
+              <div className="form-group">
+                <label>Guardian Name</label>
+                <input type="text" className="glass-input" name="guardian_name" value={formData.guardian_name} onChange={handleChange} />
+              </div>
+              <div className="form-group">
+                <label>Guardian Occupation</label>
+                <input type="text" className="glass-input" name="guardian_occupation" value={formData.guardian_occupation} onChange={handleChange} />
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', margin: '24px 0 20px 0', color: 'var(--primary)' }}>
+              <MapPin size={20} />
+              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Addresses</h3>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="form-group">
+                <label>Temporary Address</label>
+                <textarea className="glass-input" name="temp_address" rows={3} value={formData.temp_address} onChange={handleChange}></textarea>
+              </div>
+              <div className="form-group">
+                <label>Permanent Address</label>
+                <textarea className="glass-input" name="perm_address" rows={3} value={formData.perm_address} onChange={handleChange}></textarea>
+              </div>
+            </div>
+          </div>
+
+          {/* Document Uploads */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
+                <Upload size={20} />
+                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Documents & Certificates</h3>
+              </div>
+              
+              <label className="btn-secondary" style={{ cursor: 'pointer', padding: '6px 12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Plus size={16} /> Add Documents
+                <input type="file" multiple style={{ display: 'none' }} onChange={addDocument} />
+              </label>
+            </div>
+            
+            {documentFiles.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', fontStyle: 'italic' }}>No documents uploaded yet.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                {documentFiles.map((doc, idx) => (
+                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                    <div className="form-group" style={{ margin: 0, flex: 1 }}>
+                      <input type="text" className="glass-input" value={doc.name} onChange={(e) => updateDocumentName(idx, e.target.value)} placeholder="Document Name (e.g. Aadhaar Card)" />
+                    </div>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '13px', width: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {doc.file.name}
+                    </div>
+                    <button type="button" onClick={() => removeDocument(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px' }}>
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Siblings */}
+          <div className="glass-panel" style={{ padding: '24px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
+                <Users size={20} />
+                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Siblings Details</h3>
+              </div>
+              <button type="button" className="btn-secondary" onClick={addSibling} style={{ padding: '6px 12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Plus size={16} /> Add Sibling
+              </button>
+            </div>
+            
+            {siblings.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', fontStyle: 'italic' }}>No sibling records added.</p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                {siblings.map((sib, idx) => (
+                  <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                      <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary)' }}>Sibling #{idx + 1}</h4>
+                      <button type="button" onClick={() => removeSibling(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0 }}>
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                      <input type="text" className="glass-input" placeholder="Sibling Name" value={sib.sibling_name} onChange={(e) => updateSibling(idx, 'sibling_name', e.target.value)} />
+                      <input type="text" className="glass-input" placeholder="Relationship (e.g. Brother)" value={sib.relationship || ''} onChange={(e) => updateSibling(idx, 'relationship', e.target.value)} />
+                      <select className="glass-input" value={sib.category} onChange={(e) => updateSibling(idx, 'category', e.target.value)}>
+                        <option value="School">School</option>
+                        <option value="College">College</option>
+                        <option value="Employee">Employee</option>
+                      </select>
+                      <input type="text" className="glass-input" placeholder="School/College/Company" value={sib.school_company} onChange={(e) => updateSibling(idx, 'school_company', e.target.value)} style={{ gridColumn: 'span 2' }} />
+                      <input type="text" className="glass-input" placeholder="Standard/Department" value={sib.standard} onChange={(e) => updateSibling(idx, 'standard', e.target.value)} />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
+            <button type="submit" className="btn-primary" disabled={isSubmitting} style={{ padding: '12px 32px', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Save size={20} />
+              {isSubmitting ? 'Saving Student...' : 'Save Student Record'}
+            </button>
+          </div>
+
+        </div>
+      </form>
+    </div>
+  );
+};
+
+export default StudentAddEditPage;

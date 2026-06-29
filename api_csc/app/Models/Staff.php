@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Staff extends Model
+{
+    use HasFactory;
+
+    // Explicitly define the table name because pluralized form might be different (staffs vs staff)
+    protected $table = 'staff';
+
+    protected $fillable = [
+        'staff_code',
+        'photo',
+        'name',
+        'gender',
+        'dob',
+        'department',
+        'designation',
+        'qualification',
+        'experience',
+        'mobile',
+        'email',
+        'salary',
+        'joining_date',
+        'address',
+        'emergency_contact',
+        'status',
+    ];
+
+    protected $casts = [
+        'dob' => 'date',
+        'joining_date' => 'date',
+        'salary' => 'decimal:2',
+    ];
+
+    /**
+     * Get the batches trained by this staff member.
+     */
+    public function batches()
+    {
+        return $this->hasMany(Batch::class, 'trainer_id');
+    }
+
+    /**
+     * Get the attendance records of this staff member.
+     */
+    public function attendance()
+    {
+        return $this->hasMany(StaffAttendance::class);
+    }
+}

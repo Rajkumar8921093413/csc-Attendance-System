@@ -1,0 +1,36 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Course extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'course_name',
+        'description',
+        'duration',
+        'total_hours',
+        'level',
+        'status',
+    ];
+
+    /**
+     * Get the topics for the course.
+     */
+    public function topics()
+    {
+        return $this->hasMany(CourseTopic::class);
+    }
+
+    /**
+     * Get the packages associated with the course.
+     */
+    public function packages()
+    {
+        return $this->belongsToMany(Package::class, 'package_courses');
+    }
+}

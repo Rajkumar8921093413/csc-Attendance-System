@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+class Student extends Model
+{
+    use HasFactory;
+
+    protected $fillable = [
+        'student_code',
+        'enrollment_no',
+        'common_ent_no',
+        'offer_id',
+        'photo',
+        'first_name',
+        'last_name',
+        'gender',
+        'dob',
+        'email',
+        'mobile',
+        'category',
+        'school_college_name',
+        'standard',
+        'company_name',
+        'manager_name',
+        'guardian_name',
+        'guardian_occupation',
+        'guardian_mobile',
+        'father_name',
+        'father_mobile',
+        'temp_address',
+        'perm_address',
+        'remarks',
+        'package_id',
+    ];
+
+    protected $casts = [
+        'dob' => 'date',
+    ];
+
+    /**
+     * Get the package of the student.
+     */
+    public function package()
+    {
+        return $this->belongsTo(Package::class);
+    }
+
+    /**
+     * Get the offer applied to the student.
+     */
+    public function offer()
+    {
+        return $this->belongsTo(Offer::class);
+    }
+
+    /**
+     * Get the documents for the student.
+     */
+    public function documents()
+    {
+        return $this->hasMany(StudentDocument::class);
+    }
+
+    /**
+     * Get the siblings of the student.
+     */
+    public function siblings()
+    {
+        return $this->hasMany(StudentSibling::class);
+    }
+
+    /**
+     * Get the attendance records of the student.
+     */
+    public function attendance()
+    {
+        return $this->hasMany(StudentAttendance::class);
+    }
+
+    /**
+     * Get the fees records of the student.
+     */
+    public function fees()
+    {
+        return $this->hasMany(Fee::class);
+    }
+
+    /**
+     * Get the batches associated with the student.
+     */
+    public function batches()
+    {
+        return $this->belongsToMany(Batch::class, 'batch_students');
+    }
+}

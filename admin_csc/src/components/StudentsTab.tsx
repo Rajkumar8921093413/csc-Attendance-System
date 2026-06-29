@@ -1,0 +1,183 @@
+import React, { useEffect, useRef } from 'react';
+import { Search, Plus, Users } from 'lucide-react';
+import type { Student, User } from '../types';
+
+interface StudentsTabProps {
+  students: Student[];
+  searchQuery: string;
+  setSearchQuery: (query: string) => void;
+  filterType: string;
+  setFilterType: (type: string) => void;
+  currentUser: User | null;
+  studentsLoading: boolean;
+  hasMoreStudents?: boolean;
+  loadMore?: () => void;
+  onStudentClick?: (id: string) => void;
+  onAddStudent: () => void;
+}
+
+const StudentsTab: React.FC<StudentsTabProps> = ({
+  students,
+  searchQuery,
+  setSearchQuery,
+  filterType,
+  setFilterType,
+  currentUser,
+  studentsLoading,
+  hasMoreStudents,
+  loadMore,
+  onStudentClick,
+  onAddStudent
+}) => {
+  const observerTarget = useRef<HTMLTableRowElement>(null);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries[0].isIntersecting && loadMore) {
+          loadMore();
+        }
+      },
+      { threshold: 1.0 }
+    );
+
+    if (observerTarget.current) {
+      observer.observe(observerTarget.current);
+    }
+
+    return () => {
+      if (observerTarget.current) {
+        observer.unobserve(observerTarget.current);
+      }
+    };
+  }, [observerTarget, loadMore]);
+
+  if (studentsLoading && students.length === 0) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="page-transition">
+      <div className="page-title-section">
+        <div>
+          <h1 className="page-title">Students Directory</h1>
+          <p className="page-subtitle">View, search, filter and manage admissions.</p>
+        </div>
+        {currentUser?.role === 'Admin' && (
+          <button 
+            className="tab-button active" 
+            onClick={onAddStudent} 
+            style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Plus size={16} /> New Admission
+          </button>
+        )}
+      </div>
+
+      {/* SEARCH & FILTERS */}
+      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <input 
+            type="text" 
+            placeholder="Search by student name or ID..." 
+            className="glass-input" 
+            style={{ width: '100%', paddingLeft: '38px' }}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+
+        <div style={{ display: 'flex', gap: '10px' }}>
+          <button className={`tab-button ${filterType === 'All' ? 'active' : ''}`} onClick={() => setFilterType('All')}>All Categories</button>
+          <button className={`tab-button ${filterType === 'School' ? 'active' : ''}`} onClick={() => setFilterType('School')}>School</button>
+          <button className={`tab-button ${filterType === 'College' ? 'active' : ''}`} onClick={() => setFilterType('College')}>College</button>
+          <button className={`tab-button ${filterType === 'Employee' ? 'active' : ''}`} onClick={() => setFilterType('Employee')}>Employee</button>
+        </div>
+      </div>
+
+      {/* STUDENTS TABLE */}
+      {students.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Users size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Students Enrolled</h3>
+          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
+            There are no student records in the database. Create your first student profile to begin tracking attendance, fees, and batch assignments.
+          </p>
+          {currentUser?.role === 'Admin' && (
+            <button className="tab-button active" onClick={onAddStudent} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Plus size={16} /> Create First Student
+            </button>
+          )}
+        </div>
+      ) : (
+      <div className="glass-panel" style={{ overflow: 'hidden' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+          <thead>
+            <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Student Code</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Full Name</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Category</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Institute/Company</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Sub Details</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Contact No</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Enrolled Package</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {students.map((stu) => (
+                <tr 
+                  key={stu.id} 
+                  style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s', cursor: 'pointer' }} 
+                  className="activity-row-tr"
+                  onClick={() => onStudentClick && onStudentClick(stu.id)}
+                >
+                  <td style={{ padding: '16px 20px', fontWeight: '700', color: 'var(--primary)' }}>{stu.code}</td>
+                  <td style={{ padding: '16px 20px', fontWeight: '600', color: 'var(--text-primary)' }}>{stu.name}</td>
+                  <td style={{ padding: '16px 20px' }}>
+                    <span style={{
+                      padding: '2px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600',
+                      backgroundColor: stu.type === 'School' ? 'rgba(236,72,153,0.1)' : stu.type === 'College' ? 'rgba(6,182,212,0.1)' : 'rgba(16,185,129,0.1)',
+                      color: stu.type === 'School' ? 'var(--secondary)' : stu.type === 'College' ? 'var(--accent-cyan)' : 'var(--success)'
+                    }}>
+                      {stu.type}
+                    </span>
+                  </td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{stu.schoolCollegeCompany}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-muted)' }}>{stu.detail}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{stu.mobile}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-primary)', fontWeight: '500' }}>{stu.package}</td>
+                  <td style={{ padding: '16px 20px' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--success)', fontWeight: '600', fontSize: '12px' }}>
+                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--success)' }}></span>
+                      {stu.status}
+                    </span>
+                  </td>
+                </tr>
+            ))}
+            {/* Infinite Scroll Observer Target */}
+            {hasMoreStudents && (
+              <tr ref={observerTarget}>
+                <td colSpan={8} style={{ padding: '16px', textAlign: 'center' }}>
+                  {studentsLoading ? (
+                    <div className="pulse-indicator" style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+                  ) : (
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Scroll for more...</span>
+                  )}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      )}
+    </div>
+  );
+};
+
+export default StudentsTab;

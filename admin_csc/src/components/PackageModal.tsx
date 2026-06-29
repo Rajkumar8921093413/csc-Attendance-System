@@ -1,0 +1,270 @@
+import React, { useState, useEffect } from 'react';
+import { X, Plus, Save } from 'lucide-react';
+import type { PackageItem, CourseItem } from '../types';
+
+interface PackageModalProps {
+  show: boolean;
+  editingPackage?: PackageItem | null;
+  courses: CourseItem[];
+  onClose: () => void;
+  onSubmit: (payload: {
+    package_name: string;
+    description: string;
+    original_amount: number;
+    discount_amount: number;
+    final_amount: number;
+    duration_months: number;
+    daily_hours: number;
+    status: string;
+    course_ids: number[];
+  }) => Promise<void>;
+  triggerToast: (message: string, type?: 'success' | 'info') => void;
+}
+
+const PackageModal: React.FC<PackageModalProps> = ({
+  show,
+  editingPackage,
+  courses,
+  onClose,
+  onSubmit,
+  triggerToast
+}) => {
+  const [packageName, setPackageName] = useState('');
+  const [description, setDescription] = useState('');
+  const [durationMonths, setDurationMonths] = useState<number>(3);
+  const [dailyHours, setDailyHours] = useState<number>(2);
+  const [originalAmount, setOriginalAmount] = useState<number>(0);
+  const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [status, setStatus] = useState('Active');
+  const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Derived final amount
+  const finalAmount = Math.max(0, originalAmount - discountAmount);
+
+  useEffect(() => {
+    if (show && editingPackage) {
+      setPackageName(editingPackage.package_name);
+      setDescription(editingPackage.description || '');
+      setDurationMonths(editingPackage.duration_months);
+      setDailyHours(editingPackage.daily_hours);
+      setOriginalAmount(editingPackage.original_amount);
+      setDiscountAmount(editingPackage.discount_amount);
+      setStatus(editingPackage.status);
+      setSelectedCourseIds(editingPackage.courses?.map(c => Number(c.id)) || []);
+    } else if (show && !editingPackage) {
+      setPackageName('');
+      setDescription('');
+      setDurationMonths(3);
+      setDailyHours(2);
+      setOriginalAmount(0);
+      setDiscountAmount(0);
+      setStatus('Active');
+      setSelectedCourseIds([]);
+    }
+  }, [show, editingPackage]);
+
+  if (!show) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!packageName.trim() || durationMonths <= 0 || dailyHours <= 0 || originalAmount < 0) {
+      triggerToast('Please fill in all required valid fields.', 'info');
+      return;
+    }
+    
+    if (selectedCourseIds.length === 0) {
+      triggerToast('Please select at least one course for the package.', 'info');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      await onSubmit({
+        package_name: packageName.trim(),
+        description: description.trim(),
+        original_amount: originalAmount,
+        discount_amount: discountAmount,
+        final_amount: finalAmount,
+        duration_months: durationMonths,
+        daily_hours: dailyHours,
+        status: status.toLowerCase(),
+        course_ids: selectedCourseIds
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const toggleCourseSelection = (courseId: number) => {
+    setSelectedCourseIds(prev => 
+      prev.includes(courseId) ? prev.filter(id => id !== courseId) : [...prev, courseId]
+    );
+  };
+
+  return (
+    <div className="forgot-overlay">
+      <div className="glass-panel page-transition" style={{ width: '560px', padding: '32px', maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="forgot-header">
+          <h3 className="forgot-title">{editingPackage ? 'Edit Package' : 'Create New Package'}</h3>
+          <button className="forgot-close" onClick={onClose}>
+            <X size={18} />
+          </button>
+        </div>
+
+        <p className="forgot-subtitle" style={{ marginBottom: '24px' }}>
+          Bundle multiple courses and configure the pricing structure.
+        </p>
+
+        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          
+          <div className="form-group">
+            <label className="form-label">Package Name <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+            <input 
+              type="text" 
+              className="glass-input" 
+              placeholder="e.g. Full Stack Masterclass"
+              value={packageName}
+              onChange={(e) => setPackageName(e.target.value)}
+              required
+            />
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Description</label>
+            <textarea 
+              className="glass-input" 
+              placeholder="Briefly describe what this package offers..."
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              rows={2}
+              style={{ resize: 'none' }}
+            />
+          </div>
+
+          {/* Pricing Row */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+            <div className="form-group">
+              <label className="form-label">Original Fee (₹) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+              <input 
+                type="number" 
+                className="glass-input" 
+                value={originalAmount || ''}
+                onChange={(e) => setOriginalAmount(Number(e.target.value))}
+                min="0"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Discount (₹)</label>
+              <input 
+                type="number" 
+                className="glass-input" 
+                value={discountAmount || ''}
+                onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                min="0"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label" style={{ color: 'var(--primary)' }}>Final Fee (₹)</label>
+              <div className="glass-input" style={{ background: 'rgba(56, 189, 248, 0.1)', borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: '700', display: 'flex', alignItems: 'center' }}>
+                ₹{finalAmount.toLocaleString()}
+              </div>
+            </div>
+          </div>
+
+          {/* Duration & Daily Hours Row */}
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="form-group">
+              <label className="form-label">Duration (Months) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+              <input 
+                type="number" 
+                className="glass-input" 
+                value={durationMonths || ''}
+                onChange={(e) => setDurationMonths(Number(e.target.value))}
+                min="1"
+                required
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">Daily Hours <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+              <input 
+                type="number" 
+                className="glass-input" 
+                value={dailyHours || ''}
+                onChange={(e) => setDailyHours(Number(e.target.value))}
+                min="0.5"
+                step="0.5"
+                required
+              />
+            </div>
+          </div>
+
+          <div className="form-group">
+            <label className="form-label">Status</label>
+            <select 
+              className="glass-input"
+              value={status}
+              onChange={(e) => setStatus(e.target.value)}
+            >
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+
+          <div className="form-group" style={{ marginTop: '8px' }}>
+            <label className="form-label">Included Courses <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>Select the courses you want to bundle into this package.</p>
+            <div style={{ 
+              display: 'flex', 
+              flexDirection: 'column', 
+              gap: '8px', 
+              maxHeight: '160px', 
+              overflowY: 'auto', 
+              background: 'rgba(0,0,0,0.2)', 
+              padding: '12px', 
+              borderRadius: '8px',
+              border: '1px solid var(--border-glass)'
+            }}>
+              {courses.filter(c => c.status === 'Active').length > 0 ? (
+                courses.filter(c => c.status === 'Active').map(course => (
+                  <label key={course.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
+                    <input 
+                      type="checkbox" 
+                      checked={selectedCourseIds.includes(Number(course.id))}
+                      onChange={() => toggleCourseSelection(Number(course.id))}
+                      style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
+                    />
+                    {course.name}
+                  </label>
+                ))
+              ) : (
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
+                  No active courses available. Please add some courses first.
+                </div>
+              )}
+            </div>
+          </div>
+
+          <button type="submit" className="login-submit-btn" style={{ marginTop: '16px' }} disabled={isSubmitting}>
+            {isSubmitting ? (
+              <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
+            ) : editingPackage ? (
+              <Save size={16} />
+            ) : (
+              <Plus size={16} />
+            )}
+            <span>
+              {isSubmitting 
+                ? (editingPackage ? 'Saving...' : 'Creating...') 
+                : (editingPackage ? 'Save Changes' : 'Create Package')
+              }
+            </span>
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+export default PackageModal;

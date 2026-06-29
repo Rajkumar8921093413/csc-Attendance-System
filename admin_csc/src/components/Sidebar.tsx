@@ -1,0 +1,207 @@
+import React from 'react';
+import { 
+  LayoutDashboard, 
+  Users, 
+  UserSquare2, 
+  BookOpen, 
+  Layers, 
+  FolderGit2, 
+  Calendar, 
+  IndianRupee, 
+  TrendingUp, 
+  Bell, 
+  Settings, 
+  User as UserIcon, 
+  LogOut,
+  Tag
+} from 'lucide-react';
+import type { User } from '../types';
+import cscLogo from '../assets/csc-logo.png';
+
+interface SidebarProps {
+  activeTab: string;
+  setActiveTab: (tab: string) => void;
+  studentsCount: number;
+  staffCount: number;
+  currentUser: User | null;
+  onLogout: () => void;
+}
+
+const Sidebar: React.FC<SidebarProps> = ({
+  activeTab,
+  setActiveTab,
+  studentsCount,
+  staffCount,
+  currentUser,
+  onLogout
+}) => {
+  return (
+    <aside className="sidebar">
+      <div className="sidebar-logo">
+        <div className="logo-img-container">
+          <img src={cscLogo} className="logo-img" alt="CSC Logo" />
+        </div>
+        <div className="logo-text">
+          <span className="logo-title">Computer Software College</span>
+          <span className="logo-subtitle">Attendance System</span>
+        </div>
+      </div>
+
+      <div className="sidebar-menu">
+        <div className="menu-group-label">Core Dashboard</div>
+        <div 
+          className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+          onClick={() => setActiveTab('dashboard')}
+        >
+          <div className="menu-item-left">
+            <LayoutDashboard className="menu-item-icon" />
+            <span>Overview</span>
+          </div>
+          <span className="menu-badge-green">Live</span>
+        </div>
+
+        <div className="menu-group-label">Academic Modules</div>
+        <div 
+          className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
+          onClick={() => setActiveTab('students')}
+        >
+          <div className="menu-item-left">
+            <Users className="menu-item-icon" />
+            <span>Students Directory</span>
+          </div>
+          <span className="menu-badge">{studentsCount}</span>
+        </div>
+
+        {currentUser?.role === 'Admin' && (
+          <div 
+            className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
+            onClick={() => setActiveTab('staff')}
+          >
+            <div className="menu-item-left">
+              <UserSquare2 className="menu-item-icon" />
+              <span>Staff Management</span>
+            </div>
+            <span className="menu-badge">{staffCount}</span>
+          </div>
+        )}
+
+        <div 
+          className={`menu-item ${activeTab === 'courses' ? 'active' : ''}`}
+          onClick={() => setActiveTab('courses')}
+        >
+          <div className="menu-item-left">
+            <BookOpen className="menu-item-icon" />
+            <span>Course Catalog</span>
+          </div>
+        </div>
+
+        <div 
+          className={`menu-item ${activeTab === 'packages' ? 'active' : ''}`}
+          onClick={() => setActiveTab('packages')}
+        >
+          <div className="menu-item-left">
+            <Layers className="menu-item-icon" />
+            <span>Packages Details</span>
+          </div>
+        </div>
+
+        <div 
+          className={`menu-item ${activeTab === 'offers' ? 'active' : ''}`}
+          onClick={() => setActiveTab('offers')}
+        >
+          <div className="menu-item-left">
+            <Tag className="menu-item-icon" />
+            <span>Offers</span>
+          </div>
+        </div>
+
+        <div 
+          className={`menu-item ${activeTab === 'batches' ? 'active' : ''}`}
+          onClick={() => setActiveTab('batches')}
+        >
+          <div className="menu-item-left">
+            <FolderGit2 className="menu-item-icon" />
+            <span>Batches Setup</span>
+          </div>
+        </div>
+
+        <div className="menu-group-label">Administrative</div>
+        
+        <div 
+          className={`menu-item ${activeTab === 'timetable' ? 'active' : ''}`}
+          onClick={() => setActiveTab('timetable')}
+        >
+          <div className="menu-item-left">
+            <Calendar className="menu-item-icon" />
+            <span>Timetable Schedules</span>
+          </div>
+        </div>
+
+        {currentUser?.role === 'Admin' && (
+          <div 
+            className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
+            onClick={() => setActiveTab('fees')}
+          >
+            <div className="menu-item-left">
+              <IndianRupee className="menu-item-icon" />
+              <span>Fees Ledger</span>
+            </div>
+          </div>
+        )}
+
+        <div 
+          className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
+          onClick={() => setActiveTab('reports')}
+        >
+          <div className="menu-item-left">
+            <TrendingUp className="menu-item-icon" />
+            <span>Reports & Analytics</span>
+          </div>
+        </div>
+
+        <div 
+          className={`menu-item ${activeTab === 'notifications' ? 'active' : ''}`}
+          onClick={() => setActiveTab('notifications')}
+        >
+          <div className="menu-item-left">
+            <Bell className="menu-item-icon" />
+            <span>Broadcast Alerts</span>
+          </div>
+        </div>
+
+        <div className="menu-group-label">System Control</div>
+        {currentUser?.role === 'Admin' && (
+          <div 
+            className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
+            onClick={() => setActiveTab('settings')}
+          >
+            <div className="menu-item-left">
+              <Settings className="menu-item-icon" />
+              <span>Settings Hub</span>
+            </div>
+          </div>
+        )}
+        <div 
+          className={`menu-item ${activeTab === 'profile' ? 'active' : ''}`}
+          onClick={() => setActiveTab('profile')}
+        >
+          <div className="menu-item-left">
+            <UserIcon className="menu-item-icon" />
+            <span>{currentUser?.role === 'Admin' ? 'Admin Profile' : 'Staff Profile'}</span>
+          </div>
+        </div>
+      </div>
+
+      <div className="sidebar-footer">
+        <div className="menu-item" onClick={onLogout}>
+          <div className="menu-item-left">
+            <LogOut className="menu-item-icon" />
+            <span>Sign Out</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+};
+
+export default Sidebar;

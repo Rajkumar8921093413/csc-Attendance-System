@@ -1,0 +1,107 @@
+export interface CourseItem {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  duration: string;
+  hours: number;
+  status: string;
+  topics: string[];
+}
+
+export interface StudentSibling {
+  id?: number;
+  student_id?: number;
+  sibling_name: string;
+  relationship?: string;
+  dob?: string;
+  category?: 'School' | 'College' | 'Employee' | string;
+  school_company?: string;
+  standard?: string;
+  manager_name?: string;
+  mobile?: string;
+}
+
+export interface Student {
+  id: string;
+  code: string;
+  name: string;
+  type: 'School' | 'College' | 'Employee';
+  schoolCollegeCompany: string;
+  detail: string;
+  mobile: string;
+  package: string;
+  status: 'Active' | 'Inactive';
+}
+
+export interface StaffMember {
+  id: string;
+  code: string;
+  name: string;
+  email: string;
+  mobile: string;
+  gender: string;
+  dob: string;
+  department: string;
+  designation: string;
+  qualification: string;
+  experience?: string;
+  salary: number;
+  joining_date: string;
+  emergency_contact: string;
+  address: string;
+  status: 'Active' | 'Inactive';
+  batches?: any[];
+  attendance?: any[];
+  permissions?: Record<string, boolean>;
+}
+
+export interface PackageItem {
+  id: string;
+  package_name: string;
+  description: string;
+  original_amount: number;
+  discount_amount: number;
+  final_amount: number;
+  duration_months: number;
+  daily_hours: number;
+  status: 'Active' | 'Inactive';
+  courses?: CourseItem[];
+}
+
+export interface AttendanceLog {
+  id: string;
+  name: string;
+  code: string;
+  type: 'Student' | 'Staff';
+  time: string;
+  method: 'Face AI' | 'Fingerprint' | 'Manual';
+  status: 'Present' | 'Late' | 'Absent';
+}
+
+export interface User {
+  name: string;
+  role: 'Admin' | 'Staff';
+  email: string;
+}
+
+export interface ToastConfig {
+  show: boolean;
+  message: string;
+  type: 'success' | 'info';
+}
+
+export interface Offer {
+  id: number | string;
+  offer_name: string;
+  from_date: string;
+  to_date: string;
+  discount_percentage?: number | string | null;
+  status: 'Active' | 'Inactive';
+  is_merit_based: boolean;
+  merit_brackets?: {
+    from_mark: number | string;
+    to_mark: number | string;
+    percentage: number | string;
+  }[];
+}
