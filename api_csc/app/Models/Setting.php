@@ -17,6 +17,10 @@ class Setting extends Model
         'logo',
         'biometric_status',
         'face_ai_status',
+        'gemini_api_key',
+        'gemini_model',
+        'gemini_max_tokens',
+        'gemini_temperature',
     ];
 
     protected $casts = [

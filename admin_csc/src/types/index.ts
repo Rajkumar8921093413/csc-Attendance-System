@@ -31,7 +31,9 @@ export interface Student {
   detail: string;
   mobile: string;
   package: string;
-  status: 'Active' | 'Inactive';
+  status: 'Active' | 'Inactive' | 'Completed' | 'Transfer' | 'Dropout' | string;
+  enrollment_no?: string;
+  common_ent_no?: string;
 }
 
 export interface StaffMember {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import type { Offer } from '../types';
@@ -19,6 +19,9 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
     first_name: '',
     last_name: '',
     gender: 'Male',
+    religion: '',
+    community: '',
+    aadhar_card_no: '',
     dob: '',
     mobile: '',
     email: '',
@@ -39,7 +42,16 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
     batch_id: '',
     offer_id: '',
     enrollment_no_staff: '',
-    common_ent_no: ''
+    common_ent_no: '',
+    status: 'Active',
+    initial_payment_amount: '',
+    payment_mode: 'Cash',
+    payment_date: new Date().toISOString().split('T')[0],
+    reference_no: '',
+    manual_discount: '',
+    merit_mark: '',
+    status_reason: '',
+    transfer_to: ''
   });
 
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -120,6 +132,32 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
     updated[index].name = newName;
     setDocumentFiles(updated);
   };
+
+  // Fee Calculations
+  const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
+  const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
+  
+  const baseAmount = selectedPackage ? selectedPackage.final_amount : 0;
+  const manualDiscount = Number(formData.manual_discount) || 0;
+  let offerDiscount = 0;
+  
+  if (selectedOffer) {
+    if (selectedOffer.is_merit_based && formData.merit_mark) {
+      const mark = parseFloat(formData.merit_mark);
+      if (Array.isArray(selectedOffer.merit_brackets)) {
+        for (const bracket of selectedOffer.merit_brackets) {
+          if (mark >= Number(bracket.from_mark) && mark <= Number(bracket.to_mark)) {
+            offerDiscount = baseAmount * (Number(bracket.percentage) / 100);
+            break;
+          }
+        }
+      }
+    } else if (!selectedOffer.is_merit_based) {
+      offerDiscount = baseAmount * (Number(selectedOffer.discount_percentage || 0) / 100);
+    }
+  }
+  const totalDiscount = manualDiscount + offerDiscount;
+  const netPayable = baseAmount - totalDiscount;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -209,6 +247,41 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
                   <option value="Other">Other</option>
                 </select>
               </div>
+              <div className="form-group">
+                <label>Religion</label>
+                <input type="text" className="glass-input" name="religion" value={formData.religion} onChange={handleChange} placeholder="e.g. Hindu" />
+              </div>
+              <div className="form-group">
+                <label>Community</label>
+                <input type="text" className="glass-input" name="community" value={formData.community} onChange={handleChange} placeholder="e.g. BC" />
+              </div>
+              <div className="form-group">
+                <label>Aadhar Card No</label>
+                <input type="text" className="glass-input" name="aadhar_card_no" value={formData.aadhar_card_no} onChange={handleChange} placeholder="XXXX XXXX XXXX" />
+              </div>
+              <div className="form-group">
+                <label>Account Status</label>
+                <select className="glass-input" name="status" value={formData.status} onChange={handleChange} style={{ borderColor: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', color: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', fontWeight: 'bold' }}>
+                  <option value="Active">Active</option>
+                  <option value="Completed">Completed</option>
+                  <option value="Transfer">Transfer</option>
+                  <option value="Dropout">Dropout</option>
+                </select>
+              </div>
+              {(formData.status === 'Transfer' || formData.status === 'Dropout') && (
+                <div className="form-group" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div className="form-group" style={{ margin: 0, gridColumn: formData.status === 'Dropout' ? '1 / -1' : 'auto' }}>
+                    <label>Reason for {formData.status === 'Transfer' ? 'Transfer' : 'Dropout'}</label>
+                    <input type="text" className="glass-input" name="status_reason" value={formData.status_reason} onChange={handleChange} placeholder="e.g. Relocating to another city" />
+                  </div>
+                  {formData.status === 'Transfer' && (
+                    <div className="form-group" style={{ margin: 0 }}>
+                      <label>Transfer To (Institute / Location)</label>
+                      <input type="text" className="glass-input" name="transfer_to" value={formData.transfer_to} onChange={handleChange} placeholder="e.g. ABC College, Chennai" />
+                    </div>
+                  )}
+                </div>
+              )}
               <div className="form-group">
                 <label>Date of Birth <span style={{color: 'red'}}>*</span></label>
                 <input type="date" className="glass-input" name="dob" required value={formData.dob} onChange={handleChange} />
@@ -302,7 +375,9 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
                 <label>Assign to Batch (Optional)</label>
                 <select className="glass-input" name="batch_id" value={formData.batch_id} onChange={handleChange}>
                   <option value="">-- Do not assign yet --</option>
-                  {batches.map(b => (
+                  {batches
+                    .filter(b => !formData.package_id || b.package_id.toString() === formData.package_id)
+                    .map(b => (
                     <option key={b.id} value={b.id}>{b.batch_name} ({b.start_time} - {b.end_time})</option>
                   ))}
                 </select>
@@ -335,6 +410,80 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
             </div>
           </div>
 
+          {/* Initial Payment Details (Dynamic) */}
+          {formData.package_id && (
+            <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--success)' }}>
+                <DollarSign size={20} />
+                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Initial Payment Details</h3>
+              </div>
+
+              {/* Discount Configuration */}
+              <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
+                <div className="form-group" style={{ flex: 1 }}>
+                  <label>Manual Discount (₹)</label>
+                  <input type="number" className="glass-input" name="manual_discount" value={formData.manual_discount} onChange={handleChange} placeholder="0" min="0" />
+                </div>
+                {selectedOffer && !selectedOffer.is_merit_based && (
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Discount Offer</label>
+                    <div style={{ padding: '10px 16px', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)', fontWeight: '600' }}>
+                      Auto-applied: {selectedOffer.discount_percentage}% OFF
+                    </div>
+                  </div>
+                )}
+                {selectedOffer && selectedOffer.is_merit_based && (
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Student Merit Mark / Score</label>
+                    <input type="number" className="glass-input" style={{ borderColor: 'var(--accent-purple)' }} name="merit_mark" value={formData.merit_mark} onChange={handleChange} placeholder="e.g. 85" min="0" max="100" />
+                    <span style={{ fontSize: '11px', color: 'var(--accent-purple)', marginTop: '4px', display: 'block' }}>Discount will calculate automatically based on brackets.</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Mini Receipt Ledger */}
+              <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
+                <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
+                </div>
+                <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Discount Applied</div>
+                  <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount}</div>
+                </div>
+                <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '12px 16px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--success)', fontWeight: '600' }}>Net Payable</div>
+                  <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--success)' }}>₹{netPayable}</div>
+                </div>
+              </div>
+
+              {/* Payment Entry Form */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+                <div className="form-group">
+                  <label>Initial Payment (₹)</label>
+                  <input type="number" className="glass-input" style={{ borderColor: 'rgba(16, 185, 129, 0.4)' }} name="initial_payment_amount" value={formData.initial_payment_amount} onChange={handleChange} placeholder="0" min="0" max={netPayable} />
+                </div>
+                <div className="form-group">
+                  <label>Payment Date</label>
+                  <input type="date" className="glass-input" name="payment_date" value={formData.payment_date} onChange={handleChange} />
+                </div>
+                <div className="form-group">
+                  <label>Payment Mode</label>
+                  <select className="glass-input" name="payment_mode" value={formData.payment_mode} onChange={handleChange}>
+                    <option value="Cash">Cash</option>
+                    <option value="UPI">UPI / QR</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Card">Debit/Credit Card</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label>Reference No. (Optional)</label>
+                  <input type="text" className="glass-input" name="reference_no" value={formData.reference_no} onChange={handleChange} placeholder="Transaction ID" />
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Parents & Address */}
           <div className="glass-panel" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
@@ -357,7 +506,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
                 <input type="text" className="glass-input" name="guardian_name" value={formData.guardian_name} onChange={handleChange} />
               </div>
               <div className="form-group">
-                <label>Guardian Occupation</label>
+                <label>Guardian / Father Occupation</label>
                 <input type="text" className="glass-input" name="guardian_occupation" value={formData.guardian_occupation} onChange={handleChange} />
               </div>
             </div>

@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Plus, Trash2 } from 'lucide-react';
+import { X, Save, Plus, Trash2, User } from 'lucide-react';
 import { offerService } from '../services/offerService';
-import type { Offer } from '../types';
+import { packageService } from '../services/packageService';
+import { batchService } from '../services/batchService';
+import type { Offer, PackageItem } from '../types';
 
 interface StudentEditModalProps {
   show: boolean;
@@ -18,6 +20,9 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     first_name: studentData.first_name || '',
     last_name: studentData.last_name || '',
     gender: studentData.gender || 'Male',
+    religion: studentData.religion || '',
+    community: studentData.community || '',
+    aadhar_card_no: studentData.aadhar_card_no || '',
     dob: studentData.dob ? new Date(studentData.dob).toISOString().split('T')[0] : '',
     mobile: studentData.mobile || '',
     email: studentData.email || '',
@@ -28,26 +33,64 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     manager_name: studentData.manager_name || '',
     father_name: studentData.father_name || '',
     father_mobile: studentData.father_mobile || '',
+    guardian_name: studentData.guardian_name || '',
+    guardian_occupation: studentData.guardian_occupation || '',
     temp_address: studentData.temp_address || '',
-    offer_id: studentData.offer_id || ''
+    offer_id: studentData.offer_id || '',
+    package_id: studentData.package_id || '',
+    batch_id: (studentData.batches && studentData.batches.length > 0) ? studentData.batches[0].id : '',
+    enrollment_no_staff: (studentData.enrollment_no && studentData.enrollment_no.length >= 5) ? studentData.enrollment_no.slice(5) : '',
+    common_ent_no: studentData.common_ent_no || '',
+    status: studentData.status || 'Active',
+    status_reason: studentData.status_reason || '',
+    transfer_to: studentData.transfer_to || ''
   });
 
   const [siblings, setSiblings] = useState<any[]>(studentData.siblings || []);
+  const [documentFiles, setDocumentFiles] = useState<{file: File, name: string}[]>([]);
+  const [existingDocuments] = useState<any[]>(studentData.documents || []);
+  const [deletedDocumentIds, setDeletedDocumentIds] = useState<number[]>([]);
+  const [deletePhoto, setDeletePhoto] = useState<boolean>(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [packages, setPackages] = useState<PackageItem[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
 
   useEffect(() => {
     if (show) {
-      const fetchOffers = async () => {
+      const fetchEnrollmentData = async () => {
         try {
-          const data = await offerService.getOffers();
-          setOffers(data.filter((offer: Offer) => offer.status === 'Active' || offer.id === studentData.offer_id));
+          const [offersData, packagesData, batchesData] = await Promise.all([
+            offerService.getOffers(),
+            packageService.getPackages(),
+            batchService.getBatches()
+          ]);
+          setOffers(offersData.filter((offer: Offer) => offer.status === 'Active' || offer.id === studentData.offer_id));
+          setPackages(packagesData);
+          setBatches(batchesData.filter(b => b.status === 'Active' || (studentData.batches && studentData.batches.some((sb: any) => sb.id === b.id))));
         } catch (err) {
-          console.error('Failed to load offers', err);
+          console.error('Failed to load enrollment data', err);
         }
       };
-      fetchOffers();
+      fetchEnrollmentData();
     }
-  }, [show, studentData.offer_id]);
+  }, [show, studentData.offer_id, studentData.batches]);
+
+  const getEnrollmentPrefix = () => {
+    const d = new Date();
+    const yy = d.getFullYear().toString().slice(-2);
+    const mm = (d.getMonth() + 1).toString().padStart(2, '0');
+    
+    let offerInitial = 'N';
+    if (formData.offer_id) {
+      const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
+      if (selectedOffer && selectedOffer.offer_name) {
+        offerInitial = selectedOffer.offer_name.charAt(0).toUpperCase();
+      }
+    }
+    
+    return `${yy}${mm}${offerInitial}`;
+  };
 
   const addSibling = () => {
     setSiblings([...siblings, { sibling_name: '', relationship: '', dob: '', category: 'School', school_company: '', standard: '', manager_name: '', mobile: '' }]);
@@ -61,6 +104,26 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
 
   const removeSibling = (index: number) => {
     setSiblings(siblings.filter((_, i) => i !== index));
+  };
+
+  const addDocument = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files).map(file => ({
+        file,
+        name: file.name
+      }));
+      setDocumentFiles([...documentFiles, ...newFiles]);
+    }
+  };
+
+  const removeDocument = (index: number) => {
+    setDocumentFiles(documentFiles.filter((_, i) => i !== index));
+  };
+
+  const updateDocumentName = (index: number, newName: string) => {
+    const updated = [...documentFiles];
+    updated[index].name = newName;
+    setDocumentFiles(updated);
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -79,7 +142,40 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     
     setIsSubmitting(true);
     try {
-      const payload = { ...formData, siblings };
+      const payload = new FormData();
+      
+      // Append standard fields
+      Object.entries(formData).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && key !== 'enrollment_no_staff') {
+          payload.append(key, value as string);
+        }
+      });
+
+      if (formData.enrollment_no_staff) {
+        payload.append('enrollment_no', getEnrollmentPrefix() + formData.enrollment_no_staff);
+      } else {
+        payload.append('enrollment_no', ''); // Clear if empty
+      }
+
+      if (siblings.length > 0) {
+        payload.append('siblings', JSON.stringify(siblings));
+      }
+
+      documentFiles.forEach((doc, i) => {
+        payload.append('documents[]', doc.file);
+        payload.append(`document_names[${i}]`, doc.name);
+      });
+
+      if (deletePhoto) {
+        payload.append('delete_photo', 'true');
+      }
+      if (photoFile) {
+        payload.append('photo', photoFile);
+      }
+      if (deletedDocumentIds.length > 0) {
+        payload.append('deleted_document_ids', JSON.stringify(deletedDocumentIds));
+      }
+
       await onSave(studentData.id, payload);
     } finally {
       setIsSubmitting(false);
@@ -108,6 +204,35 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             {/* Personal Info */}
             <div>
               <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Personal Information</h4>
+              
+              {/* Profile Photo Upload */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '24px', padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+                <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'var(--bg-main)', overflow: 'hidden', border: '2px solid var(--border-glass)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  {!deletePhoto && studentData.photo ? (
+                    <img src={`/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : photoFile ? (
+                    <img src={URL.createObjectURL(photoFile)} alt="New Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  ) : (
+                    <User size={32} color="var(--text-muted)" />
+                  )}
+                </div>
+                <div style={{ flex: 1 }}>
+                  <h5 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '4px' }}>Profile Photo</h5>
+                  <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>Upload a new photo, or delete the existing one.</p>
+                  <div style={{ display: 'flex', gap: '12px' }}>
+                    <div style={{ position: 'relative' }}>
+                      <input type="file" accept="image/*" onChange={(e) => { if (e.target.files && e.target.files[0]) { setPhotoFile(e.target.files[0]); setDeletePhoto(true); } }} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
+                      <button type="button" className="tab-button active" style={{ padding: '6px 12px', fontSize: '12px' }}>Choose Photo</button>
+                    </div>
+                    {(!deletePhoto && studentData.photo) || photoFile ? (
+                      <button type="button" onClick={() => { setDeletePhoto(true); setPhotoFile(null); }} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', color: '#ef4444' }}>
+                        <Trash2 size={14} style={{ marginRight: '4px' }} /> Remove
+                      </button>
+                    ) : null}
+                  </div>
+                </div>
+              </div>
+
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label">First Name *</label>
@@ -137,6 +262,41 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                     <option value="Other">Other</option>
                   </select>
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Religion</label>
+                  <input type="text" name="religion" className="glass-input" value={formData.religion} onChange={handleChange} placeholder="e.g. Hindu" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Community</label>
+                  <input type="text" name="community" className="glass-input" value={formData.community} onChange={handleChange} placeholder="e.g. BC" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Aadhar Card No</label>
+                  <input type="text" name="aadhar_card_no" className="glass-input" value={formData.aadhar_card_no} onChange={handleChange} placeholder="XXXX XXXX XXXX" />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Account Status</label>
+                  <select name="status" className="glass-input" value={formData.status} onChange={handleChange} style={{ borderColor: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', color: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', fontWeight: 'bold' }}>
+                    <option value="Active">Active</option>
+                    <option value="Completed">Completed</option>
+                    <option value="Transfer">Transfer</option>
+                    <option value="Dropout">Dropout</option>
+                  </select>
+                </div>
+                {(formData.status === 'Transfer' || formData.status === 'Dropout') && (
+                  <div className="form-group" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                    <div className="form-group" style={{ margin: 0, gridColumn: formData.status === 'Dropout' ? '1 / -1' : 'auto' }}>
+                      <label className="form-label">Reason for {formData.status === 'Transfer' ? 'Transfer' : 'Dropout'}</label>
+                      <input type="text" className="glass-input" name="status_reason" value={formData.status_reason} onChange={handleChange} placeholder="e.g. Relocating to another city" />
+                    </div>
+                    {formData.status === 'Transfer' && (
+                      <div className="form-group" style={{ margin: 0 }}>
+                        <label className="form-label">Transfer To (Institute / Location)</label>
+                        <input type="text" className="glass-input" name="transfer_to" value={formData.transfer_to} onChange={handleChange} placeholder="e.g. ABC College, Chennai" />
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -195,6 +355,14 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   <label className="form-label">Father's Mobile</label>
                   <input type="text" name="father_mobile" className="glass-input" value={formData.father_mobile} onChange={handleChange} />
                 </div>
+                <div className="form-group">
+                  <label className="form-label">Guardian Name</label>
+                  <input type="text" name="guardian_name" className="glass-input" value={formData.guardian_name} onChange={handleChange} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Guardian / Father Occupation</label>
+                  <input type="text" name="guardian_occupation" className="glass-input" value={formData.guardian_occupation} onChange={handleChange} />
+                </div>
                 <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                   <label className="form-label">Address</label>
                   <textarea name="temp_address" className="glass-input" style={{ minHeight: '80px', resize: 'vertical' }} value={formData.temp_address} onChange={handleChange} />
@@ -204,15 +372,54 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
 
             {/* Offer / Enrollment Configuration */}
             <div>
-              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Enrollment Configuration (Offer)</h4>
-              <div className="form-group">
-                <label className="form-label">Assigned Offer</label>
-                <select name="offer_id" className="glass-input" value={formData.offer_id} onChange={handleChange}>
-                  <option value="">-- No Offer Selected --</option>
-                  {offers.map(offer => (
-                    <option key={offer.id} value={offer.id}>{offer.offer_name} {offer.is_merit_based ? '(Merit Based)' : `(${offer.discount_percentage}% OFF)`}</option>
-                  ))}
-                </select>
+              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Enrollment Configuration</h4>
+              
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+                <div className="form-group">
+                  <label className="form-label">Enrollment No (Staff 4-digits)</label>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ padding: '10px 14px', background: 'var(--primary)', color: '#fff', borderRadius: '8px', fontWeight: 'bold' }}>
+                      {getEnrollmentPrefix()}
+                    </span>
+                    <input type="text" name="enrollment_no_staff" className="glass-input" value={formData.enrollment_no_staff} onChange={handleChange} placeholder="7526" maxLength={4} style={{ flex: 1 }} />
+                  </div>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Common Ent No</label>
+                  <input type="text" name="common_ent_no" className="glass-input" value={formData.common_ent_no} onChange={handleChange} />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+                <div className="form-group">
+                  <label className="form-label">Enrolled Package</label>
+                  <select name="package_id" className="glass-input" value={formData.package_id} onChange={handleChange}>
+                    <option value="">-- No Package Selected --</option>
+                    {packages.map(pkg => (
+                      <option key={pkg.id} value={pkg.id}>{pkg.package_name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Assigned Offer</label>
+                  <select name="offer_id" className="glass-input" value={formData.offer_id} onChange={handleChange}>
+                    <option value="">-- No Offer Selected --</option>
+                    {offers.map(offer => (
+                      <option key={offer.id} value={offer.id}>{offer.offer_name} {offer.is_merit_based ? '(Merit Based)' : `(${offer.discount_percentage}% OFF)`}</option>
+                    ))}
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Assign to Batch</label>
+                  <select name="batch_id" className="glass-input" value={formData.batch_id} onChange={handleChange}>
+                    <option value="">-- No Batch Assigned --</option>
+                    {batches
+                      .filter(batch => !formData.package_id || batch.package_id.toString() === formData.package_id)
+                      .map(batch => (
+                      <option key={batch.id} value={batch.id}>{batch.batch_name} ({batch.trainer?.name})</option>
+                    ))}
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -248,6 +455,60 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                         <input type="text" className="glass-input" placeholder="School/College/Company" value={sib.school_company} onChange={(e) => updateSibling(idx, 'school_company', e.target.value)} style={{ gridColumn: 'span 2' }} />
                         <input type="text" className="glass-input" placeholder="Standard/Department" value={sib.standard} onChange={(e) => updateSibling(idx, 'standard', e.target.value)} />
                       </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Existing Documents */}
+            {existingDocuments.length > 0 && (
+              <div style={{ marginBottom: '24px' }}>
+                <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Manage Existing Documents</h4>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {existingDocuments.filter(doc => !deletedDocumentIds.includes(doc.id)).map(doc => (
+                    <div key={doc.id} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                      <div style={{ flex: 1 }}>
+                        <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)' }}>{doc.document_name}</div>
+                        <a href={`/storage/${doc.file_path}`} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: 'var(--primary)', textDecoration: 'none' }}>View File</a>
+                      </div>
+                      <button type="button" onClick={() => setDeletedDocumentIds([...deletedDocumentIds, doc.id])} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px' }}>
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))}
+                  {existingDocuments.filter(doc => !deletedDocumentIds.includes(doc.id)).length === 0 && (
+                     <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontStyle: 'italic' }}>All existing documents marked for deletion.</p>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* Documents Upload */}
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>
+                <h4 style={{ fontSize: '14px', color: 'var(--primary)', margin: 0 }}>Append Documents & Certificates</h4>
+                <div style={{ position: 'relative' }}>
+                  <input type="file" multiple onChange={addDocument} style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
+                  <button type="button" className="btn-secondary" style={{ padding: '4px 10px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', pointerEvents: 'none' }}>
+                    <Plus size={14} /> Upload Documents
+                  </button>
+                </div>
+              </div>
+              
+              {documentFiles.length === 0 ? (
+                <p style={{ color: 'var(--text-muted)', fontSize: '13px', fontStyle: 'italic' }}>No new documents to upload.</p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                  {documentFiles.map((doc, idx) => (
+                    <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                      <div style={{ flex: 1 }}>
+                        <input type="text" className="glass-input" value={doc.name} onChange={(e) => updateDocumentName(idx, e.target.value)} placeholder="Document Title (e.g. 10th Marksheet)" style={{ marginBottom: '4px' }} />
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{doc.file.name} ({(doc.file.size / 1024).toFixed(1)} KB)</div>
+                      </div>
+                      <button type="button" onClick={() => removeDocument(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px' }}>
+                        <Trash2 size={16} />
+                      </button>
                     </div>
                   ))}
                 </div>

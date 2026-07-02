@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Fingerprint, Eye, Sun, Moon, Bell } from 'lucide-react';
+import { Search, Fingerprint, Eye, Sun, Moon, Bell, Sparkles } from 'lucide-react';
 import type { User } from '../types';
 
 interface HeaderProps {
@@ -9,6 +9,8 @@ interface HeaderProps {
   setBiometricActive: (active: boolean) => void;
   faceAiActive: boolean;
   setFaceAiActive: (active: boolean) => void;
+  geminiAiActive: boolean;
+  setGeminiAiActive: (active: boolean) => void;
   theme: 'dark' | 'light';
   setTheme: (theme: 'dark' | 'light') => void;
   currentUser: User | null;
@@ -23,6 +25,8 @@ const Header: React.FC<HeaderProps> = ({
   setBiometricActive,
   faceAiActive,
   setFaceAiActive,
+  geminiAiActive,
+  setGeminiAiActive,
   theme,
   setTheme,
   currentUser,
@@ -68,6 +72,18 @@ const Header: React.FC<HeaderProps> = ({
             <Eye size={14} className={faceAiActive ? 'pulse-indicator' : ''} />
             <span>Face AI: {faceAiActive ? 'Enabled' : 'Disabled'}</span>
             <span className={`status-dot ${faceAiActive ? 'active' : ''}`}></span>
+          </div>
+          <div 
+            className={`status-badge ${geminiAiActive ? 'active' : ''}`}
+            onClick={() => { 
+              setGeminiAiActive(!geminiAiActive); 
+              triggerToast(`Gemini Core is now ${!geminiAiActive ? 'Online' : 'Offline'}.`, 'info'); 
+            }}
+            style={{ cursor: 'pointer' }}
+          >
+            <Sparkles size={14} className={geminiAiActive ? 'pulse-indicator' : ''} />
+            <span>Gemini: {geminiAiActive ? 'Online' : 'Offline'}</span>
+            <span className={`status-dot ${geminiAiActive ? 'active' : ''}`}></span>
           </div>
         </div>
 

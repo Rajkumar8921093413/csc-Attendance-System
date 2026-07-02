@@ -13,7 +13,9 @@ import {
   Settings, 
   User as UserIcon, 
   LogOut,
-  Tag
+  Tag,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react';
 import type { User } from '../types';
 import cscLogo from '../assets/csc-logo.png';
@@ -25,6 +27,8 @@ interface SidebarProps {
   staffCount: number;
   currentUser: User | null;
   onLogout: () => void;
+  isOpen: boolean;
+  setIsOpen: (isOpen: boolean) => void;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -33,18 +37,29 @@ const Sidebar: React.FC<SidebarProps> = ({
   studentsCount,
   staffCount,
   currentUser,
-  onLogout
+  onLogout,
+  isOpen,
+  setIsOpen
 }) => {
   return (
-    <aside className="sidebar">
-      <div className="sidebar-logo">
-        <div className="logo-img-container">
-          <img src={cscLogo} className="logo-img" alt="CSC Logo" />
+    <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`}>
+      <div className="sidebar-header">
+        <div className="sidebar-logo">
+          <div className="logo-img-container">
+            <img src={cscLogo} className="logo-img" alt="CSC Logo" />
+          </div>
+          <div className="logo-text">
+            <span className="logo-title">Computer Software College</span>
+            <span className="logo-subtitle">Attendance System</span>
+          </div>
         </div>
-        <div className="logo-text">
-          <span className="logo-title">Computer Software College</span>
-          <span className="logo-subtitle">Attendance System</span>
-        </div>
+        <button 
+          className="sidebar-toggle-internal"
+          onClick={() => setIsOpen(!isOpen)}
+          title={isOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+        >
+          {isOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
+        </button>
       </div>
 
       <div className="sidebar-menu">

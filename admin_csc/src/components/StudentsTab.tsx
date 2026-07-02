@@ -137,7 +137,21 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                   className="activity-row-tr"
                   onClick={() => onStudentClick && onStudentClick(stu.id)}
                 >
-                  <td style={{ padding: '16px 20px', fontWeight: '700', color: 'var(--primary)' }}>{stu.code}</td>
+                  <td style={{ padding: '16px 20px' }}>
+                    <div style={{ fontWeight: '700', color: 'var(--primary)' }}>{stu.code}</div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
+                      {stu.enrollment_no && (
+                        <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--accent-cyan)', background: 'rgba(6, 182, 212, 0.1)', padding: '2px 6px', borderRadius: '4px' }}>
+                          {stu.enrollment_no}
+                        </div>
+                      )}
+                      {stu.common_ent_no && (
+                        <div style={{ fontSize: '11px', fontWeight: '600', color: 'var(--warning)', background: 'rgba(245, 158, 11, 0.1)', padding: '2px 6px', borderRadius: '4px' }}>
+                          {stu.common_ent_no}
+                        </div>
+                      )}
+                    </div>
+                  </td>
                   <td style={{ padding: '16px 20px', fontWeight: '600', color: 'var(--text-primary)' }}>{stu.name}</td>
                   <td style={{ padding: '16px 20px' }}>
                     <span style={{
@@ -153,8 +167,23 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                   <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{stu.mobile}</td>
                   <td style={{ padding: '16px 20px', color: 'var(--text-primary)', fontWeight: '500' }}>{stu.package}</td>
                   <td style={{ padding: '16px 20px' }}>
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', color: 'var(--success)', fontWeight: '600', fontSize: '12px' }}>
-                      <span style={{ width: '6px', height: '6px', borderRadius: '50%', backgroundColor: 'var(--success)' }}></span>
+                    <span style={{ 
+                      display: 'inline-flex', 
+                      alignItems: 'center', 
+                      gap: '4px', 
+                      color: stu.status === 'Completed' ? 'var(--accent-purple)' : stu.status === 'Transfer' ? 'var(--accent-orange)' : stu.status === 'Dropout' ? 'var(--accent-pink)' : stu.status === 'Active' ? 'var(--success)' : 'var(--text-muted)', 
+                      fontWeight: '600', 
+                      fontSize: '12px',
+                      background: stu.status === 'Completed' ? 'rgba(168, 85, 247, 0.1)' : stu.status === 'Transfer' ? 'rgba(245, 158, 11, 0.1)' : stu.status === 'Dropout' ? 'rgba(239, 68, 68, 0.1)' : stu.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)',
+                      padding: '4px 8px',
+                      borderRadius: '6px'
+                    }}>
+                      <span style={{ 
+                        width: '6px', 
+                        height: '6px', 
+                        borderRadius: '50%', 
+                        backgroundColor: stu.status === 'Completed' ? 'var(--accent-purple)' : stu.status === 'Transfer' ? 'var(--accent-orange)' : stu.status === 'Dropout' ? 'var(--accent-pink)' : stu.status === 'Active' ? 'var(--success)' : 'var(--text-muted)' 
+                      }}></span>
                       {stu.status}
                     </span>
                   </td>

@@ -18,6 +18,9 @@ class Student extends Model
         'first_name',
         'last_name',
         'gender',
+        'religion',
+        'community',
+        'aadhar_card_no',
         'dob',
         'email',
         'mobile',
@@ -35,6 +38,9 @@ class Student extends Model
         'perm_address',
         'remarks',
         'package_id',
+        'status',
+        'status_reason',
+        'transfer_to',
     ];
 
     protected $casts = [

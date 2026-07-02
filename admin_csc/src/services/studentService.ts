@@ -45,7 +45,9 @@ export const studentService = {
         : item.manager_name,
       mobile: item.mobile,
       package: item.package ? item.package.package_name : 'No Package',
-      status: item.status || 'Active'
+      status: item.status || 'Active',
+      enrollment_no: item.enrollment_no,
+      common_ent_no: item.common_ent_no
     }));
 
     return {
@@ -71,13 +73,21 @@ export const studentService = {
    * Update an existing student's core profile fields.
    */
   async updateStudent(id: string | number, payload: any): Promise<any> {
+    const isFormData = payload instanceof FormData;
+    const headers: any = {
+      'Accept': 'application/json'
+    };
+
+    if (!isFormData) {
+      headers['Content-Type'] = 'application/json';
+    } else {
+      payload.append('_method', 'PUT');
+    }
+
     const response = await fetch(`${API_BASE_URL}/students/${id}`, {
-      method: 'PUT',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify(payload)
+      method: isFormData ? 'POST' : 'PUT',
+      headers,
+      body: isFormData ? payload : JSON.stringify(payload)
     });
 
     if (!response.ok) {

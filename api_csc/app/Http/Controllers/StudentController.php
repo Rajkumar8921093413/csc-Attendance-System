@@ -45,8 +45,10 @@ class StudentController extends Controller
     {
         $student = Student::with([
             'package', 
-            'batches', 
-            'fees', 
+            'batches.trainer', 
+            'batches.package',
+            'fees.package',
+            'fees.payments', 
             'attendance', 
             'siblings', 
             'documents',
@@ -89,11 +91,24 @@ class StudentController extends Controller
                 'remarks' => 'nullable|string',
                 'package_id' => 'nullable|integer|exists:packages,id',
                 'batch_id' => 'nullable|integer|exists:batches,id',
+                'status' => 'nullable|string',
             ]);
 
-            // Auto-generate student code
+            // Auto-generate student code [YY][MM][P][XXXX]
+            $year = date('y');
+            $month = date('m');
+            $packageInitial = 'N';
+
+            if (!empty($validated['package_id'])) {
+                $package = \App\Models\Package::find($validated['package_id']);
+                if ($package && !empty($package->package_name)) {
+                    $packageInitial = strtoupper(substr($package->package_name, 0, 1));
+                }
+            }
+
             $count = Student::count();
-            $studentCode = 'CSC-STU-' . str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+            $sequentialCode = str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+            $studentCode = $year . $month . $packageInitial . $sequentialCode;
 
             // Handle photo upload
             $photoPath = null;
@@ -112,6 +127,68 @@ class StudentController extends Controller
             
             $student = Student::create($studentData);
 
+            // Auto-generate Fee Ledger if package is assigned
+            if ($request->filled('package_id')) {
+                $package = \App\Models\Package::find($request->package_id);
+                if ($package) {
+                    $totalAmount = $package->final_amount ?? 0;
+                    $manualDiscount = (float) $request->input('manual_discount', 0);
+                    $offerDiscount = 0;
+
+                    if ($request->filled('offer_id')) {
+                        $offer = \App\Models\Offer::find($request->offer_id);
+                        if ($offer) {
+                            if ($offer->is_merit_based && $request->filled('merit_mark')) {
+                                $mark = (float) $request->input('merit_mark');
+                                $meritBrackets = is_array($offer->merit_brackets) ? $offer->merit_brackets : json_decode($offer->merit_brackets, true);
+                                if (is_array($meritBrackets)) {
+                                    foreach ($meritBrackets as $bracket) {
+                                        if (isset($bracket['from_mark'], $bracket['to_mark'], $bracket['percentage'])) {
+                                            if ($mark >= $bracket['from_mark'] && $mark <= $bracket['to_mark']) {
+                                                $offerDiscount = ($totalAmount * ($bracket['percentage'] / 100));
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            } elseif (!$offer->is_merit_based) {
+                                $offerDiscount = ($totalAmount * ($offer->discount_percentage / 100));
+                            }
+                        }
+                    }
+
+                    $totalDiscount = $manualDiscount + $offerDiscount;
+                    $finalAmount = $totalAmount - $totalDiscount;
+
+                    $fee = \App\Models\Fee::create([
+                        'student_id' => $student->id,
+                        'package_id' => $package->id,
+                        'total_amount' => $totalAmount,
+                        'discount' => $totalDiscount,
+                        'final_amount' => $finalAmount,
+                        'paid_amount' => 0,
+                        'pending_amount' => $finalAmount,
+                        'payment_status' => 'Pending'
+                    ]);
+
+                    // Process Initial Payment
+                    $initialPaymentAmount = $request->input('initial_payment_amount', 0);
+                    if ($initialPaymentAmount > 0) {
+                        \App\Models\Payment::create([
+                            'fee_id' => $fee->id,
+                            'amount' => $initialPaymentAmount,
+                            'payment_date' => $request->input('payment_date', now()->toDateString()),
+                            'payment_mode' => $request->input('payment_mode', 'Cash'),
+                            'reference_no' => $request->input('reference_no', null),
+                        ]);
+
+                        $fee->paid_amount = $initialPaymentAmount;
+                        $fee->pending_amount = $fee->final_amount - $fee->paid_amount;
+                        $fee->payment_status = $fee->pending_amount <= 0 ? 'Paid' : 'Partial';
+                        $fee->save();
+                    }
+                }
+            }
             // Attach to batch if provided
             if ($request->filled('batch_id')) {
                 $batch = Batch::find($request->batch_id);
@@ -175,8 +252,70 @@ class StudentController extends Controller
 
             $student = Student::findOrFail($id);
 
-            $studentData = $request->except(['siblings', 'documents', 'document_names']);
+            $studentData = $request->except(['siblings', 'documents', 'document_names', 'deleted_document_ids', 'delete_photo']);
+            
+            if (empty($studentData['offer_id'])) {
+                $studentData['offer_id'] = null;
+            }
+            if (empty($studentData['package_id'])) {
+                $studentData['package_id'] = null;
+            }
+
+            $batch_id = $studentData['batch_id'] ?? null;
+            unset($studentData['batch_id']);
+
+            // Handle photo deletion or replacement
+            if ($request->input('delete_photo') === 'true' || $request->hasFile('photo')) {
+                if ($student->photo) {
+                    Storage::disk('public')->delete($student->photo);
+                }
+                $studentData['photo'] = null;
+            }
+
+            if ($request->hasFile('photo')) {
+                $studentData['photo'] = $request->file('photo')->store('students/photos', 'public');
+            }
+
             $student->update($studentData);
+
+            // Handle document deletion
+            if ($request->has('deleted_document_ids')) {
+                $deletedDocIds = is_string($request->input('deleted_document_ids')) 
+                    ? json_decode($request->input('deleted_document_ids'), true) 
+                    : $request->input('deleted_document_ids');
+                
+                if (is_array($deletedDocIds) && count($deletedDocIds) > 0) {
+                    $docsToDelete = StudentDocument::whereIn('id', $deletedDocIds)->where('student_id', $student->id)->get();
+                    foreach ($docsToDelete as $doc) {
+                        Storage::disk('public')->delete($doc->file_path);
+                        $doc->delete();
+                    }
+                }
+            }
+
+            // Handle batches
+            if ($request->has('batch_id')) {
+                if (empty($batch_id)) {
+                    $student->batches()->detach();
+                } else {
+                    $student->batches()->sync([$batch_id]);
+                }
+            }
+
+            // Handle documents
+            if ($request->hasFile('documents')) {
+                foreach ($request->file('documents') as $key => $file) {
+                    $path = $file->store('students/documents', 'public');
+                    $docNames = $request->input('document_names');
+                    $docName = (is_array($docNames) && isset($docNames[$key])) ? $docNames[$key] : 'Document ' . ($key + 1);
+                    
+                    \App\Models\StudentDocument::create([
+                        'student_id' => $student->id,
+                        'document_name' => $docName,
+                        'file_path' => $path
+                    ]);
+                }
+            }
 
             // Handle siblings
             if ($request->has('siblings')) {

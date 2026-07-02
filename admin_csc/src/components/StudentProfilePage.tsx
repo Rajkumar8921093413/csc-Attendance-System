@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
+import PaymentModal from './PaymentModal';
 
 interface StudentProfilePageProps {
   studentId: string;
@@ -14,6 +15,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   const [studentData, setStudentData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [selectedFee, setSelectedFee] = useState<any>(null);
 
   const fetchStudent = useCallback(async () => {
     setLoading(true);
@@ -31,7 +33,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
 
   useEffect(() => {
     fetchStudent();
-  }, [fetchStudent]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [studentId]);
 
   const handleSaveEdit = async (id: string, updatedData: any) => {
     try {
@@ -71,7 +74,42 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             </div>
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '16px' }}>
               <div style={{ padding: '8px', background: 'var(--bg-card)', borderRadius: '8px', color: 'var(--primary)' }}><MapPin size={18} /></div>
-              <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)', lineHeight: '1.5' }}>{studentData.temp_address || 'Address not provided'}</span>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)', lineHeight: '1.5' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Temporary Address</span>
+                  {studentData.temp_address || 'Not provided'}
+                </span>
+                <span style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)', lineHeight: '1.5' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'block', marginBottom: '2px' }}>Permanent Address</span>
+                  {studentData.perm_address || 'Not provided'}
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
+          <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Demographics</h4>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Date of Birth</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: '600', fontSize: '13px' }}>{studentData.dob ? new Date(studentData.dob).toLocaleDateString() : 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Gender</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: '600', fontSize: '13px' }}>{studentData.gender || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Religion</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: '600', fontSize: '13px' }}>{studentData.religion || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Community</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: '600', fontSize: '13px' }}>{studentData.community || 'N/A'}</span>
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '13px' }}>Aadhar Card No</span>
+              <span style={{ color: 'var(--text-primary)', fontWeight: '600', fontSize: '13px' }}>{studentData.aadhar_card_no || 'N/A'}</span>
             </div>
           </div>
         </div>
@@ -118,26 +156,104 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         </div>
       </div>
 
-      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
-        <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Guardian Information</h4>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '48px' }}>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Father's Name</div>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.father_name || 'N/A'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Father's Mobile</div>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.father_mobile || 'N/A'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>DOB</div>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.dob ? new Date(studentData.dob).toLocaleDateString() : 'N/A'}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Gender</div>
-            <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.gender || 'N/A'}</div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(400px, 1fr))', gap: '24px' }}>
+        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
+          <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Parents & Guardian Information</h4>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Father's Name</div>
+              <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.father_name || 'N/A'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Father's Mobile</div>
+              <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.father_mobile || 'N/A'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Guardian Name</div>
+              <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.guardian_name || 'N/A'}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Guardian Mobile</div>
+              <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.guardian_mobile || 'N/A'}</div>
+            </div>
+            <div style={{ gridColumn: '1 / -1' }}>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Guardian / Father Occupation</div>
+              <div style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentData.guardian_occupation || 'N/A'}</div>
+            </div>
           </div>
         </div>
+
+        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
+          <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Account Status Details</h4>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Current Status</div>
+              <span style={{ 
+                display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600', fontSize: '14px',
+                color: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)', 
+                background: studentData.status === 'Completed' ? 'rgba(168, 85, 247, 0.1)' : studentData.status === 'Transfer' ? 'rgba(245, 158, 11, 0.1)' : studentData.status === 'Dropout' ? 'rgba(239, 68, 68, 0.1)' : studentData.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)',
+                padding: '6px 12px', borderRadius: '8px'
+              }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)' }}></span>
+                {studentData.status}
+              </span>
+            </div>
+            
+            {(studentData.status === 'Transfer' || studentData.status === 'Dropout') && studentData.status_reason && (
+              <div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Reason for {studentData.status}</div>
+                <div style={{ fontSize: '15px', fontWeight: '500', color: 'var(--text-primary)' }}>{studentData.status_reason}</div>
+              </div>
+            )}
+            
+            {studentData.status === 'Transfer' && studentData.transfer_to && (
+              <div>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Transferred To</div>
+                <div style={{ fontSize: '15px', fontWeight: '500', color: 'var(--text-primary)' }}>{studentData.transfer_to}</div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Documents & Certificates */}
+      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', marginTop: '24px' }}>
+        <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Documents & Certificates</h4>
+        {studentData.documents && studentData.documents.length > 0 ? (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
+            {studentData.documents.map((doc: any, idx: number) => (
+              <a 
+                key={idx} 
+                href={`/storage/${doc.file_path}`} 
+                target="_blank" 
+                rel="noreferrer"
+                style={{ 
+                  display: 'flex', alignItems: 'center', gap: '12px', padding: '16px', 
+                  background: 'var(--bg-card)', borderRadius: '8px', border: '1px solid var(--border-glass)',
+                  textDecoration: 'none', transition: 'all 0.2s', width: '100%', maxWidth: '350px'
+                }}
+                onMouseOver={(e) => { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
+                onMouseOut={(e) => { e.currentTarget.style.borderColor = 'var(--border-glass)'; e.currentTarget.style.transform = 'translateY(0)'; }}
+              >
+                <div style={{ padding: '12px', background: 'rgba(56, 189, 248, 0.1)', borderRadius: '8px', color: 'var(--primary)' }}>
+                  <FileText size={24} />
+                </div>
+                <div style={{ flex: 1, overflow: 'hidden' }}>
+                  <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{doc.document_name}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <Download size={12} /> Click to view
+                  </div>
+                </div>
+              </a>
+            ))}
+          </div>
+        ) : (
+          <div style={{ padding: '32px', textAlign: 'center', background: 'var(--bg-card)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+            <FileText size={32} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', opacity: 0.5 }} />
+            <div style={{ color: 'var(--text-secondary)', fontSize: '14px', fontWeight: '500' }}>No documents uploaded</div>
+            <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>Documents and certificates will appear here</div>
+          </div>
+        )}
       </div>
 
       {/* Siblings Information */}
@@ -214,11 +330,27 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       </div>
 
       {/* Offer / Enrollment Configuration */}
-      {studentData.offer && (
-        <div className="glass-panel" style={{ padding: '32px', background: 'rgba(255,255,255,0.02)' }}>
-          <h4 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Award size={16} color="var(--accent-purple)" /> Enrollment Configuration (Offer)
-          </h4>
+      <div className="glass-panel" style={{ padding: '32px', background: 'rgba(255,255,255,0.02)' }}>
+        <h4 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Award size={16} color="var(--accent-purple)" /> Enrollment Configuration
+        </h4>
+        
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px', paddingBottom: '24px', borderBottom: '1px solid var(--border-glass)' }}>
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Enrollment No</div>
+            <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)' }}>
+              {studentData.enrollment_no || <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontWeight: '400' }}>Not Assigned</span>}
+            </div>
+          </div>
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Common Ent No</div>
+            <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)' }}>
+              {studentData.common_ent_no || <span style={{ color: 'var(--text-muted)', fontStyle: 'italic', fontWeight: '400' }}>Not Assigned</span>}
+            </div>
+          </div>
+        </div>
+        
+        {studentData.offer ? (
           <div style={{ padding: '20px', background: 'var(--bg-card)', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
@@ -248,15 +380,50 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
               </div>
             )}
           </div>
-        </div>
-      )}
+        ) : (
+          <div style={{ padding: '32px', textAlign: 'center', background: 'var(--bg-card)', borderRadius: '12px', border: '1px dashed var(--border-glass)' }}>
+            <p style={{ fontSize: '15px', color: 'var(--text-muted)', fontWeight: '600' }}>-- No Offer Configured --</p>
+          </div>
+        )}
+      </div>
 
       <div className="glass-panel" style={{ padding: '32px', background: 'rgba(255,255,255,0.02)' }}>
         <h4 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Assigned Batches</h4>
         {studentData.batches && studentData.batches.length > 0 ? (
-          <div>
-            {/* Batch render logic goes here once batches are implemented */}
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)' }}>Student is assigned to {studentData.batches.length} batch(es).</p>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {studentData.batches.map((batch: any) => (
+              <div key={batch.id} style={{ background: 'rgba(255,255,255,0.02)', borderRadius: '12px', padding: '24px', border: '1px solid var(--border-glass)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
+                   <div>
+                     <h5 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '600', color: 'var(--text-primary)' }}>{batch.batch_name}</h5>
+                     <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{batch.package?.package_name || 'No Package Selected'}</div>
+                   </div>
+                   <span style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '600', background: batch.status === 'Running' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)', color: batch.status === 'Running' ? 'var(--success)' : 'var(--text-secondary)' }}>
+                     {batch.status || 'Scheduled'}
+                   </span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', fontSize: '14px', color: 'var(--text-secondary)' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: 'var(--text-muted)', minWidth: '70px' }}>Trainer:</span> 
+                    <strong style={{ color: 'var(--text-primary)' }}>{batch.trainer?.name || 'Unassigned'}</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: 'var(--text-muted)', minWidth: '70px' }}>Room:</span> 
+                    <strong style={{ color: 'var(--text-primary)' }}>{batch.room_name || 'N/A'}</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: 'var(--text-muted)', minWidth: '70px' }}>Timing:</span> 
+                    <strong style={{ color: 'var(--text-primary)' }}>{batch.start_time} - {batch.end_time}</strong>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <span style={{ color: 'var(--text-muted)', minWidth: '70px' }}>Dates:</span> 
+                    <strong style={{ color: 'var(--text-primary)' }}>
+                      {batch.start_date ? new Date(batch.start_date).toLocaleDateString() : 'N/A'} - {batch.end_date ? new Date(batch.end_date).toLocaleDateString() : 'N/A'}
+                    </strong>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         ) : (
           <div style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -269,12 +436,86 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   );
 
   const renderFeesTab = () => (
-    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '20px', alignItems: 'center', justifyContent: 'center', padding: '80px 0' }}>
-      <DollarSign size={64} color="var(--text-muted)" style={{ opacity: 0.2, marginBottom: '16px' }} />
-      <h3 style={{ color: 'var(--text-secondary)', fontWeight: '600', fontSize: '20px' }}>Fees & Payments Module</h3>
-      <p style={{ color: 'var(--text-muted)', fontSize: '15px', maxWidth: '450px', textAlign: 'center', lineHeight: '1.6' }}>
-        This page will display complete invoice history, installment breakdowns, and pending dues once the backend Fees ledger is constructed.
-      </p>
+    <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {!studentData.fees || studentData.fees.length === 0 ? (
+        <div style={{ padding: '80px 0', textAlign: 'center' }}>
+          <DollarSign size={64} color="var(--text-muted)" style={{ opacity: 0.2, marginBottom: '16px', margin: '0 auto' }} />
+          <h3 style={{ color: 'var(--text-secondary)', fontWeight: '600', fontSize: '20px' }}>No Fees Configured</h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '15px' }}>This student does not have any fee ledgers generated yet.</p>
+        </div>
+      ) : (
+        studentData.fees.map((fee: any) => (
+          <div key={fee.id} className="glass-panel" style={{ padding: '32px' }}>
+            
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', paddingBottom: '24px', borderBottom: '1px solid var(--border-glass)' }}>
+              <div>
+                <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', margin: '0 0 8px 0' }}>{fee.package?.package_name || 'Standard Package'}</h3>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                  {fee.payment_status === 'Paid' && <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)' }}>Fully Paid</span>}
+                  {fee.payment_status === 'Partial' && <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: 'var(--accent-orange)' }}>Partially Paid</span>}
+                  {fee.payment_status === 'Pending' && <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Pending</span>}
+                </div>
+              </div>
+              
+              {fee.payment_status !== 'Paid' && (
+                <button 
+                  onClick={() => setSelectedFee(fee)}
+                  className="btn-primary" 
+                  style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                >
+                  <DollarSign size={16} /> Collect Payment
+                </button>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '32px' }}>
+              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Base Amount</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{fee.total_amount}</div>
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Discount</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--success)' }}>-₹{fee.discount}</div>
+              </div>
+              <div style={{ background: 'rgba(16, 185, 129, 0.05)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--success)', marginBottom: '4px' }}>Total Paid</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--success)' }}>₹{fee.paid_amount}</div>
+              </div>
+              <div style={{ background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--accent-pink)', marginBottom: '4px' }}>Pending Balance</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--accent-pink)' }}>₹{fee.pending_amount}</div>
+              </div>
+            </div>
+
+            <h4 style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '16px', paddingBottom: '8px', borderBottom: '1px dashed var(--border-glass)' }}>Payment History</h4>
+            
+            {!fee.payments || fee.payments.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '14px', fontStyle: 'italic' }}>No payments recorded yet.</p>
+            ) : (
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <thead>
+                  <tr style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                    <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Date</th>
+                    <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Amount</th>
+                    <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Mode</th>
+                    <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Ref. No</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {fee.payments.map((payment: any) => (
+                    <tr key={payment.id} className="hover-row" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>{new Date(payment.payment_date).toLocaleDateString()}</td>
+                      <td style={{ padding: '12px 16px', color: 'var(--success)', fontSize: '14px', fontWeight: '600' }}>₹{payment.amount}</td>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>{payment.payment_mode}</td>
+                      <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '14px' }}>{payment.reference_no || '-'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        ))
+      )}
     </div>
   );
 
@@ -341,12 +582,22 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           
           {/* Profile Photo Placeholder */}
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', borderBottom: '1px solid var(--border-glass)', paddingBottom: '24px', marginBottom: '24px' }}>
-            <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'var(--bg-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px', border: '3px solid var(--primary)', boxShadow: '0 8px 16px rgba(109, 40, 217, 0.2)' }}>
-              <User size={48} color="var(--primary)" />
+            <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'var(--bg-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px', border: '3px solid var(--primary)', boxShadow: '0 8px 16px rgba(109, 40, 217, 0.2)', overflow: 'hidden' }}>
+              {studentData.photo ? (
+                <a href={`/storage/${studentData.photo}`} target="_blank" rel="noreferrer" style={{ width: '100%', height: '100%', display: 'block' }}>
+                  <img src={`/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                </a>
+              ) : (
+                <User size={48} color="var(--primary)" />
+              )}
             </div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'var(--success)', fontWeight: '700', fontSize: '13px', background: 'rgba(16,185,129,0.1)', padding: '6px 12px', borderRadius: '20px' }}>
-              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }}></span>
-              Active Student
+            <span style={{ 
+              display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '700', fontSize: '13px', padding: '6px 12px', borderRadius: '20px',
+              color: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)',
+              background: studentData.status === 'Completed' ? 'rgba(168, 85, 247, 0.1)' : studentData.status === 'Transfer' ? 'rgba(245, 158, 11, 0.1)' : studentData.status === 'Dropout' ? 'rgba(239, 68, 68, 0.1)' : studentData.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)'
+            }}>
+              <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)' }}></span>
+              {studentData.status} Student
             </span>
           </div>
 
@@ -395,6 +646,20 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         onSave={handleSaveEdit}
         triggerToast={triggerToast}
       />
+
+      {selectedFee && (
+        <PaymentModal 
+          feeId={selectedFee.id}
+          studentName={`${studentData.first_name} ${studentData.last_name}`}
+          pendingAmount={Number(selectedFee.pending_amount)}
+          onClose={() => setSelectedFee(null)}
+          onSuccess={() => {
+            setSelectedFee(null);
+            fetchStudent();
+            triggerToast('Payment successfully recorded!', 'success');
+          }}
+        />
+      )}
     </div>
   );
 };

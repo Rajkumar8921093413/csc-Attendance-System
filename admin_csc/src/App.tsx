@@ -29,8 +29,13 @@ import BatchAddEditPage from './components/BatchAddEditPage';
 import BatchViewPage from './components/BatchViewPage';
 import TimetableTab from './components/TimetableTab';
 import OffersTab from './components/OffersTab';
+import FeesTab from './components/FeesTab';
 import ProfileTab from './components/ProfileTab';
+import ReportsTab from './components/ReportsTab';
 import StudentAddEditPage from './components/StudentAddEditPage';
+import NotificationsTab from './components/NotificationsTab';
+import SettingsTab from './components/SettingsTab';
+import ChatWidget from './components/ChatWidget';
 
 // Types
 import type { User, ToastConfig, CourseItem, StaffMember, AttendanceLog } from './types';
@@ -43,6 +48,7 @@ function App() {
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const [biometricActive, setBiometricActive] = useState<boolean>(true);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
+  const [geminiAiActive, setGeminiAiActive] = useState<boolean>(true);
   
   // Authentication states
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
@@ -66,7 +72,9 @@ function App() {
   const [hasMoreStudents, setHasMoreStudents] = useState<boolean>(true);
   
   // Student Profile View State
-  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => {
+    return sessionStorage.getItem('csc_selected_student_id') || null;
+  });
 
   // Loading states
   const [coursesLoading, setCoursesLoading] = useState<boolean>(false);
@@ -123,6 +131,9 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('All');
 
+  // Sidebar state
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
   // Update theme tag in HTML element
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -132,6 +143,14 @@ function App() {
   useEffect(() => {
     sessionStorage.setItem('csc_active_tab', activeTab);
   }, [activeTab]);
+
+  useEffect(() => {
+    if (selectedStudentId) {
+      sessionStorage.setItem('csc_selected_student_id', selectedStudentId);
+    } else {
+      sessionStorage.removeItem('csc_selected_student_id');
+    }
+  }, [selectedStudentId]);
 
   // Redirect restricted tabs for Staff
   useEffect(() => {
@@ -490,6 +509,9 @@ function App() {
 
   return (
     <div className="app-container">
+      {/* Floating AI Chat Widget */}
+      <ChatWidget theme={theme} geminiAiActive={geminiAiActive} />
+
       <ToastNotification toast={toast} />
 
       {isLoggedIn ? (
@@ -501,6 +523,8 @@ function App() {
             staffCount={staff.length} 
             currentUser={currentUser} 
             onLogout={handleLogout} 
+            isOpen={isSidebarOpen}
+            setIsOpen={setIsSidebarOpen}
           />
 
           <main className="main-panel">
@@ -511,6 +535,8 @@ function App() {
               setBiometricActive={setBiometricActive}
               faceAiActive={faceAiActive}
               setFaceAiActive={setFaceAiActive}
+              geminiAiActive={geminiAiActive}
+              setGeminiAiActive={setGeminiAiActive}
               theme={theme}
               setTheme={setTheme}
               currentUser={currentUser}
@@ -623,6 +649,30 @@ function App() {
 
               {activeTab === 'offers' && (
                 <OffersTab triggerToast={triggerToast} />
+              )}
+
+              {activeTab === 'fees' && (
+                <FeesTab />
+              )}
+
+              {activeTab === 'reports' && (
+                <ReportsTab />
+              )}
+
+              {activeTab === 'notifications' && (
+                <NotificationsTab triggerToast={triggerToast} />
+              )}
+
+              {activeTab === 'settings' && (
+                <SettingsTab
+                  theme={theme}
+                  setTheme={setTheme}
+                  biometricActive={biometricActive}
+                  setBiometricActive={setBiometricActive}
+                  faceAiActive={faceAiActive}
+                  setFaceAiActive={setFaceAiActive}
+                  triggerToast={triggerToast}
+                />
               )}
 
               {activeTab === 'profile' && (

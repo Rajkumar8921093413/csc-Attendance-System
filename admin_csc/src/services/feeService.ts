@@ -1,0 +1,35 @@
+const API_BASE_URL = 'http://localhost:8000/api';
+
+export const feeService = {
+  async getFees(signal?: AbortSignal) {
+    const response = await fetch(`${API_BASE_URL}/fees`, { signal });
+    if (!response.ok) throw new Error('Failed to fetch fees');
+    return await response.json();
+  },
+
+  async updateFeeDiscount(feeId: number | string, discount: number) {
+    const response = await fetch(`${API_BASE_URL}/fees/${feeId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify({ discount })
+    });
+    if (!response.ok) throw new Error('Failed to update fee discount');
+    return await response.json();
+  },
+
+  async collectPayment(payload: { fee_id: number | string, amount: number, payment_date: string, payment_mode: string, reference_no?: string }) {
+    const response = await fetch(`${API_BASE_URL}/payments`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error('Failed to collect payment');
+    return await response.json();
+  }
+};
