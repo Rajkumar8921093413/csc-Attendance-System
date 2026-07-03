@@ -17,7 +17,7 @@ import {
   ChevronLeft,
   ChevronRight
 } from 'lucide-react';
-import type { User } from '../types';
+import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
 
 interface SidebarProps {
@@ -29,6 +29,7 @@ interface SidebarProps {
   onLogout: () => void;
   isOpen: boolean;
   setIsOpen: (isOpen: boolean) => void;
+  instituteProfile?: InstituteProfile;
 }
 
 const Sidebar: React.FC<SidebarProps> = ({
@@ -39,17 +40,18 @@ const Sidebar: React.FC<SidebarProps> = ({
   currentUser,
   onLogout,
   isOpen,
-  setIsOpen
+  setIsOpen,
+  instituteProfile
 }) => {
   return (
     <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`}>
       <div className="sidebar-header">
         <div className="sidebar-logo">
           <div className="logo-img-container">
-            <img src={cscLogo} className="logo-img" alt="CSC Logo" />
+            <img src={instituteProfile?.logoUrl || cscLogo} className="logo-img" alt="CSC Logo" />
           </div>
           <div className="logo-text">
-            <span className="logo-title">Computer Software College</span>
+            <span className="logo-title">{instituteProfile?.name || 'Computer Software College'}</span>
             <span className="logo-subtitle">Attendance System</span>
           </div>
         </div>

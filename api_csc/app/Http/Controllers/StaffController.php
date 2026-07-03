@@ -35,6 +35,8 @@ class StaffController extends Controller
             'joining_date' => 'required|date',
             'emergency_contact' => 'required|string|max:255',
             'address' => 'required|string',
+            'shift_time_from' => 'nullable|date_format:H:i',
+            'shift_time_to' => 'nullable|date_format:H:i',
         ]);
 
         // Auto generate staff code
@@ -88,6 +90,8 @@ class StaffController extends Controller
             'joining_date' => 'required|date',
             'emergency_contact' => 'required|string|max:255',
             'address' => 'required|string',
+            'shift_time_from' => 'nullable|date_format:H:i',
+            'shift_time_to' => 'nullable|date_format:H:i',
         ]);
 
         $staff->update($validated);

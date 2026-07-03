@@ -280,6 +280,16 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrig
                   </span>
                 </div>
 
+                {selectedStaff.shift_time_from && selectedStaff.shift_time_to && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', gridColumn: '1 / -1' }}>
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Shift Timing</span>
+                    <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <Clock size={14} style={{ color: 'var(--accent-purple)' }} /> 
+                      {new Date(`2000-01-01T${selectedStaff.shift_time_from}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })} - {new Date(`2000-01-01T${selectedStaff.shift_time_to}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                    </span>
+                  </div>
+                )}
+
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Emergency Contact</span>
                   <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -583,6 +593,15 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrig
                   <span style={{ color: 'var(--text-muted)' }}>Mobile No:</span>
                   <span style={{ color: 'var(--text-secondary)' }}>{stf.mobile}</span>
                 </div>
+                {stf.shift_time_from && stf.shift_time_to && (
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Shift Time:</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>
+                      {new Date(`2000-01-01T${stf.shift_time_from}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })} - 
+                      {new Date(`2000-01-01T${stf.shift_time_to}`).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}
+                    </span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-muted)' }}>Status:</span>
                   <span style={{ 

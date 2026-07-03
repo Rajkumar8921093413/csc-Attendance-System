@@ -18,23 +18,85 @@ class StudentController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Student::with('package')->orderBy('id', 'desc');
+        $query = Student::with(['package', 'batches', 'offer', 'documents', 'siblings', 'fees']);
 
-        if ($request->has('search') && !empty($request->search)) {
-            $search = $request->search;
-            $query->where(function($q) use ($search) {
-                $q->where('first_name', 'like', "%{$search}%")
-                  ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('student_code', 'like', "%{$search}%");
+        // Dynamic Filtering from AG Grid
+        $allowedFilters = [
+            'first_name', 'last_name', 'student_code', 'mobile', 'email', 'gender', 'religion', 'community', 
+            'aadhar_card_no', 'status', 'category', 'school_college_name', 
+            'standard', 'enrollment_no', 'common_ent_no', 'father_name', 
+            'father_mobile', 'guardian_name', 'guardian_occupation', 
+            'temp_address', 'perm_address', 'dob', 'created_at'
+        ];
+
+        foreach ($allowedFilters as $filter) {
+            if ($request->has($filter) && !empty($request->$filter)) {
+                $query->where($filter, 'like', '%' . $request->$filter . '%');
+            }
+        }
+
+        // Special handling for 'student_name' (Full Name search)
+        if ($request->has('student_name') && !empty($request->student_name)) {
+            $nameSearch = $request->student_name;
+            $query->where(function($q) use ($nameSearch) {
+                $q->where('first_name', 'like', "%{$nameSearch}%")
+                  ->orWhere('last_name', 'like', "%{$nameSearch}%")
+                  ->orWhereRaw("CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, '')) LIKE ?", ["%{$nameSearch}%"]);
             });
         }
 
-        if ($request->has('category') && $request->category !== 'All') {
-            $query->where('category', $request->category);
+        // Special handling for package name
+        if ($request->has('package_name') && !empty($request->input('package_name'))) {
+            $packageSearch = $request->input('package_name');
+            $query->whereHas('package', function($q) use ($packageSearch) {
+                $q->where('package_name', 'like', '%' . $packageSearch . '%');
+            });
         }
 
-        // Return 15 records per page with metadata
-        $students = $query->paginate(15);
+        // Special handling for batch name
+        if ($request->has('batch_name') && !empty($request->input('batch_name'))) {
+            $batchSearch = $request->input('batch_name');
+            $query->whereHas('batches', function($q) use ($batchSearch) {
+                $q->where('batch_name', 'like', '%' . $batchSearch . '%');
+            });
+        }
+
+        // Special handling for offer name
+        if ($request->has('offer_name') && !empty($request->input('offer_name'))) {
+            $offerSearch = $request->input('offer_name');
+            $query->whereHas('offer', function($q) use ($offerSearch) {
+                $q->where('offer_name', 'like', '%' . $offerSearch . '%');
+            });
+        }
+
+        // Special handling for payment status
+        if ($request->has('payment_status') && !empty($request->input('payment_status'))) {
+            $paymentStatus = $request->input('payment_status');
+            $query->whereHas('fees', function($q) use ($paymentStatus) {
+                $q->where('payment_status', $paymentStatus);
+            });
+        }
+
+        // Dynamic Sorting
+        if ($request->has('sortField') && $request->has('sortOrder')) {
+            $sortField = $request->sortField;
+            if ($sortField === 'student_name') {
+                $query->orderBy('first_name', $request->sortOrder);
+            } elseif ($sortField === 'package.package_name') {
+                $query->join('packages', 'students.package_id', '=', 'packages.id')
+                      ->orderBy('packages.package_name', $request->sortOrder)
+                      ->select('students.*');
+            } else {
+                $query->orderBy($sortField, $request->sortOrder);
+            }
+        } else {
+            $query->orderBy('id', 'desc'); // Default sort
+        }
+
+        // Pagination
+        $perPage = $request->has('per_page') ? $request->per_page : 20;
+        $students = $query->paginate($perPage);
+        
         return response()->json($students);
     }
 

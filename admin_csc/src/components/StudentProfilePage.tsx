@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
+import { createPortal } from 'react-dom';
+import FeeReceiptPrint from './FeeReceiptPrint';
 
 interface StudentProfilePageProps {
   studentId: string;
@@ -16,7 +18,18 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   const [loading, setLoading] = useState<boolean>(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [selectedFee, setSelectedFee] = useState<any>(null);
+  
+  // Print functionality states
+  const [printFee, setPrintFee] = useState<any>(null);
+  const [printPayment, setPrintPayment] = useState<any>(null);
 
+  const handlePrint = (fee: any, payment: any = null) => {
+    setPrintFee(fee);
+    setPrintPayment(payment);
+    setTimeout(() => {
+      window.print();
+    }, 100);
+  };
   const fetchStudent = useCallback(async () => {
     setLoading(true);
     try {
@@ -450,6 +463,13 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', paddingBottom: '24px', borderBottom: '1px solid var(--border-glass)' }}>
               <div>
                 <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', margin: '0 0 8px 0' }}>{fee.package?.package_name || 'Standard Package'}</h3>
+                {fee.package?.gst_percentage > 0 && (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                    <span style={{ padding: '2px 6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', borderRadius: '4px', fontWeight: '600' }}>
+                      {fee.package.gst_percentage}% GST Included
+                    </span>
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: '12px' }}>
                   {fee.payment_status === 'Paid' && <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)' }}>Fully Paid</span>}
                   {fee.payment_status === 'Partial' && <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: 'var(--accent-orange)' }}>Partially Paid</span>}
@@ -457,15 +477,24 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                 </div>
               </div>
               
-              {fee.payment_status !== 'Paid' && (
+              <div style={{ display: 'flex', gap: '12px' }}>
                 <button 
-                  onClick={() => setSelectedFee(fee)}
-                  className="btn-primary" 
+                  onClick={() => handlePrint(fee, null)}
+                  className="btn-secondary" 
                   style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <DollarSign size={16} /> Collect Payment
+                  <Printer size={16} /> Print Summary
                 </button>
-              )}
+                {fee.payment_status !== 'Paid' && (
+                  <button 
+                    onClick={() => setSelectedFee(fee)}
+                    className="btn-primary" 
+                    style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <DollarSign size={16} /> Collect Payment
+                  </button>
+                )}
+              </div>
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '32px' }}>
@@ -499,6 +528,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                     <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Amount</th>
                     <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Mode</th>
                     <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Ref. No</th>
+                    <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)', textAlign: 'right' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -508,6 +538,14 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                       <td style={{ padding: '12px 16px', color: 'var(--success)', fontSize: '14px', fontWeight: '600' }}>₹{payment.amount}</td>
                       <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>{payment.payment_mode}</td>
                       <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '14px' }}>{payment.reference_no || '-'}</td>
+                      <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                        <button 
+                          onClick={() => handlePrint(fee, payment)}
+                          style={{ background: 'transparent', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600' }}
+                        >
+                          <Printer size={14} /> Print Receipt
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -659,6 +697,16 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             triggerToast('Payment successfully recorded!', 'success');
           }}
         />
+      )}
+
+      {/* Hidden Print Container injected into body */}
+      {createPortal(
+        <FeeReceiptPrint 
+          feeData={printFee} 
+          paymentData={printPayment} 
+          studentData={studentData} 
+        />,
+        document.body
       )}
     </div>
   );

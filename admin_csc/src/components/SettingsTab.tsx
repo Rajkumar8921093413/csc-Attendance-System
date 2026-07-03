@@ -25,6 +25,8 @@ import {
   Power
 } from 'lucide-react';
 
+import type { InstituteProfile } from '../types';
+
 interface SettingsTabProps {
   theme: 'dark' | 'light';
   setTheme: (theme: 'dark' | 'light') => void;
@@ -33,6 +35,8 @@ interface SettingsTabProps {
   faceAiActive: boolean;
   setFaceAiActive: (val: boolean) => void;
   triggerToast: (msg: string, type?: 'success' | 'info') => void;
+  instituteProfile: InstituteProfile;
+  setInstituteProfile: (profile: InstituteProfile) => void;
 }
 
 const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -42,12 +46,31 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   setBiometricActive,
   faceAiActive,
   setFaceAiActive,
-  triggerToast
+  triggerToast,
+  instituteProfile,
+  setInstituteProfile
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'config' | 'security'>('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [gracePeriod, setGracePeriod] = useState(15);
+  
+  const [localProfile, setLocalProfile] = useState<InstituteProfile>(instituteProfile);
+
+  const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) {
+        triggerToast('Image size must be less than 2MB', 'info');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setLocalProfile(prev => ({ ...prev, logoUrl: reader.result as string }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
   
   // Gemini State
   const [geminiKeys, setGeminiKeys] = useState<string[]>([]);
@@ -86,6 +109,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
   const handleSave = () => {
     setIsSaving(true);
+    setInstituteProfile(localProfile);
     // Also save the current gemini keys when general settings are saved
     fetch('http://127.0.0.1:8000/api/settings/test-gemini', {
       method: 'POST',
@@ -240,22 +264,29 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 {/* Logo Upload Zone */}
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Institute Logo</label>
-                  <div style={{ 
-                    border: '2px dashed var(--border-glass)', borderRadius: '16px', padding: '40px 20px', textAlign: 'center',
+                  <label style={{ 
+                    display: 'block', border: '2px dashed var(--border-glass)', borderRadius: '16px', padding: '40px 20px', textAlign: 'center',
                     background: 'var(--bg-card)', cursor: 'pointer', transition: 'all 0.2s', position: 'relative', overflow: 'hidden'
                   }}
                   onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(6, 182, 212, 0.05)'; e.currentTarget.style.borderColor = 'var(--accent-cyan)'; }}
                   onMouseLeave={(e) => { e.currentTarget.style.background = 'var(--bg-card)'; e.currentTarget.style.borderColor = 'var(--border-glass)'; }}
                   >
-                    <div style={{ width: '60px', height: '60px', borderRadius: '12px', background: 'var(--bg-main)', margin: '0 auto 16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                      <Building2 size={32} color="var(--accent-cyan)" />
-                    </div>
+                    <input type="file" accept="image/png, image/jpeg" style={{ display: 'none' }} onChange={handleLogoUpload} />
+                    {localProfile.logoUrl ? (
+                      <div style={{ width: '80px', height: '80px', borderRadius: '12px', overflow: 'hidden', margin: '0 auto 16px', border: '1px solid var(--border-glass)' }}>
+                        <img src={localProfile.logoUrl} alt="Logo preview" style={{ width: '100%', height: '100%', objectFit: 'contain', background: 'white' }} />
+                      </div>
+                    ) : (
+                      <div style={{ width: '60px', height: '60px', borderRadius: '12px', background: 'var(--bg-main)', margin: '0 auto 16px', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+                        <Building2 size={32} color="var(--accent-cyan)" />
+                      </div>
+                    )}
                     <p style={{ margin: '0 0 8px 0', fontSize: '14px', color: 'var(--text-primary)', fontWeight: '600' }}>Drag & drop logo</p>
                     <p style={{ margin: 0, fontSize: '12px', color: 'var(--text-muted)' }}>PNG, JPG up to 2MB</p>
-                    <button style={{ marginTop: '16px', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--accent-cyan)', background: 'transparent', color: 'var(--accent-cyan)', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}>
-                      <UploadCloud size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} /> Browse File
-                    </button>
-                  </div>
+                    <div style={{ marginTop: '16px', padding: '8px 16px', borderRadius: '8px', border: '1px solid var(--accent-cyan)', background: 'transparent', color: 'var(--accent-cyan)', fontSize: '12px', fontWeight: '600', display: 'inline-flex', alignItems: 'center' }}>
+                      <UploadCloud size={14} style={{ marginRight: '6px' }} /> Browse File
+                    </div>
+                  </label>
                 </div>
                 
                 {/* Form Fields */}
@@ -264,35 +295,35 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Institute Name</label>
                     <div style={{ position: 'relative' }}>
                       <Building2 size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                      <input type="text" className="glass-input" defaultValue="Computer Software College" style={{ paddingLeft: '44px', width: '100%' }} />
+                      <input type="text" className="glass-input" value={localProfile.name} onChange={(e) => setLocalProfile({...localProfile, name: e.target.value})} style={{ paddingLeft: '44px', width: '100%' }} />
                     </div>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Phone Number</label>
                     <div style={{ position: 'relative' }}>
                       <Phone size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                      <input type="text" className="glass-input" defaultValue="+91 98765 43210" style={{ paddingLeft: '44px', width: '100%' }} />
+                      <input type="text" className="glass-input" value={localProfile.phone} onChange={(e) => setLocalProfile({...localProfile, phone: e.target.value})} style={{ paddingLeft: '44px', width: '100%' }} />
                     </div>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Email Address</label>
                     <div style={{ position: 'relative' }}>
                       <Mail size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                      <input type="email" className="glass-input" defaultValue="admin@csc-institute.com" style={{ paddingLeft: '44px', width: '100%' }} />
+                      <input type="email" className="glass-input" value={localProfile.email} onChange={(e) => setLocalProfile({...localProfile, email: e.target.value})} style={{ paddingLeft: '44px', width: '100%' }} />
                     </div>
                   </div>
                   <div>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>GSTIN Number</label>
                     <div style={{ position: 'relative' }}>
                       <FileText size={18} style={{ position: 'absolute', left: '16px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                      <input type="text" className="glass-input" defaultValue="33AAAAA0000A1Z5" style={{ paddingLeft: '44px', width: '100%' }} />
+                      <input type="text" className="glass-input" value={localProfile.gstin} onChange={(e) => setLocalProfile({...localProfile, gstin: e.target.value})} style={{ paddingLeft: '44px', width: '100%' }} />
                     </div>
                   </div>
                   <div style={{ gridColumn: 'span 2' }}>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Full Address</label>
                     <div style={{ position: 'relative' }}>
                       <MapPin size={18} style={{ position: 'absolute', left: '16px', top: '16px', color: 'var(--text-muted)' }} />
-                      <textarea className="glass-input" defaultValue="123, Main Road, Tech Park, Chennai - 600001, Tamil Nadu, India" style={{ paddingLeft: '44px', width: '100%', minHeight: '80px', resize: 'vertical' }} />
+                      <textarea className="glass-input" value={localProfile.address} onChange={(e) => setLocalProfile({...localProfile, address: e.target.value})} style={{ paddingLeft: '44px', width: '100%', minHeight: '80px', resize: 'vertical' }} />
                     </div>
                   </div>
                 </div>

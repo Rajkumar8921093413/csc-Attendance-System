@@ -328,5 +328,53 @@ select.glass-input option {
 }
 
 .page-transition {
-  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 1) both;
+}
+
+/* Global hide for print container */
+.print-container {
+  display: none;
+}
+
+/* --- Print Styles --- */
+@media print {
+  @page {
+    size: auto;
+    margin: 0mm;
+  }
+
+  body {
+    background-color: white !important;
+    color: black !important;
+    margin: 0;
+    padding: 0;
+  }
+  
+  /* Hide the entire React app root */
+  #root {
+    display: none !important;
+  }
+
+  /* Show our portal container naturally */
+  .print-container {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 40px !important;
+    background: white !important;
+    box-sizing: border-box !important;
+  }
+
+  /* Reset some general styles for print readability */
+  * {
+    box-shadow: none !important;
+    text-shadow: none !important;
+  }
+
+  /* Print specific utilities */
+  .print-table th, .print-table td {
+    border: 1px solid #ddd !important;
+  }
 }

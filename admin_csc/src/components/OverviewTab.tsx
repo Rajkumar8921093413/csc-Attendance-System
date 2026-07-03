@@ -9,9 +9,14 @@ import {
   ArrowUpRight, 
   TrendingUp, 
   Clock, 
-  Calendar 
+  Calendar,
+  Building2,
+  Phone,
+  Mail,
+  MapPin,
+  FileText
 } from 'lucide-react';
-import type { AttendanceLog } from '../types';
+import type { AttendanceLog, InstituteProfile } from '../types';
 
 interface OverviewTabProps {
   stats: {
@@ -30,12 +35,14 @@ interface OverviewTabProps {
   };
   attendanceLogs: AttendanceLog[];
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  instituteProfile?: InstituteProfile;
 }
 
 const OverviewTab: React.FC<OverviewTabProps> = ({
   stats,
   attendanceLogs,
-  triggerToast
+  triggerToast,
+  instituteProfile
 }) => {
   return (
     <div className="page-transition">
@@ -53,6 +60,33 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
           </button>
         </div>
       </div>
+
+      {/* Institute Profile Banner */}
+      {instituteProfile && (
+        <div className="glass-panel" style={{ padding: '24px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '24px', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', top: -50, right: -50, width: 150, height: 150, background: 'var(--primary)', filter: 'blur(80px)', opacity: 0.1, borderRadius: '50%', pointerEvents: 'none' }}></div>
+          
+          {instituteProfile.logoUrl ? (
+            <div style={{ width: '80px', height: '80px', borderRadius: '16px', background: 'white', padding: '4px', border: '1px solid var(--border-glass)', flexShrink: 0 }}>
+              <img src={instituteProfile.logoUrl} alt="Institute Logo" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
+            </div>
+          ) : (
+            <div style={{ width: '80px', height: '80px', borderRadius: '16px', background: 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid var(--border-glass)', flexShrink: 0 }}>
+              <Building2 size={32} color="var(--primary)" />
+            </div>
+          )}
+          
+          <div style={{ flex: 1 }}>
+            <h2 style={{ margin: '0 0 8px 0', fontSize: '24px', color: 'var(--text-primary)', fontWeight: '700' }}>{instituteProfile.name}</h2>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', color: 'var(--text-secondary)', fontSize: '13px' }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Phone size={14} color="var(--accent-cyan)" /> {instituteProfile.phone}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><Mail size={14} color="var(--accent-purple)" /> {instituteProfile.email}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><FileText size={14} color="var(--success)" /> GSTIN: {instituteProfile.gstin}</span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}><MapPin size={14} color="var(--primary)" /> {instituteProfile.address}</span>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* METRIC CARDS GRID */}
       <div className="metrics-grid">

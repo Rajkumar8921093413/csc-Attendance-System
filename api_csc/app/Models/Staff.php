@@ -29,6 +29,8 @@ class Staff extends Model
         'address',
         'emergency_contact',
         'status',
+        'shift_time_from',
+        'shift_time_to',
     ];
 
     protected $casts = [

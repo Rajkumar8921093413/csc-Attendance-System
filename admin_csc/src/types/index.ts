@@ -56,6 +56,8 @@ export interface StaffMember {
   batches?: any[];
   attendance?: any[];
   permissions?: Record<string, boolean>;
+  shift_time_from?: string;
+  shift_time_to?: string;
 }
 
 export interface PackageItem {
@@ -64,6 +66,7 @@ export interface PackageItem {
   description: string;
   original_amount: number;
   discount_amount: number;
+  gst_percentage: number;
   final_amount: number;
   duration_months: number;
   daily_hours: number;
@@ -107,3 +110,13 @@ export interface Offer {
     percentage: number | string;
   }[];
 }
+
+export interface InstituteProfile {
+  name: string;
+  phone: string;
+  email: string;
+  gstin: string;
+  address: string;
+  logoUrl: string | null;
+}
+

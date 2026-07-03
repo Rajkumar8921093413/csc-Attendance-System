@@ -14,6 +14,7 @@ class Package extends Model
         'description',
         'original_amount',
         'discount_amount',
+        'gst_percentage',
         'final_amount',
         'duration_months',
         'daily_hours',

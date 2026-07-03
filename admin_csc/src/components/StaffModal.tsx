@@ -20,6 +20,8 @@ interface StaffModalProps {
     joining_date: string;
     emergency_contact: string;
     address: string;
+    shift_time_from?: string;
+    shift_time_to?: string;
   }) => Promise<void>;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
 }
@@ -47,6 +49,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
   });
   const [emergencyContact, setEmergencyContact] = useState('');
   const [address, setAddress] = useState('');
+  const [shiftTimeFrom, setShiftTimeFrom] = useState('');
+  const [shiftTimeTo, setShiftTimeTo] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -64,6 +68,9 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setJoiningDate(editingStaff.joining_date || new Date().toISOString().split('T')[0]);
       setEmergencyContact(editingStaff.emergency_contact || '');
       setAddress(editingStaff.address || '');
+      // Format backend times (e.g., "09:00:00") to HTML input time ("09:00")
+      setShiftTimeFrom(editingStaff.shift_time_from ? editingStaff.shift_time_from.substring(0, 5) : '');
+      setShiftTimeTo(editingStaff.shift_time_to ? editingStaff.shift_time_to.substring(0, 5) : '');
     } else if (show && !editingStaff) {
       setName('');
       setEmail('');
@@ -79,6 +86,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setJoiningDate(today.toISOString().split('T')[0]);
       setEmergencyContact('');
       setAddress('');
+      setShiftTimeFrom('');
+      setShiftTimeTo('');
     }
   }, [show, editingStaff]);
 
@@ -116,7 +125,9 @@ const StaffModal: React.FC<StaffModalProps> = ({
         salary: Number(salary) || 0,
         joining_date: joiningDate,
         emergency_contact: emergencyContact.trim(),
-        address: address.trim()
+        address: address.trim(),
+        shift_time_from: shiftTimeFrom || undefined,
+        shift_time_to: shiftTimeTo || undefined
       });
     } finally {
       setIsSubmitting(false);
@@ -269,6 +280,28 @@ const StaffModal: React.FC<StaffModalProps> = ({
                 value={joiningDate}
                 onChange={(e) => setJoiningDate(e.target.value)}
                 required
+              />
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+            <div className="login-form-group">
+              <label className="login-label">Shift Start Time (Optional)</label>
+              <input 
+                type="time" 
+                className="glass-input"
+                value={shiftTimeFrom}
+                onChange={(e) => setShiftTimeFrom(e.target.value)}
+              />
+            </div>
+            
+            <div className="login-form-group">
+              <label className="login-label">Shift End Time (Optional)</label>
+              <input 
+                type="time" 
+                className="glass-input"
+                value={shiftTimeTo}
+                onChange={(e) => setShiftTimeTo(e.target.value)}
               />
             </div>
           </div>

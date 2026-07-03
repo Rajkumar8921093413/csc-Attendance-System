@@ -12,6 +12,7 @@ interface PackageModalProps {
     description: string;
     original_amount: number;
     discount_amount: number;
+    gst_percentage: number;
     final_amount: number;
     duration_months: number;
     daily_hours: number;
@@ -35,12 +36,15 @@ const PackageModal: React.FC<PackageModalProps> = ({
   const [dailyHours, setDailyHours] = useState<number>(2);
   const [originalAmount, setOriginalAmount] = useState<number>(0);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
+  const [gstPercentage, setGstPercentage] = useState<number>(0);
   const [status, setStatus] = useState('Active');
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Derived final amount
-  const finalAmount = Math.max(0, originalAmount - discountAmount);
+  const subtotal = Math.max(0, originalAmount - discountAmount);
+  const gstAmount = subtotal * (gstPercentage / 100);
+  const finalAmount = subtotal + gstAmount;
 
   useEffect(() => {
     if (show && editingPackage) {
@@ -50,6 +54,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setDailyHours(editingPackage.daily_hours);
       setOriginalAmount(editingPackage.original_amount);
       setDiscountAmount(editingPackage.discount_amount);
+      setGstPercentage(editingPackage.gst_percentage || 0);
       setStatus(editingPackage.status);
       setSelectedCourseIds(editingPackage.courses?.map(c => Number(c.id)) || []);
     } else if (show && !editingPackage) {
@@ -59,6 +64,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setDailyHours(2);
       setOriginalAmount(0);
       setDiscountAmount(0);
+      setGstPercentage(0);
       setStatus('Active');
       setSelectedCourseIds([]);
     }
@@ -85,6 +91,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
         description: description.trim(),
         original_amount: originalAmount,
         discount_amount: discountAmount,
+        gst_percentage: gstPercentage,
         final_amount: finalAmount,
         duration_months: durationMonths,
         daily_hours: dailyHours,
@@ -143,7 +150,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
           </div>
 
           {/* Pricing Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="form-group">
               <label className="form-label">Original Fee (₹) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
               <input 
@@ -163,6 +170,17 @@ const PackageModal: React.FC<PackageModalProps> = ({
                 value={discountAmount || ''}
                 onChange={(e) => setDiscountAmount(Number(e.target.value))}
                 min="0"
+              />
+            </div>
+            <div className="form-group">
+              <label className="form-label">GST (%)</label>
+              <input 
+                type="number" 
+                className="glass-input" 
+                value={gstPercentage || ''}
+                onChange={(e) => setGstPercentage(Number(e.target.value))}
+                min="0"
+                max="100"
               />
             </div>
             <div className="form-group">

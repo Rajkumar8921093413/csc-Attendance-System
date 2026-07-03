@@ -29,7 +29,9 @@ export const staffService = {
       joining_date: item.joining_date ? new Date(item.joining_date).toISOString().split('T')[0] : '',
       emergency_contact: item.emergency_contact,
       address: item.address,
-      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive'
+      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+      shift_time_from: item.shift_time_from || '',
+      shift_time_to: item.shift_time_to || ''
     }));
   },
 
@@ -59,6 +61,8 @@ export const staffService = {
       emergency_contact: item.emergency_contact,
       address: item.address,
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+      shift_time_from: item.shift_time_from || '',
+      shift_time_to: item.shift_time_to || '',
       batches: Array.isArray(item.batches) ? item.batches : [],
       attendance: Array.isArray(item.attendance) ? item.attendance : []
     };

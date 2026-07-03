@@ -84,6 +84,11 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, on
                     <div style={{ fontWeight: '700', fontSize: '15px', color: 'var(--primary)' }}>
                       ₹{pkg.final_amount.toLocaleString()}
                     </div>
+                    {pkg.gst_percentage > 0 && (
+                      <div style={{ fontSize: '10px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Includes {pkg.gst_percentage}% GST
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

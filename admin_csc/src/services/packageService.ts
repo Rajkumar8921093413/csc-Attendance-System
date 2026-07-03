@@ -21,6 +21,7 @@ export const packageService = {
       description: item.description || '',
       original_amount: Number(item.original_amount),
       discount_amount: Number(item.discount_amount),
+      gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
       duration_months: Number(item.duration_months),
       daily_hours: Number(item.daily_hours),
@@ -43,6 +44,7 @@ export const packageService = {
     description: string;
     original_amount: number;
     discount_amount: number;
+    gst_percentage: number;
     final_amount: number;
     duration_months: number;
     daily_hours: number;
@@ -67,6 +69,7 @@ export const packageService = {
       description: item.description || '',
       original_amount: Number(item.original_amount),
       discount_amount: Number(item.discount_amount),
+      gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
       duration_months: Number(item.duration_months),
       daily_hours: Number(item.daily_hours),
@@ -89,6 +92,7 @@ export const packageService = {
     description: string;
     original_amount: number;
     discount_amount: number;
+    gst_percentage: number;
     final_amount: number;
     duration_months: number;
     daily_hours: number;
@@ -113,6 +117,7 @@ export const packageService = {
       description: item.description || '',
       original_amount: Number(item.original_amount),
       discount_amount: Number(item.discount_amount),
+      gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
       duration_months: Number(item.duration_months),
       daily_hours: Number(item.daily_hours),

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign, Search, Filter } from 'lucide-react';
+import { DollarSign } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 
@@ -9,9 +9,12 @@ interface FeeRecord {
     first_name: string;
     last_name: string;
     student_code: string;
+    enrollment_no?: string;
+    common_ent_no?: string;
   };
   package: {
     package_name: string;
+    gst_percentage?: number;
   };
   total_amount: string;
   discount: string;
@@ -25,8 +28,12 @@ interface FeeRecord {
 const FeesTab: React.FC = () => {
   const [fees, setFees] = useState<FeeRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState('');
   const [selectedFee, setSelectedFee] = useState<FeeRecord | null>(null);
+  const [filters, setFilters] = useState<Record<string, string>>({});
+
+  const handleFilterChange = (key: string, value: string) => {
+    setFilters(prev => ({ ...prev, [key]: value }));
+  };
 
   const fetchFees = async () => {
     try {
@@ -45,10 +52,25 @@ const FeesTab: React.FC = () => {
   }, []);
 
   const filteredFees = fees.filter(fee => {
-    const studentName = `${fee.student?.first_name} ${fee.student?.last_name}`.toLowerCase();
-    const studentCode = fee.student?.student_code?.toLowerCase() || '';
-    const q = searchQuery.toLowerCase();
-    return studentName.includes(q) || studentCode.includes(q);
+    const feeDate = new Date(fee.created_at);
+    
+    if (filters.fromDate && feeDate < new Date(filters.fromDate)) return false;
+    if (filters.toDate) {
+       const toDate = new Date(filters.toDate);
+       toDate.setHours(23, 59, 59, 999);
+       if (feeDate > toDate) return false;
+    }
+    if (filters.year && feeDate.getFullYear().toString() !== filters.year) return false;
+    if (filters.month !== undefined && filters.month !== '' && feeDate.getMonth().toString() !== filters.month) return false;
+    
+    if (filters.enrollment_no && !fee.student?.enrollment_no?.toLowerCase().includes(filters.enrollment_no.toLowerCase())) return false;
+    if (filters.common_ent_no && !fee.student?.common_ent_no?.toLowerCase().includes(filters.common_ent_no.toLowerCase())) return false;
+    if (filters.total_amount && !fee.total_amount.includes(filters.total_amount)) return false;
+    if (filters.final_amount && !fee.final_amount.includes(filters.final_amount)) return false;
+    if (filters.paid_amount && !fee.paid_amount.includes(filters.paid_amount)) return false;
+    if (filters.pending_amount && !fee.pending_amount.includes(filters.pending_amount)) return false;
+    if (filters.payment_status && fee.payment_status !== filters.payment_status) return false;
+    return true;
   });
 
   const getStatusBadge = (status: string) => {
@@ -56,6 +78,13 @@ const FeesTab: React.FC = () => {
     if (status === 'Partial') return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: 'var(--accent-orange)' }}>Partial</span>;
     return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Pending</span>;
   };
+
+  // Calculate dynamic KPIs based on filtered results
+  const totalExpected = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.final_amount || '0'), 0);
+  const totalCollected = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.paid_amount || '0'), 0);
+  const totalPending = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.pending_amount || '0'), 0);
+  const averageCollectionRate = totalExpected > 0 ? ((totalCollected / totalExpected) * 100).toFixed(1) : '0.0';
+
 
   return (
     <div style={{ padding: '32px' }}>
@@ -66,22 +95,87 @@ const FeesTab: React.FC = () => {
         </div>
       </div>
 
-      {/* Header Actions */}
-      <div className="glass-panel" style={{ padding: '20px', marginBottom: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '16px', flex: 1 }}>
-          <div className="search-bar" style={{ flex: 1, maxWidth: '400px' }}>
-            <Search size={18} style={{ color: 'var(--text-muted)' }} />
-            <input 
-              type="text" 
-              placeholder="Search by student name or code..." 
-              style={{ background: 'none', border: 'none', color: 'var(--text-primary)', outline: 'none', width: '100%' }}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
+      {/* KPI Dashboard */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--primary)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
+            <DollarSign size={120} />
           </div>
-          <button className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Filter size={18} /> Filter Status
-          </button>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Expected Fees</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--text-primary)' }}>₹{totalExpected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--success)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
+            <DollarSign size={120} />
+          </div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Collected</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--success)' }}>₹{totalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--danger)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
+            <DollarSign size={120} />
+          </div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Pending</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--danger)' }}>₹{totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--accent-orange)', position: 'relative', overflow: 'hidden' }}>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Collection Rate (Avg)</span>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+            <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--accent-orange)' }}>{averageCollectionRate}%</span>
+            <span style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>collected</span>
+          </div>
+          <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden', marginTop: 'auto' }}>
+            <div style={{ width: `${Math.min(100, parseFloat(averageCollectionRate))}%`, height: '100%', background: 'var(--accent-orange)', borderRadius: '3px', transition: 'width 1s ease-in-out' }} />
+          </div>
+        </div>
+      </div>
+
+
+      {/* Date Filters Control Panel */}
+      <div className="glass-panel" style={{ padding: '16px 20px', marginBottom: '24px', display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+        <div style={{ flex: 1, minWidth: '150px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>From Date</label>
+          <input type="date" className="glass-input" style={{ width: '100%' }} value={filters.fromDate || ''} onChange={e => handleFilterChange('fromDate', e.target.value)} />
+        </div>
+        <div style={{ flex: 1, minWidth: '150px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>To Date</label>
+          <input type="date" className="glass-input" style={{ width: '100%' }} value={filters.toDate || ''} onChange={e => handleFilterChange('toDate', e.target.value)} />
+        </div>
+        <div style={{ flex: 1, minWidth: '120px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>Year</label>
+          <select className="glass-input" style={{ width: '100%' }} value={filters.year || ''} onChange={e => handleFilterChange('year', e.target.value)}>
+            <option value="">All Years</option>
+            <option value="2026">2026</option>
+            <option value="2025">2025</option>
+            <option value="2024">2024</option>
+            <option value="2023">2023</option>
+          </select>
+        </div>
+        <div style={{ flex: 1, minWidth: '120px' }}>
+          <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', marginBottom: '8px', display: 'block' }}>Month</label>
+          <select className="glass-input" style={{ width: '100%' }} value={filters.month || ''} onChange={e => handleFilterChange('month', e.target.value)}>
+            <option value="">All Months</option>
+            <option value="0">January</option>
+            <option value="1">February</option>
+            <option value="2">March</option>
+            <option value="3">April</option>
+            <option value="4">May</option>
+            <option value="5">June</option>
+            <option value="6">July</option>
+            <option value="7">August</option>
+            <option value="8">September</option>
+            <option value="9">October</option>
+            <option value="10">November</option>
+            <option value="11">December</option>
+          </select>
+        </div>
+        <div>
+          <button className="btn-secondary" style={{ padding: '0 20px', height: '42px' }} onClick={() => {
+             handleFilterChange('fromDate', '');
+             handleFilterChange('toDate', '');
+             handleFilterChange('year', '');
+             handleFilterChange('month', '');
+          }}>Clear Dates</button>
         </div>
       </div>
 
@@ -90,13 +184,46 @@ const FeesTab: React.FC = () => {
         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border-glass)', backgroundColor: 'rgba(255, 255, 255, 0.02)' }}>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Student</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Package</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Total Amount</th>
+              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Date</th>
+              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Enrollment No</th>
+              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Common Ent No</th>
+              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Base Amount</th>
+              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Total (Inc. GST)</th>
               <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Paid</th>
               <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Pending</th>
               <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Status</th>
               <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px', textAlign: 'right' }}>Actions</th>
+            </tr>
+            {/* Filter Row */}
+            <tr style={{ background: 'rgba(255,255,255,0.01)', borderBottom: '2px solid var(--border-glass)' }}>
+              <th style={{ padding: '8px 20px' }}></th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.enrollment_no || ''} onChange={(e) => handleFilterChange('enrollment_no', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.common_ent_no || ''} onChange={(e) => handleFilterChange('common_ent_no', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.total_amount || ''} onChange={(e) => handleFilterChange('total_amount', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.final_amount || ''} onChange={(e) => handleFilterChange('final_amount', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.paid_amount || ''} onChange={(e) => handleFilterChange('paid_amount', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="Filter..." className="filter-input" value={filters.pending_amount || ''} onChange={(e) => handleFilterChange('pending_amount', e.target.value)} />
+              </th>
+              <th style={{ padding: '8px 20px' }}>
+                <select className="filter-input" value={filters.payment_status || ''} onChange={(e) => handleFilterChange('payment_status', e.target.value)}>
+                  <option value="">All Status</option>
+                  <option value="Paid">Paid</option>
+                  <option value="Partial">Partial</option>
+                  <option value="Pending">Pending</option>
+                </select>
+              </th>
+              <th style={{ padding: '8px 20px' }}></th>
             </tr>
           </thead>
           <tbody>
@@ -115,14 +242,13 @@ const FeesTab: React.FC = () => {
             ) : (
               filteredFees.map(fee => (
                 <tr key={fee.id} style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s ease' }} className="hover-row">
+                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{new Date(fee.created_at).toLocaleDateString()}</td>
                   <td style={{ padding: '16px 20px' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{fee.student?.first_name} {fee.student?.last_name}</span>
-                      <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{fee.student?.student_code}</span>
-                    </div>
+                    <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{fee.student?.enrollment_no || 'N/A'}</span>
                   </td>
-                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{fee.package?.package_name}</td>
-                  <td style={{ padding: '16px 20px', color: 'var(--text-primary)' }}>₹{fee.final_amount}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{fee.student?.common_ent_no || 'N/A'}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-primary)' }}>₹{fee.total_amount}</td>
+                  <td style={{ padding: '16px 20px', color: 'var(--text-primary)', fontWeight: '600' }}>₹{fee.final_amount}</td>
                   <td style={{ padding: '16px 20px', color: 'var(--success)' }}>₹{fee.paid_amount}</td>
                   <td style={{ padding: '16px 20px', color: 'var(--accent-pink)', fontWeight: '600' }}>₹{fee.pending_amount}</td>
                   <td style={{ padding: '16px 20px' }}>
@@ -158,6 +284,35 @@ const FeesTab: React.FC = () => {
           }}
         />
       )}
+
+      <style>{`
+        .filter-input {
+          width: 100%;
+          padding: 6px 10px;
+          border-radius: 4px;
+          border: 1px solid var(--border-glass);
+          background: rgba(255, 255, 255, 0.05);
+          color: var(--text-primary);
+          font-size: 12px;
+          transition: all 0.2s ease;
+        }
+        :root[data-theme='light'] .filter-input {
+          background: rgba(0, 0, 0, 0.02);
+        }
+        select.filter-input option {
+          background: var(--bg-main);
+          color: var(--text-primary);
+        }
+        .filter-input:focus {
+          outline: none;
+          border-color: var(--primary);
+          background: rgba(255, 255, 255, 0.08);
+          box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.1);
+        }
+        :root[data-theme='light'] .filter-input:focus {
+          background: rgba(0, 0, 0, 0.06);
+        }
+      `}</style>
     </div>
   );
 };

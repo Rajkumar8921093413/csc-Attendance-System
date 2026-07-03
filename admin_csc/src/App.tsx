@@ -38,7 +38,7 @@ import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 
 // Types
-import type { User, ToastConfig, CourseItem, StaffMember, AttendanceLog } from './types';
+import type { User, ToastConfig, CourseItem, StaffMember, AttendanceLog, InstituteProfile } from './types';
 
 function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -59,6 +59,24 @@ function App() {
     const savedAuth = sessionStorage.getItem('csc_current_user');
     return savedAuth ? JSON.parse(savedAuth) : null;
   });
+
+  // Institute Profile
+  const [instituteProfile, setInstituteProfile] = useState<InstituteProfile>(() => {
+    const saved = localStorage.getItem('csc_institute_profile');
+    if (saved) return JSON.parse(saved);
+    return {
+      name: 'Computer Software College',
+      phone: '+91 98765 43210',
+      email: 'admin@csc-institute.com',
+      gstin: '33AAAAA0000A1Z5',
+      address: '123, Main Road, Tech Park, Chennai - 600001, Tamil Nadu, India',
+      logoUrl: null
+    };
+  });
+
+  useEffect(() => {
+    localStorage.setItem('csc_institute_profile', JSON.stringify(instituteProfile));
+  }, [instituteProfile]);
   
   // Core state
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -449,6 +467,7 @@ function App() {
     description: string;
     original_amount: number;
     discount_amount: number;
+    gst_percentage: number;
     final_amount: number;
     duration_months: number;
     daily_hours: number;
@@ -525,6 +544,7 @@ function App() {
             onLogout={handleLogout} 
             isOpen={isSidebarOpen}
             setIsOpen={setIsSidebarOpen}
+            instituteProfile={instituteProfile}
           />
 
           <main className="main-panel">
@@ -550,6 +570,7 @@ function App() {
                   stats={stats} 
                   attendanceLogs={attendanceLogs} 
                   triggerToast={triggerToast} 
+                  instituteProfile={instituteProfile}
                 />
               )}
 
@@ -664,7 +685,7 @@ function App() {
               )}
 
               {activeTab === 'settings' && (
-                <SettingsTab
+                <SettingsTab 
                   theme={theme}
                   setTheme={setTheme}
                   biometricActive={biometricActive}
@@ -672,6 +693,8 @@ function App() {
                   faceAiActive={faceAiActive}
                   setFaceAiActive={setFaceAiActive}
                   triggerToast={triggerToast}
+                  instituteProfile={instituteProfile}
+                  setInstituteProfile={setInstituteProfile}
                 />
               )}
 
