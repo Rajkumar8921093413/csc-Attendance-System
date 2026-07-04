@@ -37,6 +37,9 @@ Route::apiResource('offers', OfferController::class);
 Route::apiResource('fees', \App\Http\Controllers\FeeController::class)->only(['index', 'show', 'update']);
 Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store']);
 
+Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics']);
+Route::apiResource('expenses', \App\Http\Controllers\ExpenseController::class);
+
 Route::prefix('settings')->group(function () {
     Route::get('/gemini', [\App\Http\Controllers\GeminiController::class, 'getConfig']);
     Route::post('/test-gemini', [\App\Http\Controllers\GeminiController::class, 'updateAndTest']);

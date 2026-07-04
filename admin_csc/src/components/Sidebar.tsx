@@ -15,7 +15,8 @@ import {
   LogOut,
   Tag,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Receipt
 } from 'lucide-react';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
@@ -155,15 +156,26 @@ const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {currentUser?.role === 'Admin' && (
-          <div 
-            className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
-            onClick={() => setActiveTab('fees')}
-          >
-            <div className="menu-item-left">
-              <IndianRupee className="menu-item-icon" />
-              <span>Fees Ledger</span>
+          <>
+            <div 
+              className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
+              onClick={() => setActiveTab('fees')}
+            >
+              <div className="menu-item-left">
+                <IndianRupee className="menu-item-icon" />
+                <span>Fees Ledger</span>
+              </div>
             </div>
-          </div>
+            <div 
+              className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
+              onClick={() => setActiveTab('expenses')}
+            >
+              <div className="menu-item-left">
+                <Receipt className="menu-item-icon" />
+                <span>Expenses Tracking</span>
+              </div>
+            </div>
+          </>
         )}
 
         <div 

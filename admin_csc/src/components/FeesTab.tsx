@@ -1,7 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { DollarSign } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { DollarSign, Printer } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
+import FeeStatementPrint from './FeeStatementPrint';
 
 interface FeeRecord {
   id: number;
@@ -30,6 +32,7 @@ const FeesTab: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [selectedFee, setSelectedFee] = useState<FeeRecord | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
+  const [isPrinting, setIsPrinting] = useState(false);
 
   const handleFilterChange = (key: string, value: string) => {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -93,6 +96,19 @@ const FeesTab: React.FC = () => {
           <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0', color: 'var(--text-primary)' }}>Fees Management</h1>
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>Track student fee ledgers and collect payments.</p>
         </div>
+        <button 
+          onClick={() => {
+            setIsPrinting(true);
+            setTimeout(() => {
+              window.print();
+              setTimeout(() => setIsPrinting(false), 500);
+            }, 100);
+          }}
+          className="btn-primary" 
+          style={{ padding: '10px 20px', display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <Printer size={18} /> Print Statement
+        </button>
       </div>
 
       {/* KPI Dashboard */}
@@ -313,6 +329,18 @@ const FeesTab: React.FC = () => {
           background: rgba(0, 0, 0, 0.06);
         }
       `}</style>
+      
+      {/* Hidden Print Container injected into body */}
+      {isPrinting && createPortal(
+        <FeeStatementPrint 
+          filteredFees={filteredFees} 
+          totalExpected={totalExpected}
+          totalCollected={totalCollected}
+          totalPending={totalPending}
+          dateRangeText={filters.fromDate && filters.toDate ? `${new Date(filters.fromDate).toLocaleDateString()} to ${new Date(filters.toDate).toLocaleDateString()}` : filters.year ? filters.year : 'All Time'}
+        />,
+        document.body
+      )}
     </div>
   );
 };

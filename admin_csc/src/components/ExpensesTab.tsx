@@ -1,0 +1,291 @@
+import React, { useState, useEffect } from 'react';
+import { IndianRupee, PieChart as PieChartIcon, AlertCircle, TrendingUp, Plus, Edit2, Trash2 } from 'lucide-react';
+import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
+import { expenseService } from '../services/expenseService';
+import type { ExpenseRecord, ExpenseAnalytics } from '../services/expenseService';
+import AddExpenseModal from './AddExpenseModal';
+
+const COLORS = ['#06b6d4', '#a855f7', '#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#f43f5e', '#8b5cf6'];
+
+const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'error'|'info') => void }> = ({ triggerToast }) => {
+  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [analytics, setAnalytics] = useState<ExpenseAnalytics | null>(null);
+  const [loading, setLoading] = useState(true);
+  
+  // Modals and Forms
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
+
+  // Filters
+  const [filters, setFilters] = useState({
+    month: (new Date().getMonth() + 1).toString().padStart(2, '0'),
+    year: new Date().getFullYear().toString(),
+    category: ''
+  });
+
+  const months = [
+    { value: '01', label: 'January' }, { value: '02', label: 'February' },
+    { value: '03', label: 'March' }, { value: '04', label: 'April' },
+    { value: '05', label: 'May' }, { value: '06', label: 'June' },
+    { value: '07', label: 'July' }, { value: '08', label: 'August' },
+    { value: '09', label: 'September' }, { value: '10', label: 'October' },
+    { value: '11', label: 'November' }, { value: '12', label: 'December' }
+  ];
+
+  const currentYear = new Date().getFullYear();
+  const years = Array.from({length: 5}, (_, i) => (currentYear - 2 + i).toString());
+
+  const loadData = async () => {
+    setLoading(true);
+    try {
+      // Create date boundaries for backend filters
+      const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
+      const fromDate = `${filters.year}-${filters.month}-01`;
+      const toDate = `${filters.year}-${filters.month}-${lastDay}`;
+
+      const [expData, anData] = await Promise.all([
+        expenseService.getExpenses({ 
+          from_date: fromDate, 
+          to_date: toDate, 
+          category: filters.category,
+          sort_by: 'expense_date',
+          sort_order: 'desc'
+        }),
+        expenseService.getAnalytics(filters.month, filters.year)
+      ]);
+      setExpenses(expData);
+      setAnalytics(anData);
+    } catch (error) {
+      console.error('Failed to load expenses', error);
+      triggerToast('Failed to load expenses', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filters.month, filters.year, filters.category]);
+
+  const handleSaveExpense = async (data: any) => {
+    try {
+      if (editingExpense) {
+        await expenseService.updateExpense(editingExpense.id, data);
+        triggerToast('Expense updated successfully', 'success');
+      } else {
+        await expenseService.createExpense(data);
+        triggerToast('Expense recorded successfully', 'success');
+      }
+      setIsModalOpen(false);
+      setEditingExpense(null);
+      loadData();
+    } catch (error) {
+      triggerToast('Failed to save expense', 'error');
+      throw error;
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    if (!window.confirm('Are you sure you want to delete this expense record?')) return;
+    try {
+      await expenseService.deleteExpense(id);
+      triggerToast('Expense deleted', 'success');
+      loadData();
+    } catch (error) {
+      triggerToast('Failed to delete expense', 'error');
+    }
+  };
+
+  const getStatusBadge = (status: string) => {
+    if (status === 'Paid') return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)' }}>Paid</span>;
+    if (status === 'Cancelled') return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(107, 114, 128, 0.1)', color: 'var(--text-muted)' }}>Cancelled</span>;
+    return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Pending</span>;
+  };
+
+  return (
+    <div style={{ padding: '32px', animation: 'fadeIn 0.5s ease-out' }}>
+      
+      {/* Header */}
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+        <div>
+          <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0', color: 'var(--text-primary)' }}>Expenses Management</h1>
+          <p style={{ color: 'var(--text-muted)', margin: 0 }}>Track outbound funds, bills, and operational costs.</p>
+        </div>
+        <button 
+          onClick={() => { setEditingExpense(null); setIsModalOpen(true); }}
+          className="btn-primary" 
+          style={{ padding: '10px 20px', display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <Plus size={18} /> Record Expense
+        </button>
+      </div>
+
+      {/* KPI Dashboard */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '20px', marginBottom: '32px' }}>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--accent-purple)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}><IndianRupee size={120} /></div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Expenses</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--text-primary)' }}>₹{analytics?.total_expenses.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--danger)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}><AlertCircle size={120} /></div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Pending Bills</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--danger)' }}>₹{analytics?.pending_bills.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--primary)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}><PieChartIcon size={120} /></div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Top Category</span>
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px' }}>
+            <span style={{ fontSize: '24px', fontWeight: '800', color: 'var(--primary)' }}>{analytics?.highest_category || 'N/A'}</span>
+          </div>
+          <span style={{ fontSize: '13px', color: 'var(--text-muted)', fontWeight: 600 }}>₹{analytics?.highest_category_amount.toLocaleString('en-IN') || 0}</span>
+        </div>
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--accent-orange)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}><TrendingUp size={120} /></div>
+          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Daily Average</span>
+          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--accent-orange)' }}>₹{analytics?.average_daily.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) || '0.00'}</span>
+        </div>
+      </div>
+
+      {/* Main Content Split */}
+      <div className="expenses-main-grid">
+        
+        {/* Left: Ledger & Filters */}
+        <div className="glass-panel" style={{ padding: '24px' }}>
+          {/* Filters */}
+          <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+            <div style={{ flex: 1, minWidth: '150px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Month</label>
+              <select className="glass-input filter-input" value={filters.month} onChange={e => setFilters({...filters, month: e.target.value})}>
+                {months.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1, minWidth: '150px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Year</label>
+              <select className="glass-input filter-input" value={filters.year} onChange={e => setFilters({...filters, year: e.target.value})}>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+            <div style={{ flex: 1, minWidth: '150px' }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Category</label>
+              <select className="glass-input filter-input" value={filters.category} onChange={e => setFilters({...filters, category: e.target.value})}>
+                <option value="">All Categories</option>
+                {analytics?.category_breakdown?.map(c => <option key={c.category} value={c.category}>{c.category}</option>)}
+              </select>
+            </div>
+          </div>
+
+          {/* Table */}
+          <div className="table-container" style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--border-glass)' }}>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Date</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Category</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Description</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Method</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'right' }}>Amount</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'center' }}>Status</th>
+                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'center' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {loading ? (
+                  <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center' }}><div className="loading-spinner"></div></td></tr>
+                ) : expenses.length === 0 ? (
+                  <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>No expenses recorded for this period.</td></tr>
+                ) : (
+                  expenses.map(exp => (
+                    <tr key={exp.id} style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s' }}>
+                      <td style={{ padding: '16px 12px', fontSize: '14px', color: 'var(--text-primary)' }}>{new Date(exp.expense_date).toLocaleDateString()}</td>
+                      <td style={{ padding: '16px 12px', fontSize: '14px', fontWeight: 600, color: 'var(--text-primary)' }}>{exp.category}</td>
+                      <td style={{ padding: '16px 12px', fontSize: '13px', color: 'var(--text-muted)' }}>{exp.description || '-'}</td>
+                      <td style={{ padding: '16px 12px', fontSize: '13px', color: 'var(--text-muted)' }}>{exp.payment_method || '-'}</td>
+                      <td style={{ padding: '16px 12px', fontSize: '15px', fontWeight: 700, textAlign: 'right', color: 'var(--danger)' }}>₹{Number(exp.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
+                      <td style={{ padding: '16px 12px', textAlign: 'center' }}>{getStatusBadge(exp.status)}</td>
+                      <td style={{ padding: '16px 12px', textAlign: 'center' }}>
+                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
+                          <button onClick={() => { setEditingExpense(exp); setIsModalOpen(true); }} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer' }}><Edit2 size={16} /></button>
+                          <button onClick={() => handleDelete(exp.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer' }}><Trash2 size={16} /></button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right: Analytics Chart */}
+        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)', margin: '0 0 24px 0' }}>Expense Breakdown</h3>
+          <div style={{ flex: 1, minHeight: '300px' }}>
+            {analytics?.category_breakdown && analytics.category_breakdown.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={analytics.category_breakdown}
+                    cx="50%" cy="45%"
+                    innerRadius={60} outerRadius={80}
+                    paddingAngle={5} dataKey="total" nameKey="category"
+                  >
+                    {analytics.category_breakdown.map((_entry, index) => (
+                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip 
+                    formatter={(value: any) => `₹${Number(value).toLocaleString('en-IN')}`}
+                    contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '8px', color: 'var(--text-primary)' }}
+                  />
+                  <Legend verticalAlign="bottom" height={36} wrapperStyle={{ fontSize: '12px', color: 'var(--text-primary)' }} />
+                </PieChart>
+              </ResponsiveContainer>
+            ) : (
+              <div style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                No data available for chart.
+              </div>
+            )}
+          </div>
+        </div>
+
+      </div>
+
+      <AddExpenseModal 
+        isOpen={isModalOpen}
+        onClose={() => { setIsModalOpen(false); setEditingExpense(null); }}
+        onSave={handleSaveExpense}
+        editingExpense={editingExpense}
+      />
+
+      <style>{`
+        .filter-input {
+          width: 100%; padding: 10px; border-radius: 8px;
+          border: 1px solid var(--border-glass);
+          background: rgba(255, 255, 255, 0.05);
+          color: var(--text-primary); transition: all 0.2s;
+        }
+        :root[data-theme='light'] .filter-input { background: rgba(0, 0, 0, 0.02); }
+        .filter-input:focus { outline: none; border-color: var(--primary); background: rgba(255, 255, 255, 0.08); }
+        select.filter-input option { background: var(--bg-main); color: var(--text-primary); }
+        
+        /* Responsive Grid for Expenses Main Content */
+        .expenses-main-grid {
+          display: grid;
+          grid-template-columns: 1fr 350px;
+          gap: 24px;
+        }
+        
+        /* For standard laptops (max-width: 1200px) and below, we stack the pie chart below or on top */
+        @media (max-width: 1200px) {
+          .expenses-main-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
+    </div>
+  );
+};
+
+export default ExpensesTab;

@@ -30,6 +30,7 @@ import BatchViewPage from './components/BatchViewPage';
 import TimetableTab from './components/TimetableTab';
 import OffersTab from './components/OffersTab';
 import FeesTab from './components/FeesTab';
+import ExpensesTab from './components/ExpensesTab';
 import ProfileTab from './components/ProfileTab';
 import ReportsTab from './components/ReportsTab';
 import StudentAddEditPage from './components/StudentAddEditPage';
@@ -665,6 +666,12 @@ function App() {
                 <TimetableTab
                   batches={batches}
                   staff={staff}
+                />
+              )}
+
+              {activeTab === 'expenses' && (
+                <ExpensesTab 
+                  triggerToast={triggerToast as any}
                 />
               )}
 
