@@ -8,16 +8,24 @@ interface AnalyticsData {
     active_students: number;
     total_packages: number;
     total_revenue: number;
+    total_outstanding_dues: number;
+    total_discounts_given: number;
   };
   status_distribution: { status: string; count: number }[];
   gender_distribution: { gender: string; count: number }[];
   category_distribution: { category: string; count: number }[];
-  monthly_trends: { name: string; enrollments: number; revenue: number }[];
-  weekly_trends: { name: string; enrollments: number; revenue: number }[];
-  yearly_trends: { name: string; enrollments: number; revenue: number }[];
+  
+  trends: any[];
+  
   package_distribution: { package: string; count: number }[];
   course_distribution: { course: string; count: number }[];
   offer_distribution: { offer: string; count: number }[];
+  
+  package_financials: { package: string; student_count: number; total_generated: number; total_paid: number; total_pending: number; }[];
+  offer_financials: { offer: string; student_count: number; total_generated: number; total_paid: number; total_pending: number; total_discount: number; }[];
+  
+  package_names: string[];
+  offer_names: string[];
 }
 
 const COLORS = ['#06b6d4', '#a855f7', '#f59e0b', '#10b981', '#ef4444', '#3b82f6'];
@@ -37,8 +45,8 @@ const ReportsTab: React.FC = () => {
   const observerTarget = useRef(null);
 
   useEffect(() => {
-    fetchAnalytics();
-  }, []);
+    fetchAnalytics(timeFrame);
+  }, [timeFrame]);
 
   useEffect(() => {
     if (activeTab === 'reports' && reportRows.length === 0) {
@@ -90,10 +98,10 @@ const ReportsTab: React.FC = () => {
     };
   }, [hasMore, reportLoading, currentPage, filters]);
 
-  const fetchAnalytics = async () => {
+  const fetchAnalytics = async (filter: string = 'all') => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/analytics`);
+      const res = await fetch(`/api/analytics?filter=${filter}`);
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -221,67 +229,10 @@ const ReportsTab: React.FC = () => {
 
     return (
       <>
-        {/* Hero Metrics */}
-        <div style={{ display: 'flex', gap: '24px', marginBottom: '32px', flexWrap: 'wrap' }}>
-          
-          <div className="glass-panel" style={{ flex: '1 1 calc(25% - 18px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(6, 182, 212, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <IndianRupee size={24} color="#06b6d4" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Revenue</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{data.core_metrics.total_revenue.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(25% - 18px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(168, 85, 247, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#a855f7" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Students</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_students}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(25% - 18px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#10b981" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Students</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.active_students}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(25% - 18px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(245, 158, 11, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Layers size={24} color="#f59e0b" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Packages</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_packages}</div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Time Frame Toggle */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '16px' }}>
+        {/* Global Time Filter */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '24px' }}>
           <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '8px', padding: '4px' }}>
-            {['week', 'month', 'year'].map((tf) => (
+            {['today', 'week', 'month', 'year', 'all'].map((tf) => (
               <button
                 key={tf}
                 onClick={() => setTimeFrame(tf as any)}
@@ -298,10 +249,93 @@ const ReportsTab: React.FC = () => {
                   transition: 'all 0.3s ease'
                 }}
               >
-                {tf}
+                {tf === 'all' ? 'All Time' : tf === 'today' ? 'Today' : `This ${tf}`}
               </button>
             ))}
           </div>
+        </div>
+
+        {/* Hero Metrics */}
+        <div style={{ display: 'flex', gap: '24px', marginBottom: '32px', flexWrap: 'wrap' }}>
+          
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(6, 182, 212, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <IndianRupee size={24} color="#06b6d4" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Revenue</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{data.core_metrics.total_revenue.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <TrendingUp size={24} color="#ef4444" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Outstanding Dues</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#ef4444' }}>₹{data.core_metrics.total_outstanding_dues.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <IndianRupee size={24} color="#10b981" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Discounts Given</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>₹{data.core_metrics.total_discounts_given.toLocaleString()}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(168, 85, 247, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Users size={24} color="#a855f7" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Students</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_students}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Users size={24} color="#10b981" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Students</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.active_students}</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
+            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(245, 158, 11, 0.1)', filter: 'blur(10px)' }}></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
+              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Layers size={24} color="#f59e0b" />
+              </div>
+              <div>
+                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Packages</div>
+                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_packages}</div>
+              </div>
+            </div>
+          </div>
+
         </div>
 
         {/* Charts Row 1: Time Trends */}
@@ -311,7 +345,7 @@ const ReportsTab: React.FC = () => {
             <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Revenue Growth</h3>
             <div style={{ height: '300px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={timeFrame === 'week' ? data.weekly_trends : timeFrame === 'year' ? data.yearly_trends : data.monthly_trends}>
+                <AreaChart data={data.trends}>
                   <defs>
                     <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3}/>
@@ -333,16 +367,10 @@ const ReportsTab: React.FC = () => {
           </div>
 
           <div className="glass-panel" style={{ flex: '1 1 35%', padding: '24px', minWidth: '300px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Enrollment Trends</h3>
+            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Package-wise Admissions</h3>
             <div style={{ height: '300px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={timeFrame === 'week' ? data.weekly_trends : timeFrame === 'year' ? data.yearly_trends : data.monthly_trends}>
-                  <defs>
-                    <linearGradient id="colorEnrollments" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#a855f7" />
-                      <stop offset="100%" stopColor="#7e22ce" />
-                    </linearGradient>
-                  </defs>
+                <BarChart data={data.trends}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
                   <XAxis dataKey="name" stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} />
                   <YAxis stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} />
@@ -351,7 +379,10 @@ const ReportsTab: React.FC = () => {
                     itemStyle={{ color: '#fff', fontWeight: 600 }}
                     cursor={{ fill: 'rgba(255,255,255,0.05)' }}
                   />
-                  <Bar dataKey="enrollments" fill="url(#colorEnrollments)" radius={[6, 6, 0, 0]} name="New Enrollments" />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
+                  {data.package_names?.map((pkg, idx) => (
+                    <Bar key={pkg} dataKey={pkg} stackId="a" fill={COLORS[idx % COLORS.length]} name={pkg} />
+                  ))}
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -440,6 +471,83 @@ const ReportsTab: React.FC = () => {
             </div>
           </div>
 
+        </div>
+
+        {/* Financial Breakdowns */}
+        <div style={{ marginBottom: '32px' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Layers size={20} color="var(--primary)" /> Package Financials
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+            {data.package_financials?.map((pkg) => (
+              <div key={pkg.package || 'none'} className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)' }}>{pkg.package || 'Other'}</div>
+                  <div style={{ background: 'rgba(6, 182, 212, 0.1)', color: '#06b6d4', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    {pkg.student_count} Students
+                  </div>
+                </div>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Amount:</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>₹{pkg.total_generated.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Paid:</span>
+                    <span style={{ color: '#10b981', fontWeight: 600 }}>₹{pkg.total_paid.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Pending:</span>
+                    <span style={{ color: '#ef4444', fontWeight: 600 }}>₹{pkg.total_pending.toLocaleString()}</span>
+                  </div>
+                </div>
+                
+                {/* Progress bar for Paid vs Total */}
+                <div style={{ height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden', display: 'flex' }}>
+                  <div style={{ width: `${(pkg.total_paid / Math.max(pkg.total_generated, 1)) * 100}%`, background: '#10b981' }}></div>
+                  <div style={{ width: `${(pkg.total_pending / Math.max(pkg.total_generated, 1)) * 100}%`, background: '#ef4444' }}></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div style={{ marginBottom: '32px' }}>
+          <h2 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <FileText size={20} color="#a855f7" /> Offer Financials
+          </h2>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
+            {data.offer_financials?.map((offer) => (
+              <div key={offer.offer || 'none'} className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                  <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)' }}>{offer.offer || 'Other'}</div>
+                  <div style={{ background: 'rgba(168, 85, 247, 0.1)', color: '#a855f7', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
+                    {offer.student_count} Students
+                  </div>
+                </div>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Amount:</span>
+                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>₹{offer.total_generated.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Paid:</span>
+                    <span style={{ color: '#10b981', fontWeight: 600 }}>₹{offer.total_paid.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Total Pending:</span>
+                    <span style={{ color: '#ef4444', fontWeight: 600 }}>₹{offer.total_pending.toLocaleString()}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '8px' }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Discount Given:</span>
+                    <span style={{ color: '#f59e0b', fontWeight: 600 }}>₹{offer.total_discount.toLocaleString()}</span>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       </>
     );

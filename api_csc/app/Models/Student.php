@@ -98,6 +98,14 @@ class Student extends Model
     /**
      * Get the batches associated with the student.
      */
+    public function packages()
+    {
+        return $this->belongsToMany(Package::class, 'package_students');
+    }
+
+    /**
+     * Get the batches the student is enrolled in.
+     */
     public function batches()
     {
         return $this->belongsToMany(Batch::class, 'batch_students');

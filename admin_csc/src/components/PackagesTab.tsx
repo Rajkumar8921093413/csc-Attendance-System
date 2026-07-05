@@ -1,5 +1,5 @@
 import React from 'react';
-import { Package, Plus, Edit, Clock, IndianRupee, Layers } from 'lucide-react';
+import { Package, Plus, Edit, IndianRupee, Layers } from 'lucide-react';
 import type { PackageItem } from '../types';
 
 interface PackagesTabProps {
@@ -64,11 +64,9 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, on
               </div>
 
               <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                    <Clock size={14} /> Duration
-                  </div>
-                  <div style={{ fontWeight: '600', fontSize: '13px' }}>{pkg.duration_months} Months ({pkg.daily_hours} hrs/day)</div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Duration</span>
+                  <div style={{ fontWeight: '600', fontSize: '13px' }}>{pkg.duration_hours} Hours ({pkg.daily_hours} hrs/day)</div>
                 </div>
                 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

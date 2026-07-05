@@ -75,7 +75,7 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
         <div style={{ width: '48%', border: '1px solid #ddd', padding: '15px', borderRadius: '4px' }}>
           <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#555', textTransform: 'uppercase' }}>Course Details</h4>
           <p style={{ margin: '0 0 5px 0', fontSize: '16px', fontWeight: 'bold' }}>{feeData.package?.package_name || 'Standard Package'}</p>
-          <p style={{ margin: '0 0 5px 0', fontSize: '14px' }}><strong>Duration:</strong> {feeData.package?.duration_months || 0} Months</p>
+          <p style={{ margin: '0 0 5px 0', fontSize: '14px' }}><strong>Duration:</strong> {feeData.package?.duration_hours || 0} Hours</p>
           <p style={{ margin: '0', fontSize: '14px' }}><strong>Status:</strong> {studentData.status}</p>
         </div>
       </div>

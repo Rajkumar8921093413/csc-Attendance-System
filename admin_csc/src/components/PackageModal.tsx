@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Plus, Save } from 'lucide-react';
+import { X, Save, Clock, Plus } from 'lucide-react';
 import type { PackageItem, CourseItem } from '../types';
 
 interface PackageModalProps {
@@ -14,7 +14,7 @@ interface PackageModalProps {
     discount_amount: number;
     gst_percentage: number;
     final_amount: number;
-    duration_months: number;
+    duration_hours: number;
     daily_hours: number;
     status: string;
     course_ids: number[];
@@ -32,7 +32,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
 }) => {
   const [packageName, setPackageName] = useState('');
   const [description, setDescription] = useState('');
-  const [durationMonths, setDurationMonths] = useState<number>(3);
+  const [durationHours, setDurationHours] = useState<number>(1);
   const [dailyHours, setDailyHours] = useState<number>(2);
   const [originalAmount, setOriginalAmount] = useState<number>(0);
   const [discountAmount, setDiscountAmount] = useState<number>(0);
@@ -50,7 +50,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
     if (show && editingPackage) {
       setPackageName(editingPackage.package_name);
       setDescription(editingPackage.description || '');
-      setDurationMonths(editingPackage.duration_months);
+      setDurationHours(editingPackage.duration_hours);
       setDailyHours(editingPackage.daily_hours);
       setOriginalAmount(editingPackage.original_amount);
       setDiscountAmount(editingPackage.discount_amount);
@@ -60,7 +60,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
     } else if (show && !editingPackage) {
       setPackageName('');
       setDescription('');
-      setDurationMonths(3);
+      setDurationHours(1);
       setDailyHours(2);
       setOriginalAmount(0);
       setDiscountAmount(0);
@@ -74,7 +74,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!packageName.trim() || durationMonths <= 0 || dailyHours <= 0 || originalAmount < 0) {
+    if (!packageName.trim() || durationHours <= 0 || dailyHours <= 0 || originalAmount < 0) {
       triggerToast('Please fill in all required valid fields.', 'info');
       return;
     }
@@ -93,7 +93,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
         discount_amount: discountAmount,
         gst_percentage: gstPercentage,
         final_amount: finalAmount,
-        duration_months: durationMonths,
+        duration_hours: durationHours,
         daily_hours: dailyHours,
         status: status.toLowerCase(),
         course_ids: selectedCourseIds
@@ -194,15 +194,19 @@ const PackageModal: React.FC<PackageModalProps> = ({
           {/* Duration & Daily Hours Row */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
             <div className="form-group">
-              <label className="form-label">Duration (Months) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-              <input 
-                type="number" 
-                className="glass-input" 
-                value={durationMonths || ''}
-                onChange={(e) => setDurationMonths(Number(e.target.value))}
-                min="1"
-                required
-              />
+                <label className="form-label">Duration (Hours) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+                <div className="input-wrapper" style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+                  <Clock className="input-icon" size={18} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
+                  <input
+                    type="number"
+                    min="1"
+                    className="glass-input"
+                    style={{ paddingLeft: '35px' }}
+                    value={durationHours}
+                    onChange={(e) => setDurationHours(parseInt(e.target.value) || 1)}
+                    required
+                  />
+                </div>
             </div>
             <div className="form-group">
               <label className="form-label">Daily Hours <span style={{ color: 'var(--accent-red)' }}>*</span></label>

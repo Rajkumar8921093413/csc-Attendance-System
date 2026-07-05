@@ -31,6 +31,7 @@ import TimetableTab from './components/TimetableTab';
 import OffersTab from './components/OffersTab';
 import FeesTab from './components/FeesTab';
 import ExpensesTab from './components/ExpensesTab';
+import AttendanceTab from './components/AttendanceTab';
 import ProfileTab from './components/ProfileTab';
 import ReportsTab from './components/ReportsTab';
 import StudentAddEditPage from './components/StudentAddEditPage';
@@ -470,7 +471,7 @@ function App() {
     discount_amount: number;
     gst_percentage: number;
     final_amount: number;
-    duration_months: number;
+    duration_hours: number;
     daily_hours: number;
     status: string;
     course_ids: number[];
@@ -573,6 +574,10 @@ function App() {
                   triggerToast={triggerToast} 
                   instituteProfile={instituteProfile}
                 />
+              )}
+
+              {activeTab === 'attendance' && (
+                <AttendanceTab triggerToast={triggerToast} />
               )}
 
               {activeTab === 'students' && (

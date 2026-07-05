@@ -12,6 +12,12 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/analytics', [AnalyticsController::class, 'index']);
 
+Route::get('/attendance/analytics', [\App\Http\Controllers\AttendanceController::class, 'analytics']);
+Route::post('/attendance/mark', [\App\Http\Controllers\AttendanceController::class, 'mark']);
+Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index']);
+
+Route::post('/biometric/ping', [\App\Http\Controllers\BiometricController::class, 'ping']);
+
 Route::get('/students', [StudentController::class, 'index']);
 Route::get('/students/{id}', [StudentController::class, 'show']);
 Route::put('/students/{id}', [StudentController::class, 'update']);

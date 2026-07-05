@@ -90,6 +90,16 @@ const Sidebar: React.FC<SidebarProps> = ({
           <span className="menu-badge">{studentsCount}</span>
         </div>
 
+        <div 
+          className={`menu-item ${activeTab === 'attendance' ? 'active' : ''}`}
+          onClick={() => setActiveTab('attendance')}
+        >
+          <div className="menu-item-left">
+            <Calendar className="menu-item-icon" />
+            <span>Attendance logs</span>
+          </div>
+        </div>
+
         {currentUser?.role === 'Admin' && (
           <div 
             className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}

@@ -28,7 +28,7 @@ class PackageSeeder extends Seeder
             'original_amount' => 40000.00,
             'discount_amount' => 5000.00,
             'final_amount' => 35000.00,
-            'duration_months' => 6,
+            'duration_hours' => 6,
             'daily_hours' => 3.0,
             'status' => 'active',
         ]);
@@ -43,7 +43,7 @@ class PackageSeeder extends Seeder
             'original_amount' => 20000.00,
             'discount_amount' => 2000.00,
             'final_amount' => 18000.00,
-            'duration_months' => 3,
+            'duration_hours' => 3,
             'daily_hours' => 2.0,
             'status' => 'active',
         ]);
@@ -58,7 +58,7 @@ class PackageSeeder extends Seeder
             'original_amount' => 25000.00,
             'discount_amount' => 0.00,
             'final_amount' => 25000.00,
-            'duration_months' => 4,
+            'duration_hours' => 4,
             'daily_hours' => 2.0,
             'status' => 'active',
         ]);

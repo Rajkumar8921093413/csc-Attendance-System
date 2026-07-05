@@ -332,7 +332,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           <div>
             <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>Duration</div>
             <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Clock size={16} color="var(--primary)" /> {studentData.package?.duration_months || 0} Months
+              <Clock size={16} color="var(--primary)" /> {studentData.package?.duration_hours || 0} Hours
             </div>
           </div>
           <div>

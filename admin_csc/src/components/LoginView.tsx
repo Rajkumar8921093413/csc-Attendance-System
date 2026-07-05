@@ -80,17 +80,6 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger }) => {
           </button>
         </form>
 
-        <div className="login-help-card">
-          <div className="login-help-title">Seeded Demo Credentials</div>
-          <div className="login-help-item">
-            <span>Admin Login:</span>
-            <span className="login-help-val">admin / password</span>
-          </div>
-          <div className="login-help-item">
-            <span>Staff Login:</span>
-            <span className="login-help-val">staff / password</span>
-          </div>
-        </div>
       </div>
     </div>
   );

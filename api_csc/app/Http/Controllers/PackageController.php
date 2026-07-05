@@ -28,7 +28,7 @@ class PackageController extends Controller
             'discount_amount' => 'required|numeric|min:0',
             'gst_percentage' => 'nullable|numeric|min:0|max:100',
             'final_amount' => 'required|numeric|min:0',
-            'duration_months' => 'required|integer|min:1',
+            'duration_hours' => 'required|integer|min:1',
             'daily_hours' => 'required|numeric|min:0.5',
             'status' => 'required|string|in:active,inactive',
             'course_ids' => 'nullable|array',
@@ -42,7 +42,7 @@ class PackageController extends Controller
             'discount_amount' => $validated['discount_amount'],
             'gst_percentage' => $validated['gst_percentage'] ?? 0,
             'final_amount' => $validated['final_amount'],
-            'duration_months' => $validated['duration_months'],
+            'duration_hours' => $validated['duration_hours'],
             'daily_hours' => $validated['daily_hours'],
             'status' => $validated['status'] ?? 'active'
         ]);
@@ -77,7 +77,7 @@ class PackageController extends Controller
             'discount_amount' => 'required|numeric|min:0',
             'gst_percentage' => 'nullable|numeric|min:0|max:100',
             'final_amount' => 'required|numeric|min:0',
-            'duration_months' => 'required|integer|min:1',
+            'duration_hours' => 'required|integer|min:1',
             'daily_hours' => 'required|numeric|min:0.5',
             'status' => 'required|string|in:active,inactive',
             'course_ids' => 'nullable|array',
@@ -91,7 +91,7 @@ class PackageController extends Controller
             'discount_amount' => $validated['discount_amount'],
             'gst_percentage' => $validated['gst_percentage'] ?? 0,
             'final_amount' => $validated['final_amount'],
-            'duration_months' => $validated['duration_months'],
+            'duration_hours' => $validated['duration_hours'],
             'daily_hours' => $validated['daily_hours'],
             'status' => $validated['status']
         ]);

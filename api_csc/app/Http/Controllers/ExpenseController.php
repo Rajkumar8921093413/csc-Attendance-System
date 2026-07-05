@@ -12,7 +12,7 @@ class ExpenseController extends Controller
     {
         $query = Expense::query();
         
-        if ($request->has('category') && $request->category !== '') {
+        if ($request->filled('category')) {
             $query->where('category', $request->category);
         }
         if ($request->has('from_date') && $request->has('to_date')) {

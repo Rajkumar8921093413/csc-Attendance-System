@@ -68,7 +68,7 @@ export interface PackageItem {
   discount_amount: number;
   gst_percentage: number;
   final_amount: number;
-  duration_months: number;
+  duration_hours: number;
   daily_hours: number;
   status: 'Active' | 'Inactive';
   courses?: CourseItem[];

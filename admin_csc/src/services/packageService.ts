@@ -23,7 +23,7 @@ export const packageService = {
       discount_amount: Number(item.discount_amount),
       gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
-      duration_months: Number(item.duration_months),
+      duration_hours: Number(item.duration_hours),
       daily_hours: Number(item.daily_hours),
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       courses: item.courses ? item.courses.map((c: any) => ({
@@ -46,7 +46,7 @@ export const packageService = {
     discount_amount: number;
     gst_percentage: number;
     final_amount: number;
-    duration_months: number;
+    duration_hours: number;
     daily_hours: number;
     status: string;
     course_ids: number[];
@@ -71,7 +71,7 @@ export const packageService = {
       discount_amount: Number(item.discount_amount),
       gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
-      duration_months: Number(item.duration_months),
+      duration_hours: Number(item.duration_hours),
       daily_hours: Number(item.daily_hours),
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       courses: item.courses ? item.courses.map((c: any) => ({
@@ -94,7 +94,7 @@ export const packageService = {
     discount_amount: number;
     gst_percentage: number;
     final_amount: number;
-    duration_months: number;
+    duration_hours: number;
     daily_hours: number;
     status: string;
     course_ids: number[];
@@ -119,7 +119,7 @@ export const packageService = {
       discount_amount: Number(item.discount_amount),
       gst_percentage: Number(item.gst_percentage || 0),
       final_amount: Number(item.final_amount),
-      duration_months: Number(item.duration_months),
+      duration_hours: Number(item.duration_hours),
       daily_hours: Number(item.daily_hours),
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       courses: item.courses ? item.courses.map((c: any) => ({
