@@ -12,6 +12,35 @@ use Illuminate\Support\Facades\Log;
 class BiometricController extends Controller
 {
     /**
+     * Enroll a student's biometrics.
+     */
+    public function enroll(Request $request)
+    {
+        $request->validate([
+            'student_id' => 'required|exists:students,id',
+            'fingerprint_template' => 'nullable|string',
+            'face_encoding' => 'nullable|string'
+        ]);
+
+        $student = Student::findOrFail($request->student_id);
+
+        if ($request->has('fingerprint_template')) {
+            $student->fingerprint_template = $request->fingerprint_template;
+        }
+
+        if ($request->has('face_encoding')) {
+            $student->face_encoding = $request->face_encoding;
+        }
+
+        $student->save();
+
+        return response()->json([
+            'message' => 'Biometric templates enrolled successfully.',
+            'student' => $student
+        ], 200);
+    }
+    
+    /**
      * Handle a biometric ping (Fingerprint/Face).
      */
     public function ping(Request $request)
@@ -122,5 +151,48 @@ class BiometricController extends Controller
                 }
             }
         }
+    }
+
+    /**
+     * Mock Face Matcher for Development (Option A).
+     * In production, this would send the image to a Python microservice.
+     */
+    public function matchFace(Request $request)
+    {
+        $request->validate([
+            'image' => 'required|string', // Base64 image
+        ]);
+
+        // MOCK LOGIC: We will randomly pick an active student or return a specific one.
+        // For testing the flow, let's just pick the first enrolled student.
+        $student = Student::where('status', 'Active')->first();
+
+        if (!$student) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No active students found in the database to match.',
+            ], 404);
+        }
+
+        // Simulate network/processing delay
+        usleep(500000); // 0.5 seconds
+
+        // Automatically trigger a ping for this student
+        // We simulate the ping logic here internally
+        $pingRequest = new Request();
+        $pingRequest->replace([
+            'student_id' => $student->id,
+            'timestamp' => Carbon::now()->toIso8601String()
+        ]);
+        
+        $pingResponse = $this->ping($pingRequest);
+        $pingData = json_decode($pingResponse->getContent(), true);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Face matched successfully!',
+            'student' => $student,
+            'ping_result' => $pingData
+        ]);
     }
 }

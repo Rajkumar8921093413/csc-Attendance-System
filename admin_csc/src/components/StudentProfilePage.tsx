@@ -237,7 +237,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             {studentData.documents.map((doc: any, idx: number) => (
               <a 
                 key={idx} 
-                href={`/storage/${doc.file_path}`} 
+                href={`${import.meta.env.VITE_API_BASE || ''}/storage/${doc.file_path}`} 
                 target="_blank" 
                 rel="noreferrer"
                 style={{ 
@@ -622,8 +622,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', borderBottom: '1px solid var(--border-glass)', paddingBottom: '24px', marginBottom: '24px' }}>
             <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'var(--bg-main)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '16px', border: '3px solid var(--primary)', boxShadow: '0 8px 16px rgba(109, 40, 217, 0.2)', overflow: 'hidden' }}>
               {studentData.photo ? (
-                <a href={`/storage/${studentData.photo}`} target="_blank" rel="noreferrer" style={{ width: '100%', height: '100%', display: 'block' }}>
-                  <img src={`/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <a href={`${import.meta.env.VITE_API_BASE || ''}/storage/${studentData.photo}`} target="_blank" rel="noreferrer" style={{ width: '100%', height: '100%', display: 'block' }}>
+                  <img src={`${import.meta.env.VITE_API_BASE || ''}/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </a>
               ) : (
                 <User size={48} color="var(--primary)" />

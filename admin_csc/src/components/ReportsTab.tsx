@@ -784,7 +784,7 @@ const ReportsTab: React.FC = () => {
 
                         {/* Personal Details */}
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
-                          {stu.photo ? <div style={{width: '32px', height: '32px', borderRadius: '50%', background: `url(/storage/${stu.photo}) center/cover`}}></div> : <div style={{width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px'}}>No</div>}
+                          {stu.photo ? <div style={{width: '32px', height: '32px', borderRadius: '50%', background: `url(${import.meta.env.VITE_API_BASE || ''}/storage/${stu.photo}) center/cover`}}></div> : <div style={{width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px'}}>No</div>}
                         </td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.first_name || 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.last_name || 'N/A'}</td>

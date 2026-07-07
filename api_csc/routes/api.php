@@ -17,6 +17,8 @@ Route::post('/attendance/mark', [\App\Http\Controllers\AttendanceController::cla
 Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index']);
 
 Route::post('/biometric/ping', [\App\Http\Controllers\BiometricController::class, 'ping']);
+Route::post('/biometric/enroll', [\App\Http\Controllers\BiometricController::class, 'enroll']);
+Route::post('/biometric/match-face', [\App\Http\Controllers\BiometricController::class, 'matchFace']);
 
 Route::get('/students', [StudentController::class, 'index']);
 Route::get('/students/{id}', [StudentController::class, 'show']);

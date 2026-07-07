@@ -209,7 +209,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '24px', padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
                 <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'var(--bg-main)', overflow: 'hidden', border: '2px solid var(--border-glass)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {!deletePhoto && studentData.photo ? (
-                    <img src={`/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    <img src={`${import.meta.env.VITE_API_BASE || ''}/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : photoFile ? (
                     <img src={URL.createObjectURL(photoFile)} alt="New Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                   ) : (
@@ -470,7 +470,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                     <div key={doc.id} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)' }}>{doc.document_name}</div>
-                        <a href={`/storage/${doc.file_path}`} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: 'var(--primary)', textDecoration: 'none' }}>View File</a>
+                        <a href={`${import.meta.env.VITE_API_BASE || ''}/storage/${doc.file_path}`} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: 'var(--primary)', textDecoration: 'none' }}>View File</a>
                       </div>
                       <button type="button" onClick={() => setDeletedDocumentIds([...deletedDocumentIds, doc.id])} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px' }}>
                         <Trash2 size={16} />

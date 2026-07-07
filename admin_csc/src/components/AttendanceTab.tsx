@@ -55,9 +55,10 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
 
   const loadBatchesAndStudents = async () => {
     try {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
       const [batchesRes, studentsRes] = await Promise.all([
-        fetch('http://localhost:8000/api/batches'),
-        fetch('http://localhost:8000/api/students')
+        fetch(`${apiUrl}/batches`),
+        fetch(`${apiUrl}/students`)
       ]);
       
       if (batchesRes.ok) {
@@ -104,7 +105,8 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
     e.preventDefault();
     try {
       const timestamp = `${filters.date} ${simData.time}:00`;
-      const response = await fetch('http://localhost:8000/api/biometric/ping', {
+      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const response = await fetch(`${apiUrl}/biometric/ping`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
         body: JSON.stringify({ student_id: simData.student_id, timestamp })
