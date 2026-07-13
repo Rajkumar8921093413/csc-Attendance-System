@@ -56,6 +56,11 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   const [gracePeriod, setGracePeriod] = useState(15);
   
   const [localProfile, setLocalProfile] = useState<InstituteProfile>(instituteProfile);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+
+  useEffect(() => {
+    setLocalProfile(instituteProfile);
+  }, [instituteProfile]);
 
   const handleLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -64,6 +69,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         triggerToast('Image size must be less than 2MB', 'info');
         return;
       }
+      setLogoFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
         setLocalProfile(prev => ({ ...prev, logoUrl: reader.result as string }));
@@ -80,7 +86,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
   // Fetch API keys on mount
   useEffect(() => {
-    fetch('http://127.0.0.1:8000/api/settings/gemini')
+    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+    fetch(`${API_BASE}/api/settings/gemini`)
       .then(res => res.json())
       .then(data => {
         if (data.gemini_api_keys) {
@@ -107,20 +114,52 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     ));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     setIsSaving(true);
-    setInstituteProfile(localProfile);
-    // Also save the current gemini keys when general settings are saved
-    fetch('http://127.0.0.1:8000/api/settings/test-gemini', {
+    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+    
+    // Save Gemini keys
+    fetch(`${API_BASE}/api/settings/test-gemini`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gemini_api_keys: geminiKeys })
     }).catch(console.error);
     
-    setTimeout(() => {
+    // Save Profile to backend
+    try {
+      const formData = new FormData();
+      formData.append('name', localProfile.name);
+      formData.append('email', localProfile.email);
+      formData.append('phone', localProfile.phone);
+      formData.append('address', localProfile.address);
+      if (logoFile) {
+        formData.append('logo', logoFile);
+      }
+      
+      const res = await fetch(`${API_BASE}/api/settings/profile`, {
+        method: 'POST',
+        body: formData
+      });
+      const data = await res.json();
+      if (data.success && data.profile) {
+        setInstituteProfile({
+            ...instituteProfile,
+            ...data.profile,
+            logoUrl: data.profile.logoUrl || instituteProfile.logoUrl // fallback to old local if none
+        });
+        setLogoFile(null); // Reset after upload
+        triggerToast('Settings saved successfully!', 'success');
+      } else {
+        triggerToast('Failed to save some settings.', 'info');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerToast('Network error while saving settings.', 'info');
+      // Fallback
+      setInstituteProfile(localProfile);
+    } finally {
       setIsSaving(false);
-      triggerToast('Settings saved successfully!', 'success');
-    }, 1000);
+    }
   };
 
   const handleBackup = () => {
@@ -139,7 +178,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     setIsTestingGemini(true);
     
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/settings/test-gemini', {
+      const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+      const response = await fetch(`${API_BASE}/api/settings/test-gemini`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

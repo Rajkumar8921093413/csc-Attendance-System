@@ -1016,8 +1016,8 @@
 /* BIOMETRIC & FACE SIMULATOR */
 .simulator-panel {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 96px;
+  right: 30px;
   width: 320px;
   z-index: 1000;
   overflow: hidden;
@@ -1496,3 +1496,28 @@
 }
 
 
+
+/* TIMETABLE MODERNIZATION */
+.timetable-card {
+  transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important;
+  z-index: 10;
+}
+
+.timetable-card:hover {
+  transform: scale(1.06) translateY(-2px) !important;
+  z-index: 50 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+  height: auto !important;
+  min-height: max-content;
+}
+
+.timetable-card-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-card);
+  box-shadow: 0 0 8px rgba(0,0,0,0.5);
+}

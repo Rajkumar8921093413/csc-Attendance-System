@@ -12,8 +12,8 @@ class BatchController extends Controller
      */
     public function index()
     {
-        // Eager load package, trainer, and students to provide rich data to the frontend
-        $batches = Batch::with(['package', 'trainer', 'students'])->orderBy('created_at', 'desc')->get();
+        // Eager load course, trainer, and students to provide rich data to the frontend
+        $batches = Batch::with(['course', 'trainer', 'students'])->orderBy('id', 'desc')->get();
         return response()->json($batches);
     }
 
@@ -24,7 +24,7 @@ class BatchController extends Controller
     {
         $validated = $request->validate([
             'batch_name' => 'required|string|max:255',
-            'package_id' => 'required|exists:packages,id',
+            'course_id' => 'required|exists:courses,id',
             'trainer_id' => 'required|exists:staff,id',
             'room_name' => 'nullable|string|max:100',
             'start_date' => 'required|date',
@@ -36,6 +36,15 @@ class BatchController extends Controller
             'student_ids' => 'nullable|array',
             'student_ids.*' => 'exists:students,id'
         ]);
+        if ($this->checkTrainerOverlap(
+            $validated['trainer_id'],
+            $validated['start_date'],
+            $validated['end_date'] ?? null,
+            $validated['start_time'],
+            $validated['end_time']
+        )) {
+            return response()->json(['message' => 'The selected trainer is already assigned to another batch during this date and time.'], 422);
+        }
 
         $batch = Batch::create($validated);
 
@@ -43,7 +52,7 @@ class BatchController extends Controller
             $batch->students()->sync($request->student_ids);
         }
 
-        $batch->load(['package', 'trainer', 'students']);
+        $batch->load(['course', 'trainer', 'students']);
 
         return response()->json($batch, 201);
     }
@@ -53,7 +62,7 @@ class BatchController extends Controller
      */
     public function show($id)
     {
-        $batch = Batch::with(['package', 'trainer', 'students'])->findOrFail($id);
+        $batch = Batch::with(['course', 'trainer', 'students'])->findOrFail($id);
         return response()->json($batch);
     }
 
@@ -66,7 +75,7 @@ class BatchController extends Controller
 
         $validated = $request->validate([
             'batch_name' => 'required|string|max:255',
-            'package_id' => 'required|exists:packages,id',
+            'course_id' => 'required|exists:courses,id',
             'trainer_id' => 'required|exists:staff,id',
             'room_name' => 'nullable|string|max:100',
             'start_date' => 'required|date',
@@ -78,6 +87,16 @@ class BatchController extends Controller
             'student_ids' => 'nullable|array',
             'student_ids.*' => 'exists:students,id'
         ]);
+        if ($this->checkTrainerOverlap(
+            $validated['trainer_id'],
+            $validated['start_date'],
+            $validated['end_date'] ?? null,
+            $validated['start_time'],
+            $validated['end_time'],
+            $id
+        )) {
+            return response()->json(['message' => 'The selected trainer is already assigned to another batch during this date and time.'], 422);
+        }
 
         $batch->update($validated);
 
@@ -85,7 +104,7 @@ class BatchController extends Controller
             $batch->students()->sync($request->student_ids);
         }
 
-        $batch->load(['package', 'trainer', 'students']);
+        $batch->load(['course', 'trainer', 'students']);
 
         return response()->json($batch);
     }
@@ -99,5 +118,50 @@ class BatchController extends Controller
         $batch->delete();
 
         return response()->json(['message' => 'Batch deleted successfully']);
+    }
+
+    /**
+     * Helper to check if a trainer is already booked for another batch in the same date/time range.
+     */
+    private function checkTrainerOverlap($trainerId, $startDate, $endDate, $startTime, $endTime, $ignoreBatchId = null)
+    {
+        $query = Batch::where('trainer_id', $trainerId)
+            ->where(function($q) use ($startDate, $endDate) {
+                // Check if dates overlap: A.start <= B.end AND A.end >= B.start
+                $q->where('start_date', '<=', $endDate ?: '2099-12-31')
+                  ->where(function($sub) use ($startDate) {
+                      $sub->where('end_date', '>=', $startDate)
+                          ->orWhereNull('end_date');
+                  });
+            })
+            ->where(function($q) use ($startTime, $endTime) {
+                // Check if times overlap: A.start < B.end AND A.end > B.start
+                $q->where('start_time', '<', $endTime)
+                  ->where('end_time', '>', $startTime);
+            });
+
+        if ($ignoreBatchId) {
+            $query->where('id', '!=', $ignoreBatchId);
+        }
+
+        return $query->exists();
+    }
+
+    /**
+     * Get students enrolled in a specific course
+     */
+    public function getStudentsByCourse($courseId)
+    {
+        // Find all packages that contain this course
+        $packageIds = \App\Models\Package::whereHas('courses', function($q) use ($courseId) {
+            $q->where('course_id', $courseId);
+        })->pluck('id');
+
+        // Get students who have enrolled in any of those packages
+        $students = \App\Models\Student::with(['package', 'batches'])
+            ->whereIn('package_id', $packageIds)
+            ->get();
+
+        return response()->json($students);
     }
 }

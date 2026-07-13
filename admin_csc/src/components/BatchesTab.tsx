@@ -73,7 +73,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           <FolderGit2 size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Batches Configured</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
-            Create your first batch to start assigning students to packages and scheduling trainers.
+            Create your first batch to start assigning students to courses and scheduling trainers.
           </p>
           <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Plus size={16} /> Create First Batch
@@ -89,13 +89,13 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
                 {batch.status}
               </div>
 
-              {/* Title & Package */}
+              {/* Title & Course */}
               <div style={{ marginBottom: '20px', paddingRight: '70px' }}>
                 <h3 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '4px' }}>
                   {batch.batch_name}
                 </h3>
                 <p style={{ fontSize: '13px', color: 'var(--primary)', fontWeight: '600' }}>
-                  {batch.package?.package_name || 'Unknown Package'}
+                  {batch.course?.course_name || 'Unknown Course'}
                 </p>
               </div>
 
@@ -144,7 +144,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
               <div style={{ marginTop: 'auto', borderTop: '1px solid var(--border-glass)', paddingTop: '16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontSize: '12px', fontWeight: '700' }}>
-                    0 {/* Pending relationship fetch for count */}
+                    {batch.students?.length || 0}
                   </div>
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>/ {batch.max_students} Students</span>
                 </div>

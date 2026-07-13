@@ -45,14 +45,6 @@ class Package extends Model
     }
 
     /**
-     * Get the batches associated with the package.
-     */
-    public function batches()
-    {
-        return $this->hasMany(Batch::class);
-    }
-
-    /**
      * Get the fees associated with the package.
      */
     public function fees()

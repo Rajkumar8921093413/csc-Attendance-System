@@ -34,6 +34,9 @@ export interface Student {
   status: 'Active' | 'Inactive' | 'Completed' | 'Transfer' | 'Dropout' | string;
   enrollment_no?: string;
   common_ent_no?: string;
+  face_encoding?: string;
+  fingerprint_template?: string;
+  certificate_status?: 'Not Issued' | 'Issued' | string;
 }
 
 export interface StaffMember {

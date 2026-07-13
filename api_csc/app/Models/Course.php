@@ -33,4 +33,12 @@ class Course extends Model
     {
         return $this->belongsToMany(Package::class, 'package_courses');
     }
+
+    /**
+     * Get the batches associated with the course.
+     */
+    public function batches()
+    {
+        return $this->hasMany(Batch::class);
+    }
 }

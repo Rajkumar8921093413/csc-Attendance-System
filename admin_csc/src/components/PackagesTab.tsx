@@ -1,5 +1,5 @@
-import React from 'react';
-import { Package, Plus, Edit, IndianRupee, Layers } from 'lucide-react';
+import React, { useState } from 'react';
+import { Package, Plus, Edit, IndianRupee, Layers, Search } from 'lucide-react';
 import type { PackageItem } from '../types';
 
 interface PackagesTabProps {
@@ -10,6 +10,12 @@ interface PackagesTabProps {
 }
 
 const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, onAddPackageTrigger, onEditPackageTrigger }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredPackages = packages.filter(pkg => 
+    pkg.package_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (pkg.description && pkg.description.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
 
   if (packagesLoading) {
     return (
@@ -37,7 +43,21 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, on
         </button>
       </div>
 
-      {packages.length === 0 ? (
+      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <input 
+            type="text" 
+            placeholder="Search packages by name or description..." 
+            className="glass-input" 
+            style={{ width: '100%', paddingLeft: '38px' }}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {filteredPackages.length === 0 ? (
         <div className="glass-panel" style={{ padding: '64px 24px', textAlign: 'center' }}>
           <Package size={48} style={{ color: 'rgba(255,255,255,0.1)', margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Packages Created</h3>
@@ -48,7 +68,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, on
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '24px' }}>
-          {packages.map((pkg) => (
+          {filteredPackages.map((pkg) => (
             <div key={pkg.id} className="glass-panel stat-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
                 <div>

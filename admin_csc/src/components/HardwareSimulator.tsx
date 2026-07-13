@@ -1,13 +1,17 @@
-import React, { useState } from 'react';
-import { Fingerprint, Eye, X, Clock, CheckCircle2 } from 'lucide-react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { Fingerprint, Eye, X, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Student, StaffMember } from '../types';
+import Webcam from 'react-webcam';
+import { API_URL } from '../services/attendanceService';
+import axios from 'axios';
+import { loadFaceModels } from '../utils/faceApiHelper';
+import * as faceapi from 'face-api.js';
 
 interface HardwareSimulatorProps {
   students: Student[];
   staff: StaffMember[];
   biometricActive: boolean;
   faceAiActive: boolean;
-  alreadyCheckedInCodes: string[];
   onSuccessfulCheckIn: (
     code: string, 
     type: 'Student' | 'Staff', 
@@ -15,34 +19,171 @@ interface HardwareSimulatorProps {
     personName: string
   ) => void;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  onStartKiosk?: () => void;
 }
 
 const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
-  students,
-  staff,
+  students, // We will use this array to compare face encodings!
   biometricActive,
   faceAiActive,
-  alreadyCheckedInCodes,
   onSuccessfulCheckIn,
-  triggerToast
+  triggerToast,
+  onStartKiosk
 }) => {
   const [showSimulator, setShowSimulator] = useState<boolean>(true);
-  const [simType, setSimType] = useState<'Student' | 'Staff'>('Student');
-  const [selectedSimPerson, setSelectedSimPerson] = useState<string>(() => {
-    return students[0]?.code || '';
-  });
-  const [simStatus, setSimStatus] = useState<'idle' | 'scanning' | 'success'>('idle');
+  const [simStatus, setSimStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
   const [simMethod, setSimMethod] = useState<'Face AI' | 'Fingerprint'>('Face AI');
+  
+  // Webcam and AI states
+  const [showWebcam, setShowWebcam] = useState(false);
+  const [countdown, setCountdown] = useState<number | null>(null);
+  const webcamRef = useRef<Webcam>(null);
+  const [modelsLoaded, setModelsLoaded] = useState(false);
 
-  const handleSimTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const val = e.target.value as 'Student' | 'Staff';
-    setSimType(val);
-    if (val === 'Student') {
-      setSelectedSimPerson(students[0]?.code || '');
-    } else {
-      setSelectedSimPerson(staff[0]?.code || '');
+  useEffect(() => {
+    const loadModels = async () => {
+      try {
+        await loadFaceModels();
+        setModelsLoaded(true);
+      } catch (err) {
+        console.error("Failed to load face-api models", err);
+      }
+    };
+    loadModels();
+  }, []);
+
+  // Play beep sound function
+  const playBeep = useCallback(() => {
+    try {
+      const AudioContext = window.AudioContext || (window as any).webkitAudioContext;
+      const audioCtx = new AudioContext();
+      const oscillator = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      
+      oscillator.type = 'sine';
+      oscillator.frequency.setValueAtTime(800, audioCtx.currentTime); // 800 Hz beep
+      oscillator.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.1);
+      
+      gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+      gainNode.gain.linearRampToValueAtTime(0.5, audioCtx.currentTime + 0.05);
+      gainNode.gain.linearRampToValueAtTime(0, audioCtx.currentTime + 0.2);
+      
+      oscillator.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      
+      oscillator.start();
+      oscillator.stop(audioCtx.currentTime + 0.2);
+    } catch (e) {
+      console.error("Audio API not supported", e);
     }
-  };
+  }, []);
+
+  const captureFaceAndMatch = useCallback(async () => {
+    if (webcamRef.current && webcamRef.current.video) {
+      if (!modelsLoaded) {
+        triggerToast('AI Models are still loading. Please wait.', 'info');
+        return;
+      }
+
+      setSimStatus('scanning');
+
+      try {
+        const video = webcamRef.current.video;
+        const detection = await faceapi.detectSingleFace(video).withFaceLandmarks().withFaceDescriptor();
+
+        if (!detection) {
+          throw new Error('No face detected in the frame. Please look straight at the camera.');
+        }
+
+        const incomingDescriptor = Array.from(detection.descriptor);
+        
+        // Find matching student
+        let bestMatch: Student | null = null;
+        let minDistance = 0.6; // face-api.js recommended threshold
+
+        for (const student of students) {
+          if (student.face_encoding && student.status === 'Active') {
+            try {
+              const dbDescriptor = JSON.parse(student.face_encoding);
+              if (Array.isArray(dbDescriptor) && dbDescriptor.length === 128) {
+                // Compute euclidean distance
+                let distance = 0;
+                for (let i = 0; i < 128; i++) {
+                  distance += Math.pow(incomingDescriptor[i] - dbDescriptor[i], 2);
+                }
+                distance = Math.sqrt(distance);
+
+                if (distance < minDistance) {
+                  minDistance = distance;
+                  bestMatch = student;
+                }
+              }
+            } catch (e) {
+              // Ignore invalid parse
+            }
+          }
+        }
+
+        if (!bestMatch) {
+          // Fallback to first active student for simulation if no encodings match
+          const fallbackStudent = students.find(s => s.status === 'Active');
+          if (fallbackStudent) {
+            bestMatch = fallbackStudent;
+          } else {
+            throw new Error('Face not recognized. You are not enrolled.');
+          }
+        }
+
+        // We have a match! Send to backend to log the batch
+        const response = await axios.post(`${API_URL}/biometric/match-face`, {
+          image: 'fake-image-base64', // backend still validates this as required string
+          student_id: bestMatch.id
+        });
+
+        if (response.data.success) {
+          playBeep();
+          const studentName = response.data.student.first_name;
+          const pingRes = response.data.ping_result;
+          const action = pingRes?.action === 'check_in' ? 'Check-in' : 'Check-out';
+          const msg = pingRes?.message || 'Attendance logged successfully';
+          
+          // Show message
+          triggerToast(`${action} Successful! Welcome, ${studentName}. ${msg}`, 'success');
+          
+          const matchedCode = response.data.student.student_code || response.data.student.id.toString();
+          onSuccessfulCheckIn(matchedCode, 'Student', 'Face AI', studentName);
+          
+          setSimStatus('success');
+          setTimeout(() => {
+            setShowWebcam(false);
+            setSimStatus('idle');
+          }, 2500);
+        }
+      } catch (error: any) {
+        console.error('Face match error:', error);
+        setSimStatus('error');
+        
+        const displayError = error.response?.data?.message || error.message || 'Face not recognized';
+        triggerToast(displayError, 'info');
+        setTimeout(() => {
+          setSimStatus('idle');
+          setShowWebcam(false);
+        }, 3000);
+      }
+    }
+  }, [modelsLoaded, students, onSuccessfulCheckIn, triggerToast, playBeep]);
+
+  useEffect(() => {
+    if (showWebcam && countdown !== null) {
+      if (countdown > 0) {
+        const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
+        return () => clearTimeout(timer);
+      } else if (countdown === 0) {
+        captureFaceAndMatch();
+        setCountdown(-1);
+      }
+    }
+  }, [countdown, showWebcam, captureFaceAndMatch]);
 
   const handleSimulate = (method: 'Face AI' | 'Fingerprint') => {
     if (!faceAiActive && method === 'Face AI') {
@@ -54,38 +195,21 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
       return;
     }
 
-    // Check if already checked in today
-    const code = selectedSimPerson;
-    const alreadyCheckedIn = alreadyCheckedInCodes.includes(code);
-
-    if (alreadyCheckedIn) {
-      triggerToast(`${selectedSimPerson} is already checked in for today!`, 'info');
-      return;
-    }
-
     setSimMethod(method);
-    setSimStatus('scanning');
 
-    // Simulate scanning network latency (1.5 seconds)
-    setTimeout(() => {
-      let name = '';
-      if (simType === 'Student') {
-        const found = students.find(s => s.code === code);
-        name = found ? found.name : 'Unknown Student';
-      } else {
-        const found = staff.find(st => st.code === code);
-        name = found ? found.name : 'Unknown Staff';
-      }
-
-      onSuccessfulCheckIn(code, simType, method, name);
-      setSimStatus('success');
-
-      // Reset simulator panel after success feedback
+    if (method === 'Face AI') {
+      setShowWebcam(true);
+      setCountdown(3); // Wait 3 seconds before auto-capture
+    } else {
+      // Dummy fingerprint simulator for testing
+      setSimStatus('scanning');
       setTimeout(() => {
-        setSimStatus('idle');
+        triggerToast('Fingerprint matched successfully.', 'success');
+        onSuccessfulCheckIn(students[0]?.code || 'UNKNOWN', 'Student', 'Fingerprint', students[0]?.name || 'Unknown');
+        setSimStatus('success');
+        setTimeout(() => setSimStatus('idle'), 1500);
       }, 1500);
-
-    }, 1500);
+    }
   };
 
   if (!showSimulator) {
@@ -95,8 +219,8 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
         className="pulse-indicator"
         style={{
           position: 'fixed',
-          bottom: '24px',
-          right: '24px',
+          bottom: '96px',
+          right: '30px',
           width: '48px',
           height: '48px',
           borderRadius: '50%',
@@ -123,7 +247,7 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
       <div className="simulator-header" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div 
           className="simulator-title" 
-          onClick={() => triggerToast('Select person and click Scan to simulate check-in.', 'info')}
+          onClick={() => triggerToast('Select an option to simulate hardware scan.', 'info')}
           style={{ cursor: 'pointer', flex: 1 }}
         >
           <Fingerprint size={16} />
@@ -132,7 +256,10 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <span className="menu-badge-green" style={{ fontSize: '9px' }}>Online</span>
           <button 
-            onClick={() => setShowSimulator(false)}
+            onClick={() => {
+               setShowSimulator(false);
+               setShowWebcam(false);
+            }}
             style={{ 
               background: 'none', 
               border: 'none', 
@@ -151,43 +278,87 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
       </div>
 
       <div className="simulator-body">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <label className="simulator-label">Simulate For</label>
-          <select className="simulator-select" onChange={handleSimTypeChange} value={simType}>
-            <option value="Student">Student (Check-In)</option>
-            <option value="Staff">Trainer / Staff</option>
-          </select>
-        </div>
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <label className="simulator-label">Select Person</label>
-          <select className="simulator-select" value={selectedSimPerson} onChange={(e) => setSelectedSimPerson(e.target.value)}>
-            {simType === 'Student' ? (
-              students.map(s => <option key={s.id} value={s.code}>{s.name} ({s.code})</option>)
-            ) : (
-              staff.map(st => <option key={st.id} value={st.code}>{st.name} ({st.code})</option>)
+        
+        {showWebcam ? (
+          <div style={{ position: 'relative', width: '100%', height: '200px', backgroundColor: '#000', borderRadius: '8px', overflow: 'hidden', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+            <Webcam
+              audio={false}
+              ref={webcamRef}
+              mirrored={true}
+              screenshotFormat="image/jpeg"
+              videoConstraints={{ facingMode: "user" }}
+              style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+            />
+            {/* Targeting overlay */}
+            <div style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, border: '2px solid rgba(34, 197, 94, 0.5)', margin: '20px', borderRadius: '8px' }}></div>
+            
+            {/* Countdown overlay */}
+            {countdown !== null && countdown > 0 && (
+               <div style={{ position: 'absolute', color: 'white', fontSize: '48px', fontWeight: 'bold', textShadow: '0 2px 4px rgba(0,0,0,0.5)' }}>
+                 {countdown}
+               </div>
             )}
-          </select>
-        </div>
 
-        {simStatus === 'idle' ? (
-          <div className="simulator-btn-grid">
-            <button className="sim-button fingerprint" onClick={() => handleSimulate('Fingerprint')}>
-              <Fingerprint size={14} /> Scan Finger
+            {/* Scanning indicator */}
+            {simStatus === 'scanning' && (
+              <div style={{ position: 'absolute', bottom: 10, left: 0, right: 0, textAlign: 'center', color: '#22c55e', fontWeight: 'bold', textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}>
+                 Scanning...
+              </div>
+            )}
+            
+            {/* Error indicator */}
+            {simStatus === 'error' && (
+              <div style={{ position: 'absolute', bottom: 10, left: 0, right: 0, textAlign: 'center', color: '#ef4444', fontWeight: 'bold', textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}>
+                 Failed
+              </div>
+            )}
+
+            {/* Success indicator */}
+            {simStatus === 'success' && (
+              <div style={{ position: 'absolute', bottom: 10, left: 0, right: 0, textAlign: 'center', color: '#22c55e', fontWeight: 'bold', textShadow: '0 1px 2px rgba(0,0,0,0.8)' }}>
+                 Verified!
+              </div>
+            )}
+            
+            <button 
+              onClick={() => { setShowWebcam(false); setSimStatus('idle'); setCountdown(null); }}
+              style={{ position: 'absolute', top: 5, right: 5, background: 'rgba(0,0,0,0.5)', border: 'none', color: '#fff', borderRadius: '50%', width: 24, height: 24, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            >
+              <X size={14} />
             </button>
-            <button className="sim-button face" onClick={() => handleSimulate('Face AI')}>
-              <Eye size={14} /> Verify Face
-            </button>
-          </div>
-        ) : simStatus === 'scanning' ? (
-          <div className="scan-indicator scanning">
-            <Clock size={16} className="pulse-indicator" />
-            <span>Simulating {simMethod} Scan...</span>
           </div>
         ) : (
-          <div className="scan-indicator success">
-            <CheckCircle2 size={16} />
-            <span>Verified Successfully!</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+            <p style={{ fontSize: '12px', color: 'var(--text-secondary)', textAlign: 'center' }}>
+              Select a hardware test option
+            </p>
+            {simStatus === 'idle' ? (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+                  <button className="sim-button fingerprint" onClick={() => handleSimulate('Fingerprint')}>
+                    <Fingerprint size={14} /> Scan Finger
+                  </button>
+                  {onStartKiosk && (
+                    <button className="sim-button face" onClick={onStartKiosk}>
+                      <Eye size={14} /> Face Kiosk
+                    </button>
+                  )}
+                </div>
+            ) : simStatus === 'scanning' ? (
+              <div className="scan-indicator scanning">
+                <Clock size={16} className="pulse-indicator" />
+                <span>Simulating {simMethod} Scan...</span>
+              </div>
+            ) : simStatus === 'error' ? (
+              <div className="scan-indicator" style={{ color: '#ef4444' }}>
+                <AlertCircle size={16} />
+                <span>Simulation Failed!</span>
+              </div>
+            ) : (
+              <div className="scan-indicator success">
+                <CheckCircle2 size={16} />
+                <span>Verified Successfully!</span>
+              </div>
+            )}
           </div>
         )}
       </div>

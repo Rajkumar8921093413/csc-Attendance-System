@@ -66,10 +66,10 @@ export const batchService = {
   /**
    * Fetch students enrolled in a specific package.
    */
-  async getStudentsByPackage(packageId: string | number): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/packages/${packageId}/students`);
+  async getStudentsByCourse(courseId: string | number): Promise<any[]> {
+    const response = await fetch(`${API_BASE_URL}/courses/${courseId}/students`);
     if (!response.ok) {
-      throw new Error(`Failed to fetch students for package: ${response.statusText}`);
+      throw new Error(`Failed to fetch students for course: ${response.statusText}`);
     }
     return await response.json();
   }

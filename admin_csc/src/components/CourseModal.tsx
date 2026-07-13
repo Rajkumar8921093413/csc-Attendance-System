@@ -5,7 +5,6 @@ import type { CourseItem } from '../types';
 interface CourseModalProps {
   show: boolean;
   editingCourse: CourseItem | null;
-  courses: CourseItem[];
   onClose: () => void;
   onSubmit: (payload: {
     name: string;
@@ -18,28 +17,18 @@ interface CourseModalProps {
   triggerToast: (message: string, type?: 'success' | 'info') => void;
 }
 
-const defaultCategories = ['Java', 'Web', 'React', 'Python', 'Mobile'];
-
 const CourseModal: React.FC<CourseModalProps> = ({
   show,
   editingCourse,
-  courses,
   onClose,
   onSubmit,
   triggerToast
 }) => {
   const [name, setName] = useState('');
-  const [category, setCategory] = useState('Java');
-  const [customCategory, setCustomCategory] = useState('');
   const [description, setDescription] = useState('');
-  const [duration, setDuration] = useState('3 Months');
+  const [duration, setDuration] = useState('');
   const [hours, setHours] = useState<number>(3);
   const [topics, setTopics] = useState('');
-
-  const uniqueCategories = Array.from(new Set([
-    ...defaultCategories,
-    ...courses.map(c => c.category)
-  ]));
 
   useEffect(() => {
     if (editingCourse) {
@@ -48,20 +37,10 @@ const CourseModal: React.FC<CourseModalProps> = ({
       setDuration(editingCourse.duration);
       setHours(editingCourse.hours);
       setTopics(editingCourse.topics.join(', '));
-
-      if (defaultCategories.includes(editingCourse.category)) {
-        setCategory(editingCourse.category);
-        setCustomCategory('');
-      } else {
-        setCategory('custom');
-        setCustomCategory(editingCourse.category);
-      }
     } else {
       setName('');
-      setCategory('Java');
-      setCustomCategory('');
       setDescription('');
-      setDuration('3 Months');
+      setDuration('');
       setHours(3);
       setTopics('');
     }
@@ -73,12 +52,6 @@ const CourseModal: React.FC<CourseModalProps> = ({
     e.preventDefault();
     if (!name.trim() || !description.trim() || !topics.trim()) {
       triggerToast('Please fill in all required fields.', 'info');
-      return;
-    }
-
-    const finalCategory = category === 'custom' ? customCategory.trim() : category;
-    if (!finalCategory) {
-      triggerToast('Please specify a valid category.', 'info');
       return;
     }
 
@@ -94,7 +67,7 @@ const CourseModal: React.FC<CourseModalProps> = ({
 
     onSubmit({
       name: name.trim(),
-      category: finalCategory,
+      category: 'General',
       description: description.trim(),
       duration,
       hours: Number(hours) || 3,
@@ -127,54 +100,17 @@ const CourseModal: React.FC<CourseModalProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="login-form-group">
-              <label className="login-label">Category *</label>
-              <select 
-                className="simulator-select" 
-                value={category} 
-                onChange={(e) => {
-                  setCategory(e.target.value);
-                  if (e.target.value !== 'custom') {
-                    setCustomCategory('');
-                  }
-                }}
-              >
-                {uniqueCategories.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-                <option value="custom">+ Add Custom Category...</option>
-              </select>
-            </div>
-            
-            <div className="login-form-group">
               <label className="login-label">Duration *</label>
-              <select 
-                className="simulator-select" 
-                value={duration} 
-                onChange={(e) => setDuration(e.target.value)}
-              >
-                <option value="1 Month">1 Month</option>
-                <option value="2 Months">2 Months</option>
-                <option value="2.5 Months">2.5 Months</option>
-                <option value="3 Months">3 Months</option>
-                <option value="4 Months">4 Months</option>
-                <option value="6 Months">6 Months</option>
-              </select>
-            </div>
-          </div>
-
-          {category === 'custom' && (
-            <div className="login-form-group" style={{ animation: 'slideDown 0.2s ease' }}>
-              <label className="login-label">Custom Category Name *</label>
               <input 
                 type="text" 
-                placeholder="e.g. Cloud Computing" 
+                placeholder="e.g. 45 Days, 3 Months" 
                 className="glass-input"
-                value={customCategory}
-                onChange={(e) => setCustomCategory(e.target.value)}
+                value={duration}
+                onChange={(e) => setDuration(e.target.value)}
                 required
               />
             </div>
-          )}
+          </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="login-form-group">

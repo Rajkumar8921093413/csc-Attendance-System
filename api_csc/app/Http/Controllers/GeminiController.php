@@ -52,6 +52,7 @@ class GeminiController extends Controller
             $settings = Setting::first();
             if (!$settings) {
                 $settings = new Setting();
+                $settings->institute_name = 'CSC Institute'; // Default value to prevent NOT NULL constraint error
             }
 
             if ($request->has('gemini_api_keys') && is_array($request->gemini_api_keys)) {

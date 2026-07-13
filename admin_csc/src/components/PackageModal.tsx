@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Clock, Plus } from 'lucide-react';
+import { X, Save, Clock, Plus, Search } from 'lucide-react';
 import type { PackageItem, CourseItem } from '../types';
 
 interface PackageModalProps {
@@ -39,6 +39,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
   const [gstPercentage, setGstPercentage] = useState<number>(0);
   const [status, setStatus] = useState('Active');
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
+  const [courseSearchTerm, setCourseSearchTerm] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Derived final amount
@@ -57,6 +58,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setGstPercentage(editingPackage.gst_percentage || 0);
       setStatus(editingPackage.status);
       setSelectedCourseIds(editingPackage.courses?.map(c => Number(c.id)) || []);
+      setCourseSearchTerm('');
     } else if (show && !editingPackage) {
       setPackageName('');
       setDescription('');
@@ -67,6 +69,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setGstPercentage(0);
       setStatus('Active');
       setSelectedCourseIds([]);
+      setCourseSearchTerm('');
     }
   }, [show, editingPackage]);
 
@@ -237,7 +240,28 @@ const PackageModal: React.FC<PackageModalProps> = ({
           <div className="form-group" style={{ marginTop: '8px' }}>
             <label className="form-label">Included Courses <span style={{ color: 'var(--accent-red)' }}>*</span></label>
             <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>Select the courses you want to bundle into this package.</p>
-            <div style={{ 
+            
+            <div style={{ position: 'relative', marginBottom: '8px' }}>
+              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+              <input
+                type="text"
+                placeholder="Search courses..."
+                value={courseSearchTerm}
+                onChange={(e) => setCourseSearchTerm(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '6px 10px 6px 30px',
+                  background: 'rgba(0,0,0,0.2)',
+                  border: '1px solid var(--border-glass)',
+                  borderRadius: '6px',
+                  color: 'var(--text-primary)',
+                  fontSize: '13px',
+                  outline: 'none'
+                }}
+              />
+            </div>
+
+            <div className="custom-scrollbar" style={{ 
               display: 'flex', 
               flexDirection: 'column', 
               gap: '8px', 
@@ -248,8 +272,8 @@ const PackageModal: React.FC<PackageModalProps> = ({
               borderRadius: '8px',
               border: '1px solid var(--border-glass)'
             }}>
-              {courses.filter(c => c.status === 'Active').length > 0 ? (
-                courses.filter(c => c.status === 'Active').map(course => (
+              {courses.filter(c => c.status === 'Active' && c.name.toLowerCase().includes(courseSearchTerm.toLowerCase())).length > 0 ? (
+                courses.filter(c => c.status === 'Active' && c.name.toLowerCase().includes(courseSearchTerm.toLowerCase())).map(course => (
                   <label key={course.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
                     <input 
                       type="checkbox" 
@@ -261,8 +285,8 @@ const PackageModal: React.FC<PackageModalProps> = ({
                   </label>
                 ))
               ) : (
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic' }}>
-                  No active courses available. Please add some courses first.
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '10px 0' }}>
+                  No active courses match your search.
                 </div>
               )}
             </div>

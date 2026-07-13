@@ -22,6 +22,18 @@ export interface AttendanceRecord {
   };
 }
 
+export interface AttendanceSheetRecord {
+  id: number;
+  name: string;
+  student_code: string;
+  enrollment_no?: string;
+  common_ent_no?: string;
+  photo?: string;
+  attendance: {
+    [date: string]: { status: string; check_in?: string; check_out?: string } | undefined;
+  };
+}
+
 export interface AttendanceAnalytics {
   date: string;
   total_marked: number;
@@ -48,6 +60,19 @@ export const attendanceService = {
     if (!response.ok) throw new Error('Failed to fetch attendance');
     const data = await response.json();
     return data.data;
+  },
+
+  getAttendanceSheet: async (month: string, batchId?: string, search?: string, page: number = 1): Promise<{ data: AttendanceSheetRecord[], current_page: number, last_page: number }> => {
+    let url = `${API_URL}/attendance/sheet?month=${month}&page=${page}`;
+    if (batchId) {
+      url += `&batch_id=${batchId}`;
+    }
+    if (search) {
+      url += `&search=${encodeURIComponent(search)}`;
+    }
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Failed to fetch attendance sheet');
+    return response.json();
   },
 
   getAnalytics: async (date: string): Promise<AttendanceAnalytics> => {

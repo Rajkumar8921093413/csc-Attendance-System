@@ -35,13 +35,27 @@ class StudentController extends Controller
             }
         }
 
+        // Global Search (for the main search bar in frontend)
+        if ($request->has('search') && !empty($request->search)) {
+            $searchTerm = $request->search;
+            $query->where(function($q) use ($searchTerm) {
+                $q->where('first_name', 'like', "%{$searchTerm}%")
+                  ->orWhere('last_name', 'like', "%{$searchTerm}%")
+                  ->orWhereRaw("(IFNULL(first_name, '') || ' ' || IFNULL(last_name, '')) LIKE ?", ["%{$searchTerm}%"])
+                  ->orWhere('enrollment_no', 'like', "%{$searchTerm}%")
+                  ->orWhere('common_ent_no', 'like', "%{$searchTerm}%")
+                  ->orWhere('student_code', 'like', "%{$searchTerm}%")
+                  ->orWhere('mobile', 'like', "%{$searchTerm}%");
+            });
+        }
+
         // Special handling for 'student_name' (Full Name search)
         if ($request->has('student_name') && !empty($request->student_name)) {
             $nameSearch = $request->student_name;
             $query->where(function($q) use ($nameSearch) {
                 $q->where('first_name', 'like', "%{$nameSearch}%")
                   ->orWhere('last_name', 'like', "%{$nameSearch}%")
-                  ->orWhereRaw("CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, '')) LIKE ?", ["%{$nameSearch}%"]);
+                  ->orWhereRaw("(IFNULL(first_name, '') || ' ' || IFNULL(last_name, '')) LIKE ?", ["%{$nameSearch}%"]);
             });
         }
 
@@ -108,7 +122,7 @@ class StudentController extends Controller
         $student = Student::with([
             'package', 
             'batches.trainer', 
-            'batches.package',
+            'batches.course',
             'fees.package',
             'fees.payments', 
             'attendance', 
@@ -152,7 +166,7 @@ class StudentController extends Controller
                 'perm_address' => 'nullable|string',
                 'remarks' => 'nullable|string',
                 'package_id' => 'nullable|integer|exists:packages,id',
-                'batch_id' => 'nullable|integer|exists:batches,id',
+                'batch_ids' => 'nullable|string', // JSON string array of batch IDs
                 'status' => 'nullable|string',
             ]);
 
@@ -184,8 +198,8 @@ class StudentController extends Controller
                 'photo' => $photoPath,
             ]);
             
-            // Remove batch_id from studentData since it's not a column in students table
-            unset($studentData['batch_id']);
+            // Remove batch_ids from studentData since it's not a column in students table
+            unset($studentData['batch_ids']);
             
             $student = Student::create($studentData);
 
@@ -251,11 +265,11 @@ class StudentController extends Controller
                     }
                 }
             }
-            // Attach to batch if provided
-            if ($request->filled('batch_id')) {
-                $batch = Batch::find($request->batch_id);
-                if ($batch) {
-                    $batch->students()->attach($student->id);
+            // Attach to batches if provided
+            if ($request->filled('batch_ids')) {
+                $batchIds = json_decode($request->batch_ids, true);
+                if (is_array($batchIds) && count($batchIds) > 0) {
+                    $student->batches()->attach($batchIds);
                 }
             }
 
@@ -268,7 +282,7 @@ class StudentController extends Controller
                             'student_id' => $student->id,
                             'sibling_name' => $sibling['sibling_name'] ?? '',
                             'relationship' => $sibling['relationship'] ?? null,
-                            'dob' => $sibling['dob'] ?? null,
+                            'dob' => !empty($sibling['dob']) ? $sibling['dob'] : null,
                             'category' => $sibling['category'] ?? null,
                             'school_company' => $sibling['school_company'] ?? null,
                             'standard' => $sibling['standard'] ?? null,
@@ -323,8 +337,8 @@ class StudentController extends Controller
                 $studentData['package_id'] = null;
             }
 
-            $batch_id = $studentData['batch_id'] ?? null;
-            unset($studentData['batch_id']);
+            $batch_ids_json = $studentData['batch_ids'] ?? null;
+            unset($studentData['batch_ids']);
 
             // Handle photo deletion or replacement
             if ($request->input('delete_photo') === 'true' || $request->hasFile('photo')) {
@@ -356,11 +370,14 @@ class StudentController extends Controller
             }
 
             // Handle batches
-            if ($request->has('batch_id')) {
-                if (empty($batch_id)) {
+            if ($request->has('batch_ids')) {
+                if (empty($batch_ids_json)) {
                     $student->batches()->detach();
                 } else {
-                    $student->batches()->sync([$batch_id]);
+                    $batchIds = json_decode($batch_ids_json, true);
+                    if (is_array($batchIds)) {
+                        $student->batches()->sync($batchIds);
+                    }
                 }
             }
 
@@ -379,6 +396,73 @@ class StudentController extends Controller
                 }
             }
 
+            // Auto-generate Fee Ledger if package is assigned and it does NOT exist
+            if ($request->filled('package_id')) {
+                $package = \App\Models\Package::find($request->package_id);
+                $feeExists = \App\Models\Fee::where('student_id', $student->id)
+                                            ->where('package_id', $package->id)
+                                            ->exists();
+
+                if ($package && !$feeExists && $request->has('initial_payment_amount')) {
+                    $totalAmount = $package->final_amount ?? 0;
+                    $manualDiscount = (float) $request->input('manual_discount', 0);
+                    $offerDiscount = 0;
+
+                    if ($request->filled('offer_id')) {
+                        $offer = \App\Models\Offer::find($request->offer_id);
+                        if ($offer) {
+                            if ($offer->is_merit_based && $request->filled('merit_mark')) {
+                                $mark = (float) $request->input('merit_mark');
+                                $meritBrackets = is_array($offer->merit_brackets) ? $offer->merit_brackets : json_decode($offer->merit_brackets, true);
+                                if (is_array($meritBrackets)) {
+                                    foreach ($meritBrackets as $bracket) {
+                                        if (isset($bracket['from_mark'], $bracket['to_mark'], $bracket['percentage'])) {
+                                            if ($mark >= $bracket['from_mark'] && $mark <= $bracket['to_mark']) {
+                                                $offerDiscount = ($totalAmount * ($bracket['percentage'] / 100));
+                                                break;
+                                            }
+                                        }
+                                    }
+                                }
+                            } elseif (!$offer->is_merit_based) {
+                                $offerDiscount = ($totalAmount * ($offer->discount_percentage / 100));
+                            }
+                        }
+                    }
+
+                    $totalDiscount = $manualDiscount + $offerDiscount;
+                    $finalAmount = $totalAmount - $totalDiscount;
+
+                    $fee = \App\Models\Fee::create([
+                        'student_id' => $student->id,
+                        'package_id' => $package->id,
+                        'total_amount' => $totalAmount,
+                        'discount' => $totalDiscount,
+                        'final_amount' => $finalAmount,
+                        'paid_amount' => 0,
+                        'pending_amount' => $finalAmount,
+                        'payment_status' => 'Pending'
+                    ]);
+
+                    // Process Initial Payment
+                    $initialPaymentAmount = $request->input('initial_payment_amount', 0);
+                    if ($initialPaymentAmount > 0) {
+                        \App\Models\Payment::create([
+                            'fee_id' => $fee->id,
+                            'amount' => $initialPaymentAmount,
+                            'payment_date' => $request->input('payment_date', now()->toDateString()),
+                            'payment_mode' => $request->input('payment_mode', 'Cash'),
+                            'reference_no' => $request->input('reference_no', null),
+                        ]);
+
+                        $fee->paid_amount = $initialPaymentAmount;
+                        $fee->pending_amount = $fee->final_amount - $fee->paid_amount;
+                        $fee->payment_status = $fee->pending_amount <= 0 ? 'Paid' : 'Partial';
+                        $fee->save();
+                    }
+                }
+            }
+
             // Handle siblings
             if ($request->has('siblings')) {
                 // Delete old siblings
@@ -391,7 +475,7 @@ class StudentController extends Controller
                             'student_id' => $student->id,
                             'sibling_name' => $sibling['sibling_name'] ?? '',
                             'relationship' => $sibling['relationship'] ?? null,
-                            'dob' => $sibling['dob'] ?? null,
+                            'dob' => !empty($sibling['dob']) ? $sibling['dob'] : null,
                             'category' => $sibling['category'] ?? null,
                             'school_company' => $sibling['school_company'] ?? null,
                             'standard' => $sibling['standard'] ?? null,

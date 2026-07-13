@@ -3,6 +3,7 @@ import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, F
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import type { Offer } from '../types';
+import SearchableSelect from './SearchableSelect';
 
 interface StudentAddEditPageProps {
   onBack: () => void;
@@ -39,7 +40,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
     perm_address: '',
     remarks: '',
     package_id: '',
-    batch_id: '',
+    batch_ids: [] as string[],
     offer_id: '',
     enrollment_no_staff: '',
     common_ent_no: '',
@@ -89,8 +90,14 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
   const [siblings, setSiblings] = useState<any[]>([]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type } = e.target;
+    
+    if (type === 'select-multiple') {
+      const selectedOptions = Array.from((e.target as HTMLSelectElement).selectedOptions, option => option.value);
+      setFormData(prev => ({ ...prev, [name]: selectedOptions }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -169,7 +176,9 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
       
       // Append standard fields (exclude our custom UI fields for enrollment)
       Object.entries(formData).forEach(([key, value]) => {
-        if (value && key !== 'enrollment_no_staff') {
+        if (key === 'batch_ids') {
+          payload.append('batch_ids', JSON.stringify(formData.batch_ids));
+        } else if (value && key !== 'enrollment_no_staff' && key !== 'initial_payment_amount' && key !== 'payment_date' && key !== 'payment_mode' && key !== 'reference_no' && key !== 'manual_discount' && key !== 'merit_mark') {
           payload.append(key, value as string);
         }
       });
@@ -363,22 +372,32 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
               <div className="form-group">
                 <label>Select Package / Course</label>
-                <select className="glass-input" name="package_id" value={formData.package_id} onChange={handleChange}>
-                  <option value="">-- None (Lead only) --</option>
-                  {packages.map(p => (
-                    <option key={p.id} value={p.id}>{p.package_name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  name="package_id"
+                  value={formData.package_id}
+                  onChange={(val) => setFormData(prev => ({...prev, package_id: val}))}
+                  placeholder="-- None (Lead only) --"
+                  options={[
+                    { value: '', label: '-- None (Lead only) --' },
+                    ...packages.map(p => ({ value: p.id.toString(), label: p.package_name }))
+                  ]}
+                />
               </div>
 
               <div className="form-group">
-                <label>Assign to Batch (Optional)</label>
-                <select className="glass-input" name="batch_id" value={formData.batch_id} onChange={handleChange}>
-                  <option value="">-- Do not assign yet --</option>
+                <label>Assign to Batch(es) (Optional)</label>
+                <span style={{fontSize:'10px', color:'var(--text-muted)', marginLeft:'8px'}}>Hold Ctrl/Cmd to select multiple</span>
+                <select className="glass-input" name="batch_ids" multiple value={formData.batch_ids} onChange={handleChange} style={{height: '100px'}}>
                   {batches
-                    .filter(b => !formData.package_id || b.package_id.toString() === formData.package_id)
+                    .filter(b => {
+                      if (!formData.package_id) return true;
+                      const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
+                      if (!selectedPackage) return true;
+                      const packageCourseIds = selectedPackage.courses?.map((c:any) => c.id.toString()) || [];
+                      return packageCourseIds.includes(b.course_id?.toString());
+                    })
                     .map(b => (
-                    <option key={b.id} value={b.id}>{b.batch_name} ({b.start_time} - {b.end_time})</option>
+                    <option key={b.id} value={b.id.toString()}>{b.batch_name} ({b.start_time} - {b.end_time})</option>
                   ))}
                 </select>
               </div>

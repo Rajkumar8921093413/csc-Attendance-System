@@ -1,11 +1,13 @@
 import type { StaffMember } from '../types';
 
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
 export const staffService = {
   /**
    * Fetch all staff members from the backend database.
    */
   async getStaff(signal?: AbortSignal): Promise<StaffMember[]> {
-    const response = await fetch('/api/staff', { signal });
+    const response = await fetch(`${API_URL}/staff`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch staff: ${response.statusText}`);
     }
@@ -39,7 +41,7 @@ export const staffService = {
    * Fetch detailed profile of a staff member, including batches and attendance.
    */
   async getStaffDetails(id: string, signal?: AbortSignal): Promise<StaffMember> {
-    const response = await fetch(`/api/staff/${id}`, { signal });
+    const response = await fetch(`${API_URL}/staff/${id}`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch staff details: ${response.statusText}`);
     }
@@ -86,7 +88,7 @@ export const staffService = {
     emergency_contact: string;
     address: string;
   }): Promise<StaffMember> {
-    const response = await fetch('/api/staff', {
+    const response = await fetch(`${API_URL}/staff`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -122,7 +124,7 @@ export const staffService = {
    * Update an existing staff member in the backend database.
    */
   async updateStaff(id: string, staffData: any): Promise<StaffMember> {
-    const response = await fetch(`/api/staff/${id}`, {
+    const response = await fetch(`${API_URL}/staff/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(staffData)
@@ -161,7 +163,7 @@ export const staffService = {
    */
   async updateStaffPermissions(id: string, permissions: Record<string, boolean>): Promise<{ success: boolean, message: string }> {
     // Simulated API call for UI/UX demonstration purposes.
-    // In a full integration, this would PUT/POST to `/api/staff/${id}/permissions`
+    // In a full integration, this would PUT/POST to `${API_URL}/staff/${id}/permissions`
     console.log(`Updating permissions for staff ${id}`, permissions);
     return new Promise((resolve) => {
       setTimeout(() => {
@@ -170,4 +172,3 @@ export const staffService = {
     });
   }
 };
-

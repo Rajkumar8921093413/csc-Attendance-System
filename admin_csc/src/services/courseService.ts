@@ -1,11 +1,13 @@
 import type { CourseItem } from '../types';
 
+const API_URL = import.meta.env.VITE_API_URL || '/api';
+
 export const courseService = {
   /**
    * Fetch all courses from the backend database.
    */
   async getCourses(signal?: AbortSignal): Promise<CourseItem[]> {
-    const response = await fetch('/api/courses', { signal });
+    const response = await fetch(`${API_URL}/courses`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch courses: ${response.statusText}`);
     }
@@ -31,7 +33,7 @@ export const courseService = {
    * Create a new course in the backend database.
    */
   async createCourse(payload: Omit<CourseItem, 'id' | 'status'>): Promise<CourseItem> {
-    const response = await fetch('/api/courses', {
+    const response = await fetch(`${API_URL}/courses`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -61,7 +63,7 @@ export const courseService = {
    * Update an existing course in the backend database.
    */
   async updateCourse(id: string, payload: Omit<CourseItem, 'id' | 'status'>): Promise<CourseItem> {
-    const response = await fetch(`/api/courses/${id}`, {
+    const response = await fetch(`${API_URL}/courses/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

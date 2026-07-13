@@ -15,6 +15,7 @@ import LoginView from './components/LoginView';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import HardwareSimulator from './components/HardwareSimulator';
+import FaceKiosk from './components/FaceKiosk';
 import OverviewTab from './components/OverviewTab';
 import StudentsTab from './components/StudentsTab';
 import StudentProfilePage from './components/StudentProfilePage';
@@ -34,6 +35,7 @@ import ExpensesTab from './components/ExpensesTab';
 import AttendanceTab from './components/AttendanceTab';
 import ProfileTab from './components/ProfileTab';
 import ReportsTab from './components/ReportsTab';
+import AnalyticsDashboard from './components/ReportsDashboard';
 import StudentAddEditPage from './components/StudentAddEditPage';
 import NotificationsTab from './components/NotificationsTab';
 import SettingsTab from './components/SettingsTab';
@@ -79,6 +81,26 @@ function App() {
   useEffect(() => {
     localStorage.setItem('csc_institute_profile', JSON.stringify(instituteProfile));
   }, [instituteProfile]);
+
+  useEffect(() => {
+    const fetchProfile = async () => {
+      try {
+        const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+        const res = await fetch(`${API_BASE}/api/settings/profile`);
+        const data = await res.json();
+        if (data.success && data.profile) {
+          setInstituteProfile(prev => ({
+            ...prev,
+            ...data.profile,
+            logoUrl: data.profile.logoUrl || prev.logoUrl // fallback
+          }));
+        }
+      } catch (err) {
+        console.error('Failed to load profile from backend', err);
+      }
+    };
+    fetchProfile();
+  }, []);
   
   // Core state
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -652,7 +674,7 @@ function App() {
               {(activeTab === 'batch_add' || activeTab === 'batch_edit') && (
                 <BatchAddEditPage
                   editingBatch={editingBatch}
-                  packages={packages}
+                  courses={courses}
                   staff={staff}
                   onBack={() => setActiveTab('batches')}
                   onSubmit={handleCreateOrUpdateBatch}
@@ -686,6 +708,10 @@ function App() {
 
               {activeTab === 'fees' && (
                 <FeesTab />
+              )}
+
+              {activeTab === 'analytics' && (
+                <AnalyticsDashboard />
               )}
 
               {activeTab === 'reports' && (
@@ -724,6 +750,17 @@ function App() {
                   batches={batches}
                 />
               )}
+
+              {activeTab === 'kiosk' && (
+                <FaceKiosk
+                  isOpen={true}
+                  onClose={() => setActiveTab('dashboard')}
+                  students={students}
+                  staff={staff}
+                  onSuccessfulCheckIn={handleSuccessfulCheckIn}
+                  triggerToast={triggerToast}
+                />
+              )}
             </div>
           </main>
 
@@ -732,9 +769,9 @@ function App() {
             staff={staff}
             biometricActive={biometricActive}
             faceAiActive={faceAiActive}
-            alreadyCheckedInCodes={attendanceLogs.map(l => l.code)}
             onSuccessfulCheckIn={handleSuccessfulCheckIn}
             triggerToast={triggerToast}
+            onStartKiosk={() => setActiveTab('kiosk')}
           />
         </>
       ) : (
@@ -753,7 +790,6 @@ function App() {
       <CourseModal 
         show={showAddCourseModal} 
         editingCourse={editingCourse} 
-        courses={courses} 
         onClose={closeCourseModal} 
         onSubmit={handleCreateOrUpdateCourse} 
         triggerToast={triggerToast} 

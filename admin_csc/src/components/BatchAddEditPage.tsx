@@ -4,7 +4,7 @@ import { batchService } from '../services/batchService';
 
 interface BatchAddEditPageProps {
   editingBatch: any | null;
-  packages: any[];
+  courses: any[];
   staff: any[];
   onBack: () => void;
   onSubmit: (batchData: any) => Promise<void>;
@@ -13,7 +13,7 @@ interface BatchAddEditPageProps {
 
 const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({ 
   editingBatch, 
-  packages, 
+  courses, 
   staff, 
   onBack, 
   onSubmit, 
@@ -21,7 +21,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 }) => {
   const [formData, setFormData] = useState({
     batch_name: '',
-    package_id: '',
+    course_id: '',
     trainer_id: '',
     room_name: '',
     start_date: '',
@@ -41,7 +41,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
     if (editingBatch) {
       setFormData({
         batch_name: editingBatch.batch_name || '',
-        package_id: editingBatch.package_id?.toString() || '',
+        course_id: editingBatch.course_id?.toString() || '',
         trainer_id: editingBatch.trainer_id?.toString() || '',
         room_name: editingBatch.room_name || '',
         start_date: editingBatch.start_date ? new Date(editingBatch.start_date).toISOString().split('T')[0] : '',
@@ -57,7 +57,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
     } else {
       setFormData({
         batch_name: '',
-        package_id: packages.length > 0 ? packages[0].id.toString() : '',
+        course_id: courses.length > 0 ? courses[0].id.toString() : '',
         trainer_id: staff.length > 0 ? staff[0].id.toString() : '',
         room_name: '',
         start_date: '',
@@ -68,25 +68,25 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
         status: 'Upcoming'
       });
     }
-  }, [editingBatch, packages, staff]);
+  }, [editingBatch, courses, staff]);
 
-  // Fetch students whenever the package_id changes
+  // Fetch students whenever the course_id changes
   useEffect(() => {
     const fetchStudents = async () => {
-      if (!formData.package_id) return;
+      if (!formData.course_id) return;
       setIsLoadingStudents(true);
       try {
-        const data = await batchService.getStudentsByPackage(formData.package_id);
+        const data = await batchService.getStudentsByCourse(formData.course_id);
         setStudents(data);
       } catch (err) {
         console.error(err);
-        triggerToast('Failed to load students for this package.', 'info');
+        triggerToast('Failed to load students for this course.', 'info');
       } finally {
         setIsLoadingStudents(false);
       }
     };
     fetchStudents();
-  }, [formData.package_id]);
+  }, [formData.course_id]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -130,7 +130,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.batch_name || !formData.package_id || !formData.trainer_id || !formData.start_date) {
+    if (!formData.batch_name || !formData.course_id || !formData.trainer_id || !formData.start_date) {
       triggerToast('Please fill out all required fields.', 'info');
       return;
     }
@@ -173,11 +173,11 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="form-group">
-                <label className="form-label">Package *</label>
-                <select name="package_id" className="glass-input" value={formData.package_id} onChange={handleChange} required disabled={!!editingBatch}>
-                  <option value="" disabled>Select Package</option>
-                  {packages.map(pkg => (
-                    <option key={pkg.id} value={pkg.id}>{pkg.package_name}</option>
+                <label className="form-label">Course *</label>
+                <select name="course_id" className="glass-input" value={formData.course_id} onChange={handleChange} required disabled={!!editingBatch}>
+                  <option value="" disabled>Select Course</option>
+                  {courses.map(course => (
+                    <option key={course.id} value={course.id}>{course.name}</option>
                   ))}
                 </select>
               </div>
@@ -253,7 +253,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               </div>
             ) : students.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
-                No students are enrolled in this package yet.
+                No students are enrolled in this course yet.
               </div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>

@@ -288,7 +288,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
     setIsLoading(true);
 
     try {
-      const response = await fetch('http://127.0.0.1:8000/api/chat', {
+      const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+      const response = await fetch(`${API_BASE}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -370,7 +371,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
           className={`chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
           style={{
             position: 'fixed',
-            bottom: '96px',
+            bottom: '24px',
             right: '24px',
             width: '60px',
             height: '60px',
@@ -401,8 +402,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
         className={`chat-widget-panel ${isOpen ? 'open' : ''}`}
         style={{
           position: 'fixed',
-          bottom: '20px',
-          right: isOpen ? '20px' : '-450px',
+          bottom: '96px',
+          right: isOpen ? '24px' : '-450px',
           width: '400px',
           height: '600px',
           maxHeight: '85vh',

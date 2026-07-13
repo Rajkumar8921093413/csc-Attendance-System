@@ -47,7 +47,8 @@ export const studentService = {
       package: item.package ? item.package.package_name : 'No Package',
       status: item.status || 'Active',
       enrollment_no: item.enrollment_no,
-      common_ent_no: item.common_ent_no
+      common_ent_no: item.common_ent_no,
+      certificate_status: item.certificate_status || 'Not Issued'
     }));
 
     return {

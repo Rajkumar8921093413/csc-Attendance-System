@@ -101,7 +101,8 @@ const ReportsTab: React.FC = () => {
   const fetchAnalytics = async (filter: string = 'all') => {
     try {
       setLoading(true);
-      const res = await fetch(`/api/analytics?filter=${filter}`);
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const res = await fetch(`${API_URL}/analytics?filter=${filter}`);
       if (res.ok) {
         const json = await res.json();
         setData(json);
@@ -125,7 +126,8 @@ const ReportsTab: React.FC = () => {
         if (val) params.append(key, val);
       });
       
-      const res = await fetch(`/api/students?${params.toString()}`);
+      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const res = await fetch(`${API_URL}/students?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         const newRows = json.data || json;
@@ -567,6 +569,7 @@ const ReportsTab: React.FC = () => {
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Enrollment No</th>
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Common Ent No</th>
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Account Status</th>
+                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Certificate Status</th>
                     
                     {/* Personal Details */}
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Photo</th>
@@ -631,6 +634,13 @@ const ReportsTab: React.FC = () => {
                         <option value="Completed">Completed</option>
                         <option value="Lead">Lead</option>
                         <option value="Inactive">Inactive</option>
+                      </select>
+                    </th>
+                    <th style={{ padding: '8px 20px' }}>
+                      <select className="filter-input" value={filters.certificate_status || ''} onChange={(e) => handleFilterChange('certificate_status', e.target.value)}>
+                        <option value="">All Status</option>
+                        <option value="Issued">Issued</option>
+                        <option value="Not Issued">Not Issued</option>
                       </select>
                     </th>
                     
@@ -742,13 +752,13 @@ const ReportsTab: React.FC = () => {
                 <tbody>
                   {reportLoading && reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={27} style={{ padding: '64px', textAlign: 'center' }}>
+                      <td colSpan={28} style={{ padding: '64px', textAlign: 'center' }}>
                         <div className="pulse-indicator" style={{ width: '40px', height: '40px', margin: '0 auto', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
                       </td>
                     </tr>
                   ) : reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={27} style={{ padding: '80px 20px', textAlign: 'center' }}>
+                      <td colSpan={28} style={{ padding: '80px 20px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                           <Users size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
                           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Data Found</h3>
@@ -779,6 +789,18 @@ const ReportsTab: React.FC = () => {
                             color: stu.status === 'Active' ? '#10b981' : stu.status === 'Dropout' ? '#ef4444' : '#f59e0b'
                           }}>
                             {stu.status || 'Unknown'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
+                          <span style={{ 
+                            padding: '4px 8px', 
+                            borderRadius: '4px', 
+                            fontSize: '12px', 
+                            fontWeight: 'bold', 
+                            backgroundColor: stu.certificate_status === 'Issued' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)', 
+                            color: stu.certificate_status === 'Issued' ? '#10b981' : 'var(--text-primary)'
+                          }}>
+                            {stu.certificate_status || 'Not Issued'}
                           </span>
                         </td>
 

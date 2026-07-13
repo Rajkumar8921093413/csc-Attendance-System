@@ -63,8 +63,8 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
-              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px' }}>Associated Package</div>
-              <div style={{ fontSize: '15px', color: 'var(--text-primary)', fontWeight: '500' }}>{batch.package?.package_name || 'N/A'}</div>
+              <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px' }}>Associated Course</div>
+              <div style={{ fontSize: '15px', color: 'var(--text-primary)', fontWeight: '500' }}>{batch.course?.course_name || 'N/A'}</div>
             </div>
             <div>
               <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px' }}>Assigned Trainer</div>

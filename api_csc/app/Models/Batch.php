@@ -11,7 +11,7 @@ class Batch extends Model
 
     protected $fillable = [
         'batch_name',
-        'package_id',
+        'course_id',
         'trainer_id',
         'room_name',
         'start_date',
@@ -28,11 +28,11 @@ class Batch extends Model
     ];
 
     /**
-     * Get the package associated with the batch.
+     * Get the course associated with the batch.
      */
-    public function package()
+    public function course()
     {
-        return $this->belongsTo(Package::class);
+        return $this->belongsTo(Course::class);
     }
 
     /**

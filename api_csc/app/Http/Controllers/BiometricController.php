@@ -41,6 +41,36 @@ class BiometricController extends Controller
     }
     
     /**
+     * Get all students with enrolled faces for the Kiosk.
+     */
+    public function getEnrolledFaces(Request $request)
+    {
+        $students = Student::whereNotNull('face_encoding')
+            ->where('status', 'Active')
+            ->select('id', 'student_code', 'first_name', 'last_name', 'face_encoding')
+            ->get();
+            
+        return response()->json($students);
+    }
+
+    /**
+     * Get all biometric center sessions (fallback for when no batch is active).
+     */
+    public function sessions(Request $request)
+    {
+        $query = BiometricSession::query();
+        
+        if ($request->filled('student_id')) {
+            $query->where('student_id', $request->student_id);
+        }
+        
+        $query->orderBy('session_date', 'desc')->orderBy('check_in', 'desc');
+        
+        $limit = $request->input('limit', 100);
+        return response()->json($query->paginate($limit));
+    }
+
+    /**
      * Handle a biometric ping (Fingerprint/Face).
      */
     public function ping(Request $request)
@@ -54,102 +84,136 @@ class BiometricController extends Controller
         $pingTime = Carbon::parse($request->timestamp);
         $date = $pingTime->toDateString();
 
-        // Find an open session for today
+        $student = Student::with('batches')->find($studentId);
+        $activeBatch = null;
+
+        if ($student && $student->batches->isNotEmpty()) {
+            foreach ($student->batches as $batch) {
+                if (!$batch->start_time || !$batch->end_time) continue;
+                
+                $batchStart = Carbon::parse($date . ' ' . $batch->start_time);
+                $batchEnd = Carbon::parse($date . ' ' . $batch->end_time);
+                
+                // Allow check-in up to 30 mins early
+                $windowStart = $batchStart->copy()->subMinutes(30);
+                
+                if ($pingTime->between($windowStart, $batchEnd)) {
+                    $activeBatch = $batch;
+                    break;
+                }
+            }
+        }
+
+        // 1. Check for ANY open Batch Attendance for today (check_out is null)
+        $openBatchAttendance = StudentAttendance::where('student_id', $studentId)
+            ->whereDate('attendance_date', $date)
+            ->whereNull('check_out')
+            ->orderBy('id', 'desc')
+            ->first();
+            
+        if ($openBatchAttendance) {
+            $checkInTime = Carbon::parse($date . ' ' . $openBatchAttendance->check_in);
+            if ($pingTime->diffInMinutes($checkInTime, true) < 5) {
+                return response()->json([
+                    'message' => 'Already checked in. Please wait 5 minutes.',
+                    'action' => 'ignored',
+                    'attendance' => $openBatchAttendance
+                ], 200);
+            }
+            $openBatchAttendance->check_out = $pingTime->format('H:i');
+            $openBatchAttendance->save();
+            return response()->json([
+                'message' => "Checked out of Batch: " . ($openBatchAttendance->batch ? $openBatchAttendance->batch->batch_name : ''),
+                'action' => 'check_out',
+                'attendance' => $openBatchAttendance
+            ], 200);
+        }
+
+        // 2. Check for ANY open Biometric Session for today (status is Open)
         $openSession = BiometricSession::where('student_id', $studentId)
-            ->where('session_date', $date)
+            ->whereDate('session_date', $date)
             ->where('status', 'Open')
+            ->orderBy('id', 'desc')
             ->first();
 
-        if (!$openSession) {
-            // Check-in (First punch)
+        if ($openSession) {
+            $checkInTime = Carbon::parse($openSession->check_in);
+            if ($pingTime->diffInMinutes($checkInTime, true) < 5) {
+                return response()->json([
+                    'message' => 'Already checked in. Please wait 5 minutes.',
+                    'action' => 'ignored',
+                    'session' => $openSession
+                ], 200);
+            }
+            $openSession->check_out = $pingTime;
+            $openSession->status = 'Closed';
+            $openSession->save();
+            return response()->json([
+                'message' => 'Check-out recorded successfully.',
+                'action' => 'check_out',
+                'session' => $openSession
+            ], 200);
+        }
+
+        // 3. Since there are NO open attendances, this is a NEW CHECK-IN.
+        if ($activeBatch) {
+            $existingAttendance = StudentAttendance::where('student_id', $studentId)
+                ->where('batch_id', $activeBatch->id)
+                ->whereDate('attendance_date', $date)
+                ->first();
+                
+            if ($existingAttendance) {
+                // Already completed this batch today, ignore or fallback to session
+                $activeBatch = null;
+            } else {
+                $batchStart = Carbon::parse($date . ' ' . $activeBatch->start_time);
+                $status = 'Present';
+                if ($pingTime->diffInMinutes($batchStart, false) < -15) {
+                    $status = 'Late';
+                }
+                $attendance = StudentAttendance::create([
+                    'student_id' => $studentId,
+                    'batch_id' => $activeBatch->id,
+                    'attendance_date' => $date,
+                    'check_in' => $pingTime->format('H:i'),
+                    'method' => 'Biometric',
+                    'status' => $status
+                ]);
+                return response()->json([
+                    'message' => "Checked into Batch: {$activeBatch->batch_name}",
+                    'action' => 'check_in',
+                    'attendance' => $attendance
+                ], 200);
+            }
+        }
+        
+        // 4. Fallback to Center Session (BiometricSession) Check-in
+        if (!$activeBatch) {
+            // Optional: Check if they already have a closed session today to prevent multiple check-ins
+            $closedSession = BiometricSession::where('student_id', $studentId)
+                ->whereDate('session_date', $date)
+                ->where('status', 'Closed')
+                ->first();
+                
+            if ($closedSession) {
+                return response()->json([
+                    'message' => 'Already checked out for today.',
+                    'action' => 'ignored', // Treats it like a cooldown block so UI doesn't say Check-in
+                    'session' => $closedSession
+                ], 200);
+            }
+
             $session = BiometricSession::create([
                 'student_id' => $studentId,
                 'session_date' => $date,
                 'check_in' => $pingTime,
                 'status' => 'Open'
             ]);
-
             return response()->json([
-                'message' => 'Check-in recorded successfully.',
+                'message' => 'Check-in recorded successfully. No active batch found.',
                 'action' => 'check_in',
                 'session' => $session
             ], 200);
-        } else {
-            // Check-out (Second punch)
-            $openSession->check_out = $pingTime;
-            $openSession->status = 'Closed';
-            $openSession->save();
-
-            // Run the Batch Mapping Algorithm for this student's completed session
-            $this->mapAttendanceToBatches($studentId, $openSession);
-
-            return response()->json([
-                'message' => 'Check-out recorded successfully. Attendance marked for mapped batches.',
-                'action' => 'check_out',
-                'session' => $openSession
-            ], 200);
-        }
-    }
-
-    /**
-     * Map a completed biometric session to the student's enrolled batches.
-     * Core Logic: 
-     * - Identify overlapping batches.
-     * - Require minimum 50% presence duration.
-     * - Late grace period of 15 minutes.
-     */
-    private function mapAttendanceToBatches($studentId, BiometricSession $session)
-    {
-        $student = Student::with('batches')->find($studentId);
-        if (!$student || $student->batches->isEmpty()) return;
-
-        $checkIn = Carbon::parse($session->check_in);
-        $checkOut = Carbon::parse($session->check_out);
-        $totalPresentMinutes = $checkIn->diffInMinutes($checkOut);
-
-        foreach ($student->batches as $batch) {
-            if (!$batch->start_time || !$batch->end_time) continue;
-
-            // Combine session date with batch time to get Carbon objects
-            $batchStart = Carbon::parse($session->session_date . ' ' . $batch->start_time);
-            $batchEnd = Carbon::parse($session->session_date . ' ' . $batch->end_time);
-            
-            $batchDuration = $batchStart->diffInMinutes($batchEnd);
-
-            // Calculate overlap between (checkIn, checkOut) and (batchStart, batchEnd)
-            $overlapStart = $checkIn->max($batchStart);
-            $overlapEnd = $checkOut->min($batchEnd);
-            
-            if ($overlapStart < $overlapEnd) {
-                // There is an overlap
-                $overlapMinutes = $overlapStart->diffInMinutes($overlapEnd);
-                
-                // Rule: Must be present for at least 50% of the batch
-                if ($overlapMinutes >= ($batchDuration * 0.5)) {
-                    
-                    // Rule: 15 minutes grace period for "Late"
-                    $status = 'Present';
-                    if ($checkIn->diffInMinutes($batchStart, false) < -15) {
-                        // checkIn is > 15 mins after batchStart
-                        $status = 'Late';
-                    }
-
-                    // Log the attendance for this specific batch
-                    StudentAttendance::updateOrCreate(
-                        [
-                            'student_id' => $studentId,
-                            'batch_id' => $batch->id,
-                            'attendance_date' => $session->session_date
-                        ],
-                        [
-                            'check_in' => $checkIn->format('H:i'),
-                            'check_out' => $checkOut->format('H:i'),
-                            'method' => 'Biometric',
-                            'status' => $status
-                        ]
-                    );
-                }
-            }
         }
     }
 
@@ -161,11 +225,15 @@ class BiometricController extends Controller
     {
         $request->validate([
             'image' => 'required|string', // Base64 image
+            'student_id' => 'nullable|exists:students,id'
         ]);
 
-        // MOCK LOGIC: We will randomly pick an active student or return a specific one.
-        // For testing the flow, let's just pick the first enrolled student.
-        $student = Student::where('status', 'Active')->first();
+        if ($request->has('student_id') && $request->student_id) {
+            $student = Student::find($request->student_id);
+        } else {
+            // MOCK LOGIC fallback for mobile Kiosk where user isn't selected
+            $student = Student::where('status', 'Active')->first();
+        }
 
         if (!$student) {
             return response()->json([

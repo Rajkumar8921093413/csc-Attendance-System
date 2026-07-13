@@ -1,5 +1,5 @@
-import React from 'react';
-import { Plus, Edit2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Plus, Edit2, Search } from 'lucide-react';
 import type { CourseItem, User } from '../types';
 
 interface CoursesTabProps {
@@ -17,6 +17,13 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
   onAddCourse,
   onEditCourse
 }) => {
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const filteredCourses = courses.filter(course => 
+    course.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    (course.description && course.description.toLowerCase().includes(searchQuery.toLowerCase()))
+  );
+
   return (
     <div className="page-transition">
       <div className="page-title-section">
@@ -27,6 +34,20 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
         <button className="tab-button active" onClick={onAddCourse} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           <Plus size={14} /> Add New Course
         </button>
+      </div>
+
+      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px' }}>
+        <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
+          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <input 
+            type="text" 
+            placeholder="Search courses by name or description..." 
+            className="glass-input" 
+            style={{ width: '100%', paddingLeft: '38px' }}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
       </div>
       
       {/* COURSE TILES GRID */}
@@ -46,22 +67,15 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
         </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
-          {courses.map(course => (
+          {filteredCourses.length === 0 ? (
+            <div style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+              No courses found matching your search.
+            </div>
+          ) : (
+            filteredCourses.map(course => (
             <div className="glass-panel" key={course.id} style={{ padding: '24px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
-                <div style={{ 
-                  padding: '8px 12px', 
-                  borderRadius: '8px', 
-                  background: course.category.toLowerCase() === 'java' ? 'rgba(139,92,246,0.1)' : 
-                              course.category.toLowerCase() === 'web' ? 'rgba(236,72,153,0.1)' : 'rgba(6,182,212,0.1)', 
-                  color: course.category.toLowerCase() === 'java' ? 'var(--primary)' : 
-                         course.category.toLowerCase() === 'web' ? 'var(--secondary)' : 'var(--accent-cyan)', 
-                  fontWeight: '800', 
-                  fontSize: '12px',
-                  textTransform: 'uppercase'
-                }}>
-                  {course.category}
-                </div>
+
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <span style={{ fontSize: '11px', color: course.status === 'Active' ? 'var(--success)' : 'var(--danger)', fontWeight: '600' }}>
                     {course.status}
@@ -107,7 +121,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                 </div>
               </div>
             </div>
-          ))}
+          )))}
         </div>
       )}
     </div>

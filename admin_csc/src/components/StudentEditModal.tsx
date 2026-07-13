@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Plus, Trash2, User } from 'lucide-react';
+import { X, Save, Plus, Trash2, User, DollarSign } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import { packageService } from '../services/packageService';
 import { batchService } from '../services/batchService';
 import type { Offer, PackageItem } from '../types';
+import SearchableSelect from './SearchableSelect';
 
 interface StudentEditModalProps {
   show: boolean;
@@ -38,13 +39,25 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     temp_address: studentData.temp_address || '',
     offer_id: studentData.offer_id || '',
     package_id: studentData.package_id || '',
-    batch_id: (studentData.batches && studentData.batches.length > 0) ? studentData.batches[0].id : '',
+    batch_ids: (studentData.batches || []).map((b: any) => b.id.toString()),
     enrollment_no_staff: (studentData.enrollment_no && studentData.enrollment_no.length >= 5) ? studentData.enrollment_no.slice(5) : '',
     common_ent_no: studentData.common_ent_no || '',
     status: studentData.status || 'Active',
     status_reason: studentData.status_reason || '',
-    transfer_to: studentData.transfer_to || ''
+    transfer_to: studentData.transfer_to || '',
+    certificate_status: studentData.certificate_status || 'Not Issued',
+    manual_discount: '',
+    merit_mark: '',
+    initial_payment_amount: '',
+    payment_date: new Date().toISOString().split('T')[0],
+    payment_mode: 'Cash',
+    reference_no: '',
   });
+
+  const [baseAmount, setBaseAmount] = useState(0);
+  const [totalDiscount, setTotalDiscount] = useState(0);
+  const [netPayable, setNetPayable] = useState(0);
+  const [hasExistingFeeForPackage, setHasExistingFeeForPackage] = useState(false);
 
   const [siblings, setSiblings] = useState<any[]>(studentData.siblings || []);
   const [documentFiles, setDocumentFiles] = useState<{file: File, name: string}[]>([]);
@@ -55,6 +68,51 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   const [offers, setOffers] = useState<Offer[]>([]);
   const [packages, setPackages] = useState<PackageItem[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
+
+  useEffect(() => {
+    let feeExists = false;
+    if (formData.package_id && studentData.fees) {
+      feeExists = studentData.fees.some((fee: any) => fee.package_id.toString() === formData.package_id.toString());
+    }
+    setHasExistingFeeForPackage(feeExists);
+
+    if (formData.package_id && !feeExists) {
+      const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
+      const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
+      
+      let base = selectedPackage ? (selectedPackage.final_amount || 0) : 0;
+      let manual = parseFloat(formData.manual_discount as string) || 0;
+      let offerDisc = 0;
+
+      if (selectedOffer) {
+        if (selectedOffer.is_merit_based && formData.merit_mark) {
+          const mark = parseFloat(formData.merit_mark as string);
+          let brackets = [];
+          if (typeof selectedOffer.merit_brackets === 'string') {
+            try { brackets = JSON.parse(selectedOffer.merit_brackets); } catch(e) {}
+          } else if (Array.isArray(selectedOffer.merit_brackets)) {
+            brackets = selectedOffer.merit_brackets;
+          }
+          
+          for (const b of brackets) {
+            if (mark >= b.from_mark && mark <= b.to_mark) {
+              offerDisc = base * (b.percentage / 100);
+              break;
+            }
+          }
+        } else if (!selectedOffer.is_merit_based) {
+          offerDisc = base * ((Number(selectedOffer.discount_percentage) || 0) / 100);
+        }
+      }
+
+      const totalD = manual + offerDisc;
+      const net = Math.max(0, base - totalD);
+      
+      setBaseAmount(base);
+      setTotalDiscount(totalD);
+      setNetPayable(net);
+    }
+  }, [formData.package_id, formData.offer_id, formData.manual_discount, formData.merit_mark, packages, offers, studentData.fees]);
 
   useEffect(() => {
     if (show) {
@@ -129,8 +187,13 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
+    const { name, value, type } = e.target;
+    if (type === 'select-multiple') {
+      const selectedOptions = Array.from((e.target as HTMLSelectElement).selectedOptions, option => option.value);
+      setFormData(prev => ({ ...prev, [name]: selectedOptions }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -146,7 +209,9 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       
       // Append standard fields
       Object.entries(formData).forEach(([key, value]) => {
-        if (value !== undefined && value !== null && key !== 'enrollment_no_staff') {
+        if (key === 'batch_ids') {
+          payload.append('batch_ids', JSON.stringify(formData.batch_ids));
+        } else if (value !== undefined && value !== null && key !== 'enrollment_no_staff') {
           payload.append(key, value as string);
         }
       });
@@ -275,13 +340,22 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   <input type="text" name="aadhar_card_no" className="glass-input" value={formData.aadhar_card_no} onChange={handleChange} placeholder="XXXX XXXX XXXX" />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Account Status</label>
-                  <select name="status" className="glass-input" value={formData.status} onChange={handleChange} style={{ borderColor: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', color: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', fontWeight: 'bold' }}>
-                    <option value="Active">Active</option>
-                    <option value="Completed">Completed</option>
-                    <option value="Transfer">Transfer</option>
-                    <option value="Dropout">Dropout</option>
-                  </select>
+                  <div className="form-group">
+                    <label className="form-label">Account Status</label>
+                    <select name="status" className="glass-input" value={formData.status} onChange={handleChange} style={{ borderColor: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', color: formData.status === 'Completed' ? 'var(--accent-purple)' : formData.status === 'Transfer' ? 'var(--accent-orange)' : formData.status === 'Dropout' ? 'var(--accent-pink)' : 'var(--success)', fontWeight: 'bold' }}>
+                      <option value="Active">Active</option>
+                      <option value="Completed">Completed</option>
+                      <option value="Transfer">Transfer</option>
+                      <option value="Dropout">Dropout</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Certificate Status</label>
+                    <select name="certificate_status" className="glass-input" value={formData.certificate_status} onChange={handleChange} style={{ borderColor: formData.certificate_status === 'Issued' ? 'var(--success)' : 'rgba(255, 255, 255, 0.1)', color: formData.certificate_status === 'Issued' ? 'var(--success)' : 'var(--text-primary)', fontWeight: 'bold' }}>
+                      <option value="Not Issued">Not Issued</option>
+                      <option value="Issued">Issued</option>
+                    </select>
+                  </div>
                 </div>
                 {(formData.status === 'Transfer' || formData.status === 'Dropout') && (
                   <div className="form-group" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
@@ -393,12 +467,16 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
                 <div className="form-group">
                   <label className="form-label">Enrolled Package</label>
-                  <select name="package_id" className="glass-input" value={formData.package_id} onChange={handleChange}>
-                    <option value="">-- No Package Selected --</option>
-                    {packages.map(pkg => (
-                      <option key={pkg.id} value={pkg.id}>{pkg.package_name}</option>
-                    ))}
-                  </select>
+                  <SearchableSelect
+                    name="package_id"
+                    value={formData.package_id?.toString() || ''}
+                    onChange={(val) => setFormData(prev => ({...prev, package_id: val}))}
+                    placeholder="-- No Package Selected --"
+                    options={[
+                      { value: '', label: '-- No Package Selected --' },
+                      ...packages.map((pkg: any) => ({ value: pkg.id.toString(), label: pkg.package_name }))
+                    ]}
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Assigned Offer</label>
@@ -410,18 +488,100 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Assign to Batch</label>
-                  <select name="batch_id" className="glass-input" value={formData.batch_id} onChange={handleChange}>
-                    <option value="">-- No Batch Assigned --</option>
-                    {batches
-                      .filter(batch => !formData.package_id || batch.package_id.toString() === formData.package_id)
-                      .map(batch => (
-                      <option key={batch.id} value={batch.id}>{batch.batch_name} ({batch.trainer?.name})</option>
-                    ))}
-                  </select>
+                  <div className="form-group">
+                    <label className="form-label">Assign to Batch(es)</label>
+                    <span style={{fontSize:'10px', color:'var(--text-muted)'}}>Hold Ctrl/Cmd to select multiple</span>
+                    <select name="batch_ids" className="glass-input" multiple value={formData.batch_ids} onChange={handleChange} style={{height: '100px', marginTop: '4px'}}>
+                      {batches
+                        .filter(batch => {
+                          if (!formData.package_id) return true;
+                          const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
+                          if (!selectedPackage) return true;
+                          const packageCourseIds = selectedPackage.courses?.map((c:any) => c.id.toString()) || [];
+                          return packageCourseIds.includes(batch.course_id?.toString());
+                        })
+                        .map(batch => (
+                        <option key={batch.id} value={batch.id.toString()}>{batch.batch_name} ({batch.trainer?.name})</option>
+                      ))}
+                    </select>
+                  </div>
                 </div>
               </div>
             </div>
+
+            {/* Initial Payment Details (Dynamic) */}
+            {formData.package_id && !hasExistingFeeForPackage && (
+              <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)', marginBottom: '24px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--success)' }}>
+                  <DollarSign size={20} />
+                  <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Initial Payment Details</h3>
+                </div>
+
+                {/* Discount Configuration */}
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
+                  <div className="form-group" style={{ flex: 1 }}>
+                    <label>Manual Discount (₹)</label>
+                    <input type="number" className="glass-input" name="manual_discount" value={formData.manual_discount} onChange={handleChange} placeholder="0" min="0" />
+                  </div>
+                  {formData.offer_id && offers.find(o => o.id.toString() === formData.offer_id) && !offers.find(o => o.id.toString() === formData.offer_id)?.is_merit_based && (
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label>Discount Offer</label>
+                      <div style={{ padding: '10px 16px', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)', fontWeight: '600' }}>
+                        Auto-applied: {offers.find(o => o.id.toString() === formData.offer_id)?.discount_percentage}% OFF
+                      </div>
+                    </div>
+                  )}
+                  {formData.offer_id && offers.find(o => o.id.toString() === formData.offer_id)?.is_merit_based && (
+                    <div className="form-group" style={{ flex: 1 }}>
+                      <label>Student Merit Mark / Score</label>
+                      <input type="number" className="glass-input" style={{ borderColor: 'var(--accent-purple)' }} name="merit_mark" value={formData.merit_mark} onChange={handleChange} placeholder="e.g. 85" min="0" max="100" />
+                      <span style={{ fontSize: '11px', color: 'var(--accent-purple)', marginTop: '4px', display: 'block' }}>Discount will calculate automatically based on brackets.</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Mini Receipt Ledger */}
+                <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
+                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
+                  </div>
+                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Discount Applied</div>
+                    <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount}</div>
+                  </div>
+                  <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '12px 16px', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--success)', fontWeight: '600' }}>Net Payable</div>
+                    <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--success)' }}>₹{netPayable}</div>
+                  </div>
+                </div>
+
+                {/* Payment Entry Form */}
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+                  <div className="form-group">
+                    <label>Initial Payment (₹)</label>
+                    <input type="number" className="glass-input" style={{ borderColor: 'rgba(16, 185, 129, 0.4)' }} name="initial_payment_amount" value={formData.initial_payment_amount} onChange={handleChange} placeholder="0" min="0" max={netPayable} />
+                  </div>
+                  <div className="form-group">
+                    <label>Payment Date</label>
+                    <input type="date" className="glass-input" name="payment_date" value={formData.payment_date} onChange={handleChange} />
+                  </div>
+                  <div className="form-group">
+                    <label>Payment Mode</label>
+                    <select className="glass-input" name="payment_mode" value={formData.payment_mode} onChange={handleChange}>
+                      <option value="Cash">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                      <option value="Cheque">Cheque</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label>Reference No (Optional)</label>
+                    <input type="text" className="glass-input" name="reference_no" value={formData.reference_no} onChange={handleChange} placeholder="Txn ID / Cheque No" />
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Siblings Details */}
             <div>

@@ -41,6 +41,7 @@ class Student extends Model
         'status',
         'status_reason',
         'transfer_to',
+        'certificate_status',
     ];
 
     protected $casts = [

@@ -84,7 +84,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
           <input 
             type="text" 
-            placeholder="Search by student name or ID..." 
+            placeholder="Search by name, enrollment no (e.g. 7526) or common ent no (e.g. O127...)" 
             className="glass-input" 
             style={{ width: '100%', paddingLeft: '38px' }}
             value={searchQuery}
@@ -127,6 +127,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Contact No</th>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Enrolled Package</th>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Status</th>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Certificate</th>
             </tr>
           </thead>
           <tbody>
@@ -185,6 +186,22 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                         backgroundColor: stu.status === 'Completed' ? 'var(--accent-purple)' : stu.status === 'Transfer' ? 'var(--accent-orange)' : stu.status === 'Dropout' ? 'var(--accent-pink)' : stu.status === 'Active' ? 'var(--success)' : 'var(--text-muted)' 
                       }}></span>
                       {stu.status}
+                    </span>
+                  </td>
+                  <td style={{ padding: '16px 20px' }}>
+                    <span style={{ 
+                      display: 'inline-flex', 
+                      alignItems: 'center', 
+                      gap: '4px', 
+                      color: stu.certificate_status === 'Issued' ? 'var(--success)' : 'var(--text-muted)', 
+                      fontWeight: '600', 
+                      fontSize: '12px',
+                      background: stu.certificate_status === 'Issued' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)',
+                      padding: '4px 8px',
+                      borderRadius: '6px',
+                      border: stu.certificate_status === 'Issued' ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid transparent'
+                    }}>
+                      {stu.certificate_status === 'Issued' ? '✓ Issued' : 'Pending'}
                     </span>
                   </td>
                 </tr>

@@ -16,7 +16,8 @@ import {
   Tag,
   ChevronLeft,
   ChevronRight,
-  Receipt
+  Receipt,
+  Camera
 } from 'lucide-react';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
@@ -74,6 +75,16 @@ const Sidebar: React.FC<SidebarProps> = ({
           <div className="menu-item-left">
             <LayoutDashboard className="menu-item-icon" />
             <span>Overview</span>
+          </div>
+        </div>
+
+        <div 
+          className={`menu-item ${activeTab === 'kiosk' ? 'active' : ''}`}
+          onClick={() => setActiveTab('kiosk')}
+        >
+          <div className="menu-item-left">
+            <Camera className="menu-item-icon" style={{ color: 'var(--primary)' }} />
+            <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Live Face Kiosk</span>
           </div>
           <span className="menu-badge-green">Live</span>
         </div>
@@ -189,12 +200,22 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         <div 
+          className={`menu-item ${activeTab === 'analytics' ? 'active' : ''}`}
+          onClick={() => setActiveTab('analytics')}
+        >
+          <div className="menu-item-left">
+            <TrendingUp className="menu-item-icon" />
+            <span>Analytics Dashboard</span>
+          </div>
+        </div>
+
+        <div 
           className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
           onClick={() => setActiveTab('reports')}
         >
           <div className="menu-item-left">
             <TrendingUp className="menu-item-icon" />
-            <span>Reports & Analytics</span>
+            <span>Full Reports</span>
           </div>
         </div>
 

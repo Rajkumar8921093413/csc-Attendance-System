@@ -9,6 +9,7 @@ interface TimetableTabProps {
 const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
   const [selectedTrainer, setSelectedTrainer] = useState<string>('All');
   const [selectedRoom, setSelectedRoom] = useState<string>('All');
+  const [showAvailability, setShowAvailability] = useState<boolean>(false);
 
   const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; // 7 AM to 9 PM
@@ -63,6 +64,60 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
     return Array.from(rooms).sort();
   }, [batches]);
 
+  // Calculate Free Time per Staff
+  const staffAvailability = useMemo(() => {
+    return staff.map(stf => {
+      let shiftStart = 0;
+      let shiftEnd = 0;
+      let totalShiftHours = 0;
+      let hasShift = false;
+
+      if (stf.shift_time_from && stf.shift_time_to) {
+        shiftStart = parseTimeStrToDecimal(stf.shift_time_from);
+        shiftEnd = parseTimeStrToDecimal(stf.shift_time_to);
+        if (shiftEnd < shiftStart) shiftEnd += 24; // Handle overnight shift if any
+        totalShiftHours = shiftEnd - shiftStart;
+        hasShift = true;
+      }
+
+      // Calculate total assigned class hours
+      let assignedClassHours = 0;
+      batches.forEach(b => {
+        if ((b.status === 'Active' || b.status === 'Upcoming') && b.trainer_id === stf.id) {
+          const bStart = parseTimeStrToDecimal(b.start_time);
+          let bEnd = parseTimeStrToDecimal(b.end_time);
+          if (bEnd < bStart) bEnd += 24;
+          assignedClassHours += (bEnd - bStart);
+        }
+      });
+
+      let freeTime = 0;
+      let status = '';
+
+      if (hasShift) {
+        freeTime = totalShiftHours - assignedClassHours - 1; // 1 hour lunch break
+        if (freeTime < 0) {
+          status = 'Overloaded';
+        } else if (freeTime === 0) {
+          status = 'Fully Booked';
+        } else {
+          status = 'Available';
+        }
+      } else {
+        status = 'No Shift Configured';
+      }
+
+      return {
+        ...stf,
+        totalShiftHours,
+        assignedClassHours,
+        freeTime,
+        status,
+        hasShift
+      };
+    });
+  }, [staff, batches]);
+
   // Helper to calculate top and height percentages for positioning
   const getBlockStyle = (startTime: string, endTime: string) => {
     const startDecimal = parseTimeStrToDecimal(startTime);
@@ -107,6 +162,20 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
         </div>
 
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <button 
+            onClick={() => setShowAvailability(!showAvailability)}
+            style={{ 
+              display: 'flex', alignItems: 'center', gap: '8px', 
+              background: showAvailability ? 'var(--primary)' : 'rgba(255,255,255,0.05)', 
+              border: showAvailability ? '1px solid var(--primary)' : '1px solid var(--border-glass)', 
+              borderRadius: '12px', padding: '8px 16px', color: '#fff', cursor: 'pointer',
+              fontWeight: '600', transition: 'all 0.2s', fontSize: '13px'
+            }}
+            className="hover-lift"
+          >
+            <UserSquare2 size={16} />
+            Staff Availability
+          </button>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '6px 12px' }}>
             <Filter size={16} className="text-muted" />
             <select 
@@ -153,22 +222,26 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
           </div>
 
           {/* X-Axis: Days Columns */}
-          <div>
+          <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             {/* Days Header */}
             <div style={{ display: 'grid', gridTemplateColumns: `repeat(${DAYS.length}, 1fr)`, gap: '16px', marginBottom: '16px' }}>
               {DAYS.map(day => (
-                <div key={day} style={{ textAlign: 'center', fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                <div key={day} style={{ 
+                  textAlign: 'center', fontSize: '13px', fontWeight: '700', color: 'var(--text-primary)', 
+                  textTransform: 'uppercase', letterSpacing: '0.5px', background: 'rgba(255,255,255,0.03)', 
+                  padding: '8px 0', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'
+                }}>
                   {day}
                 </div>
               ))}
             </div>
 
             {/* Timetable Plot Area */}
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${DAYS.length}, 1fr)`, gap: '16px', position: 'relative', height: '800px', borderTop: '1px solid var(--border-glass)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${DAYS.length}, 1fr)`, gap: '16px', position: 'relative', minHeight: '500px', height: 'calc(100vh - 380px)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               
               {/* Horizontal Grid Lines */}
               {HOURS.map((h, i) => (
-                <div key={h} style={{ position: 'absolute', top: `${(i / 14) * 100}%`, left: 0, right: 0, height: '1px', background: 'var(--border-glass)', zIndex: 0 }}></div>
+                <div key={h} style={{ position: 'absolute', top: `${(i / 14) * 100}%`, left: 0, right: 0, height: '1px', background: 'rgba(255,255,255,0.03)', borderBottom: '1px dashed rgba(255,255,255,0.02)', zIndex: 0 }}></div>
               ))}
 
               {/* Day Columns */}
@@ -190,28 +263,26 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
                           height: styleProps.height,
                           background: styleProps.background,
                           borderLeft: `4px solid ${styleProps.borderColor}`,
-                          borderTop: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : 'none',
-                          borderRight: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : 'none',
-                          borderBottom: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : 'none',
+                          borderTop: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : '1px solid rgba(255,255,255,0.05)',
+                          borderRight: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : '1px solid rgba(255,255,255,0.05)',
+                          borderBottom: batch.status === 'Upcoming' ? `1px dashed ${styleProps.borderColor}` : '1px solid rgba(255,255,255,0.05)',
                           opacity: batch.status === 'Upcoming' ? 0.7 : 1,
-                          borderRadius: '6px',
-                          padding: '8px',
+                          borderRadius: '8px',
+                          padding: '4px 8px',
                           display: 'flex',
                           flexDirection: 'column',
                           overflow: 'hidden',
-                          boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                          backdropFilter: 'blur(8px)',
-                          WebkitBackdropFilter: 'blur(8px)',
-                          transition: 'transform 0.2s ease',
+                          backdropFilter: 'blur(12px)',
+                          WebkitBackdropFilter: 'blur(12px)',
                           cursor: 'pointer'
                         }}
-                        className="hover-lift"
+                        className="timetable-card"
                       >
-                        <div style={{ fontSize: '12px', fontWeight: '800', color: styleProps.color, marginBottom: '2px', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                        {batch.status === 'Upcoming' && (
+                          <div className="timetable-card-badge" style={{ background: styleProps.borderColor }}></div>
+                        )}
+                        <div style={{ fontSize: '11px', fontWeight: '800', color: styleProps.color, marginBottom: '1px', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden', display: 'flex', alignItems: 'center', gap: '4px' }}>
                           {batch.batch_name}
-                          {batch.status === 'Upcoming' && (
-                            <span style={{ fontSize: '9px', background: styleProps.borderColor, color: '#fff', padding: '1px 4px', borderRadius: '4px', textTransform: 'uppercase' }}>Upcoming</span>
-                          )}
                         </div>
                         <div style={{ fontSize: '10px', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '4px', marginTop: 'auto', whiteSpace: 'nowrap' }}>
                           <UserSquare2 size={10} />
@@ -235,6 +306,70 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
         </div>
       </div>
       
+      {/* Staff Availability Summary Modal (Inline Floating) */}
+      {showAvailability && (
+        <div style={{ 
+          position: 'absolute', top: '120px', right: '40px', width: '850px', maxWidth: '90%', 
+          maxHeight: 'calc(100vh - 160px)', overflowY: 'auto',
+          background: 'rgba(15, 23, 42, 0.95)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)',
+          borderRadius: '24px', border: '1px solid rgba(255,255,255,0.1)', 
+          boxShadow: '0 24px 64px rgba(0,0,0,0.6)', zIndex: 100, padding: '24px'
+        }} className="fade-in">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+            <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <UserSquare2 size={24} className="text-primary" />
+              Staff Availability Summary
+            </h3>
+            <button onClick={() => setShowAvailability(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+              ✕
+            </button>
+          </div>
+          <div className="glass-panel" style={{ overflowX: 'auto', border: 'none', background: 'rgba(0,0,0,0.2)' }}>
+            <table className="glass-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr style={{ background: 'rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                  <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Staff Name</th>
+                  <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Shift Timings</th>
+                  <th style={{ padding: '16px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Total (Hrs)</th>
+                  <th style={{ padding: '16px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Assigned (Hrs)</th>
+                  <th style={{ padding: '16px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Lunch Break</th>
+                  <th style={{ padding: '16px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Free (Hrs)</th>
+                  <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {staffAvailability.map((stf: any) => (
+                  <tr key={stf.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }} className="hover-highlight">
+                    <td style={{ padding: '16px', color: '#fff', fontWeight: '600' }}>{stf.name}</td>
+                    <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>
+                      {stf.hasShift ? `${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_from))} - ${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_to))}` : 'Not Set'}
+                    </td>
+                    <td style={{ padding: '16px', textAlign: 'center', color: '#fff' }}>
+                      {stf.hasShift ? stf.totalShiftHours.toFixed(1) : '-'}
+                    </td>
+                    <td style={{ padding: '16px', textAlign: 'center', color: 'var(--secondary)' }}>
+                      {stf.assignedClassHours.toFixed(1)}
+                    </td>
+                    <td style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)' }}>
+                      {stf.hasShift ? '1.0' : '-'}
+                    </td>
+                    <td style={{ padding: '16px', textAlign: 'center', fontWeight: '800', fontSize: '15px', color: stf.freeTime > 0 ? 'var(--success)' : (stf.freeTime < 0 ? 'var(--danger)' : 'var(--text-muted)') }}>
+                      {stf.hasShift ? stf.freeTime.toFixed(1) : '-'}
+                    </td>
+                    <td style={{ padding: '16px' }}>
+                      {stf.status === 'Available' && <span className="menu-badge-green" style={{ display: 'inline-block' }}>{stf.status}</span>}
+                      {stf.status === 'Fully Booked' && <span className="menu-badge" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.2)', display: 'inline-block' }}>{stf.status}</span>}
+                      {stf.status === 'Overloaded' && <span className="menu-badge-red" style={{ display: 'inline-block' }}>{stf.status}</span>}
+                      {stf.status === 'No Shift Configured' && <span className="menu-badge" style={{ background: 'rgba(100, 116, 139, 0.1)', color: '#94a3b8', border: '1px solid rgba(100, 116, 139, 0.2)', display: 'inline-block' }}>{stf.status}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 };

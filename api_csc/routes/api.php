@@ -15,16 +15,23 @@ Route::get('/analytics', [AnalyticsController::class, 'index']);
 Route::get('/attendance/analytics', [\App\Http\Controllers\AttendanceController::class, 'analytics']);
 Route::post('/attendance/mark', [\App\Http\Controllers\AttendanceController::class, 'mark']);
 Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index']);
+Route::get('/attendance/sheet', [\App\Http\Controllers\AttendanceController::class, 'sheet']);
 
+// Biometric Routes
 Route::post('/biometric/ping', [\App\Http\Controllers\BiometricController::class, 'ping']);
 Route::post('/biometric/enroll', [\App\Http\Controllers\BiometricController::class, 'enroll']);
 Route::post('/biometric/match-face', [\App\Http\Controllers\BiometricController::class, 'matchFace']);
+Route::get('/biometric/faces', [\App\Http\Controllers\BiometricController::class, 'getEnrolledFaces']);
+Route::get('/biometric/sessions', [\App\Http\Controllers\BiometricController::class, 'sessions']);
+// Reports Routes
+Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboard']);
 
 Route::get('/students', [StudentController::class, 'index']);
 Route::get('/students/{id}', [StudentController::class, 'show']);
 Route::put('/students/{id}', [StudentController::class, 'update']);
 
 Route::get('/courses', [CourseController::class, 'index']);
+Route::get('/courses/{id}/students', [BatchController::class, 'getStudentsByCourse']);
 Route::post('/courses', [CourseController::class, 'store']);
 Route::put('/courses/{id}', [CourseController::class, 'update']);
 
@@ -49,6 +56,8 @@ Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::clas
 Route::apiResource('expenses', \App\Http\Controllers\ExpenseController::class);
 
 Route::prefix('settings')->group(function () {
+    Route::get('/profile', [\App\Http\Controllers\SettingController::class, 'getProfile']);
+    Route::post('/profile', [\App\Http\Controllers\SettingController::class, 'updateProfile']);
     Route::get('/gemini', [\App\Http\Controllers\GeminiController::class, 'getConfig']);
     Route::post('/test-gemini', [\App\Http\Controllers\GeminiController::class, 'updateAndTest']);
 });
