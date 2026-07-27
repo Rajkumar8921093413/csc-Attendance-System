@@ -42,7 +42,7 @@ import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 
 // Types
-import type { User, ToastConfig, CourseItem, StaffMember, AttendanceLog, InstituteProfile } from './types';
+import type { User, ToastConfig, CourseItem, StaffMember, InstituteProfile } from './types';
 
 function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -113,6 +113,18 @@ function App() {
   const [studentPage, setStudentPage] = useState<number>(1);
   const [hasMoreStudents, setHasMoreStudents] = useState<boolean>(true);
   
+  const [coursePage, setCoursePage] = useState<number>(1);
+  const [hasMoreCourses, setHasMoreCourses] = useState<boolean>(true);
+
+  const [staffPage, setStaffPage] = useState<number>(1);
+  const [hasMoreStaff, setHasMoreStaff] = useState<boolean>(true);
+
+  const [packagePage, setPackagePage] = useState<number>(1);
+  const [hasMorePackages, setHasMorePackages] = useState<boolean>(true);
+
+  const [batchPage, setBatchPage] = useState<number>(1);
+  const [hasMoreBatches, setHasMoreBatches] = useState<boolean>(true);
+  
   // Student Profile View State
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(() => {
     return sessionStorage.getItem('csc_selected_student_id') || null;
@@ -144,30 +156,7 @@ function App() {
     type: 'success'
   });
 
-  // System Stats (Dynamic)
-  const [stats, setStats] = useState({
-    totalStudents: 156,
-    activeStudents: 148,
-    presentStudents: 114,
-    absentStudents: 34,
-    totalStaff: 18,
-    presentStaff: 15,
-    runningBatches: 8,
-    totalCourses: 3,
-    totalPackages: 6,
-    pendingFees: 45000,
-    todayCollection: 12500,
-    monthlyCollection: 185000
-  });
 
-  // Attendance log updates in real-time via simulator
-  const [attendanceLogs, setAttendanceLogs] = useState<AttendanceLog[]>([
-    { id: '101', name: 'Priya Dharshini', code: 'CSC-STU-002', type: 'Student', time: '09:15 AM', method: 'Face AI', status: 'Present' },
-    { id: '102', name: 'Ms. M. Kavitha', code: 'CSC-STF-002', type: 'Staff', time: '09:20 AM', method: 'Fingerprint', status: 'Present' },
-    { id: '103', name: 'Naveen Kumar', code: 'CSC-STU-005', type: 'Student', time: '09:30 AM', method: 'Manual', status: 'Present' },
-    { id: '104', name: 'Sneha', code: 'CSC-STU-006', type: 'Student', time: '09:40 AM', method: 'Face AI', status: 'Present' },
-    { id: '105', name: 'Koushika', code: 'CSC-STU-004', type: 'Student', time: '10:05 AM', method: 'Manual', status: 'Late' }
-  ]);
 
   // Search filter for lists
   const [searchQuery, setSearchQuery] = useState('');
@@ -220,17 +209,29 @@ function App() {
       setPackagesLoading(true);
       setBatchesLoading(true);
       
-      const [coursesData, staffData, packagesData, batchesData] = await Promise.all([
-        courseService.getCourses(),
-        staffService.getStaff(),
-        packageService.getPackages(),
-        batchService.getBatches()
+      const [coursesRes, staffRes, packagesRes, batchesRes] = await Promise.all([
+        courseService.getCourses(1, searchQuery),
+        staffService.getStaff(1, searchQuery),
+        packageService.getPackages(1, searchQuery),
+        batchService.getBatches(1, searchQuery)
       ]);
       
-      setCourses(coursesData);
-      setStaff(staffData);
-      setPackages(packagesData);
-      setBatches(batchesData);
+      setCourses(coursesRes.data);
+      setHasMoreCourses(coursesRes.current_page < coursesRes.last_page);
+      setCoursePage(coursesRes.current_page);
+
+      setStaff(staffRes.data);
+      setHasMoreStaff(staffRes.current_page < staffRes.last_page);
+      setStaffPage(staffRes.current_page);
+
+      setPackages(packagesRes.data);
+      setHasMorePackages(packagesRes.current_page < packagesRes.last_page);
+      setPackagePage(packagesRes.current_page);
+
+      setBatches(batchesRes.data);
+      setHasMoreBatches(batchesRes.current_page < batchesRes.last_page);
+      setBatchPage(batchesRes.current_page);
+
       
     } catch (error) {
       console.error("Failed to load initial data", error);
@@ -243,6 +244,62 @@ function App() {
     }
   };
 
+  const loadMoreCourses = async (pageToLoad: number) => {
+    try {
+      setCoursesLoading(true);
+      const res = await courseService.getCourses(pageToLoad, searchQuery);
+      setCourses(prev => [...prev, ...res.data]);
+      setHasMoreCourses(res.current_page < res.last_page);
+      setCoursePage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setCoursesLoading(false);
+    }
+  };
+
+  const loadMoreStaff = async (pageToLoad: number) => {
+    try {
+      setStaffLoading(true);
+      const res = await staffService.getStaff(pageToLoad, searchQuery);
+      setStaff(prev => [...prev, ...res.data]);
+      setHasMoreStaff(res.current_page < res.last_page);
+      setStaffPage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setStaffLoading(false);
+    }
+  };
+
+  const loadMorePackages = async (pageToLoad: number) => {
+    try {
+      setPackagesLoading(true);
+      const res = await packageService.getPackages(pageToLoad, searchQuery);
+      setPackages(prev => [...prev, ...res.data]);
+      setHasMorePackages(res.current_page < res.last_page);
+      setPackagePage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setPackagesLoading(false);
+    }
+  };
+
+  const loadMoreBatches = async (pageToLoad: number) => {
+    try {
+      setBatchesLoading(true);
+      const res = await batchService.getBatches(pageToLoad, searchQuery);
+      setBatches(prev => [...prev, ...res.data]);
+      setHasMoreBatches(res.current_page < res.last_page);
+      setBatchPage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setBatchesLoading(false);
+    }
+  };
+
   const loadStudents = async (pageToLoad: number, isNewSearch: boolean = false, signal?: AbortSignal) => {
     try {
       setStudentsLoading(true);
@@ -251,11 +308,10 @@ function App() {
       setStudents(prev => isNewSearch ? res.data : [...prev, ...res.data]);
       setHasMoreStudents(res.current_page < res.last_page);
       setStudentPage(res.current_page);
-      setStats(prev => ({ ...prev, totalStudents: res.total }));
     } catch (error: any) {
       if (error.name !== 'AbortError') {
         console.error('Error fetching students:', error);
-        triggerToast('Failed to load students from server.', 'info');
+        triggerToast(`Failed to load students from server: ${error.message}`, 'info');
       }
     } finally {
       setTimeout(() => setStudentsLoading(false), 400);
@@ -339,41 +395,11 @@ function App() {
   };
 
   const handleSuccessfulCheckIn = (
-    code: string, 
-    type: 'Student' | 'Staff', 
+    _code: string, 
+    _type: 'Student' | 'Staff', 
     method: 'Face AI' | 'Fingerprint', 
     name: string
   ) => {
-    const now = new Date();
-    const timeString = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    
-    const newLog: AttendanceLog = {
-      id: (attendanceLogs.length + 101).toString(),
-      name,
-      code,
-      type,
-      time: timeString,
-      method,
-      status: 'Present'
-    };
-
-    setAttendanceLogs(prev => [newLog, ...prev]);
-
-    setStats(prev => {
-      if (type === 'Student') {
-        return {
-          ...prev,
-          presentStudents: prev.presentStudents + 1,
-          absentStudents: Math.max(0, prev.absentStudents - 1)
-        };
-      } else {
-        return {
-          ...prev,
-          presentStaff: prev.presentStaff + 1
-        };
-      }
-    });
-
     triggerToast(`${method} match verified! Welcome, ${name}.`, 'success');
   };
 
@@ -429,12 +455,8 @@ function App() {
     } else {
       try {
         const newCourseObj = await courseService.createCourse(apiPayload);
-        setCourses(prev => [...prev, newCourseObj]);
-        setStats(prev => ({
-          ...prev,
-          totalCourses: prev.totalCourses + 1
-        }));
-        triggerToast(`Course "${newCourseObj.name}" has been published and saved!`, 'success');
+          setCourses(prev => [...prev, newCourseObj]);
+          triggerToast(`Course "${newCourseObj.name}" has been created!`, 'success');
       } catch (error: any) {
         console.error('Error saving course to backend:', error);
         triggerToast(error.message || 'Error saving course.', 'info');
@@ -458,6 +480,8 @@ function App() {
     joining_date: string;
     emergency_contact: string;
     address: string;
+    shift_time_from?: string;
+    shift_time_to?: string;
   }) => {
     if (editingStaff) {
       try {
@@ -471,12 +495,8 @@ function App() {
     } else {
       try {
         const newStaffObj = await staffService.createStaff(payload);
-        setStaff(prev => [...prev, newStaffObj]);
-        setStats(prev => ({
-          ...prev,
-          totalStaff: prev.totalStaff + 1
-        }));
-        triggerToast(`Instructor "${newStaffObj.name}" has been successfully registered!`, 'success');
+          setStaff(prev => [...prev, newStaffObj]);
+          triggerToast(`Staff member "${newStaffObj.name}" has been added!`, 'success');
       } catch (error: any) {
         console.error('Error saving staff to database:', error);
         triggerToast(error.message || 'Failed to create staff member.', 'info');
@@ -510,12 +530,8 @@ function App() {
     } else {
       try {
         const newPackage = await packageService.createPackage(payload);
-        setPackages(prev => [...prev, newPackage]);
-        setStats(prev => ({
-          ...prev,
-          totalPackages: prev.totalPackages + 1
-        }));
-        triggerToast(`Package "${newPackage.package_name}" successfully created!`, 'success');
+          setPackages(prev => [...prev, newPackage]);
+          triggerToast(`Package "${newPackage.package_name}" has been created!`, 'success');
       } catch (error: any) {
         console.error('Error saving package to database:', error);
         triggerToast(error.message || 'Failed to create package.', 'info');
@@ -537,8 +553,10 @@ function App() {
       
       // Refresh batches
       setBatchesLoading(true);
-      const updatedBatches = await batchService.getBatches();
-      setBatches(updatedBatches);
+      const updatedBatches = await batchService.getBatches(1);
+      setBatches(updatedBatches.data);
+      setHasMoreBatches(updatedBatches.current_page < updatedBatches.last_page);
+      setBatchPage(updatedBatches.current_page);
       
       setActiveTab('batches'); // Return to list view
     } catch (error: any) {
@@ -591,8 +609,6 @@ function App() {
             <div className="content-viewport">
               {activeTab === 'dashboard' && (
                 <OverviewTab 
-                  stats={stats} 
-                  attendanceLogs={attendanceLogs} 
                   triggerToast={triggerToast} 
                   instituteProfile={instituteProfile}
                 />
@@ -637,6 +653,12 @@ function App() {
                 <StaffTab 
                   staff={staff} 
                   staffLoading={staffLoading}
+                  hasMoreStaff={hasMoreStaff}
+                  loadMore={() => {
+                    if (!staffLoading && hasMoreStaff) {
+                      loadMoreStaff(staffPage + 1);
+                    }
+                  }}
                   onAddStaffTrigger={() => { setEditingStaff(null); setShowAddStaffModal(true); }}
                   onEditStaffTrigger={(stf) => { setEditingStaff(stf); setShowAddStaffModal(true); }}
                 />
@@ -645,7 +667,13 @@ function App() {
               {activeTab === 'courses' && (
                 <CoursesTab 
                   courses={courses} 
-                  coursesLoading={coursesLoading} 
+                  coursesLoading={coursesLoading}
+                  hasMoreCourses={hasMoreCourses}
+                  loadMore={() => {
+                    if (!coursesLoading && hasMoreCourses) {
+                      loadMoreCourses(coursePage + 1);
+                    }
+                  }}
                   currentUser={currentUser} 
                   onAddCourse={addCourse} 
                   onEditCourse={editCourse} 
@@ -656,15 +684,27 @@ function App() {
                 <PackagesTab 
                   packages={packages}
                   packagesLoading={packagesLoading}
+                  hasMorePackages={hasMorePackages}
+                  loadMore={() => {
+                    if (!packagesLoading && hasMorePackages) {
+                      loadMorePackages(packagePage + 1);
+                    }
+                  }}
                   onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                   onEditPackageTrigger={(pkg) => { setEditingPackage(pkg); setIsPackageModalOpen(true); }}
                 />
               )}
 
               {activeTab === 'batches' && (
-                <BatchesTab
+                <BatchesTab 
                   batches={batches}
                   batchesLoading={batchesLoading}
+                  hasMoreBatches={hasMoreBatches}
+                  loadMore={() => {
+                    if (!batchesLoading && hasMoreBatches) {
+                      loadMoreBatches(batchPage + 1);
+                    }
+                  }}
                   onAddBatchTrigger={() => { setEditingBatch(null); setActiveTab('batch_add'); }}
                   onEditBatchTrigger={(batch) => { setEditingBatch(batch); setActiveTab('batch_edit'); }}
                   onViewBatchTrigger={(batch) => { setViewingBatch(batch); setActiveTab('batch_view'); }}
@@ -674,8 +714,6 @@ function App() {
               {(activeTab === 'batch_add' || activeTab === 'batch_edit') && (
                 <BatchAddEditPage
                   editingBatch={editingBatch}
-                  courses={courses}
-                  staff={staff}
                   onBack={() => setActiveTab('batches')}
                   onSubmit={handleCreateOrUpdateBatch}
                   triggerToast={triggerToast}
@@ -690,10 +728,7 @@ function App() {
               )}
 
               {activeTab === 'timetable' && (
-                <TimetableTab
-                  batches={batches}
-                  staff={staff}
-                />
+                <TimetableTab />
               )}
 
               {activeTab === 'expenses' && (
@@ -746,8 +781,7 @@ function App() {
                     setActiveTab('students');
                     loadStudents(1, true); // Refresh list
                   }}
-                  packages={packages}
-                  batches={batches}
+                  onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                 />
               )}
 

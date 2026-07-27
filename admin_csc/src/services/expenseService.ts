@@ -22,14 +22,14 @@ export interface ExpenseAnalytics {
 }
 
 export const expenseService = {
-  getExpenses: async (filters: Record<string, string> = {}): Promise<ExpenseRecord[]> => {
+  getExpenses: async (page: number = 1, filters: Record<string, string> = {}): Promise<{ data: ExpenseRecord[]; current_page: number; last_page: number; total: number }> => {
     const params = new URLSearchParams(filters);
-    params.append('limit', '500');
+    params.append('limit', '15');
+    params.append('page', page.toString());
     
     const response = await fetch(`${API_URL}/expenses?${params.toString()}`);
     if (!response.ok) throw new Error('Failed to fetch expenses');
-    const data = await response.json();
-    return data.data;
+    return await response.json();
   },
 
   getAnalytics: async (month?: string, year?: string): Promise<ExpenseAnalytics> => {

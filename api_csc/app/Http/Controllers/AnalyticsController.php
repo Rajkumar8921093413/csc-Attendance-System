@@ -145,10 +145,10 @@ class AnalyticsController extends Controller
             $start = Carbon::now()->startOfYear();
             $enrollments = Student::leftJoin('packages', 'students.package_id', '=', 'packages.id')
                 ->where('students.created_at', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m", students.created_at) as ym'), 'packages.package_name', DB::raw('count(students.id) as count'))
+                ->select(DB::raw('DATE_FORMAT(students.created_at, "%Y-%m") as ym'), 'packages.package_name', DB::raw('count(students.id) as count'))
                 ->groupBy('ym', 'packages.package_name')->get();
             $revenue = Payment::where('payment_date', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m", payment_date) as ym'), DB::raw('SUM(amount) as revenue'))
+                ->select(DB::raw('DATE_FORMAT(payment_date, "%Y-%m") as ym'), DB::raw('SUM(amount) as revenue'))
                 ->groupBy('ym')->get()->keyBy('ym');
 
             $groupedEnrollments = [];
@@ -183,10 +183,10 @@ class AnalyticsController extends Controller
             
             $enrollments = Student::leftJoin('packages', 'students.package_id', '=', 'packages.id')
                 ->whereBetween('students.created_at', [$start, $end])
-                ->select(DB::raw('strftime("%Y-%m-%d", students.created_at) as ymd'), 'packages.package_name', DB::raw('count(students.id) as count'))
+                ->select(DB::raw('DATE_FORMAT(students.created_at, "%Y-%m-%d") as ymd'), 'packages.package_name', DB::raw('count(students.id) as count'))
                 ->groupBy('ymd', 'packages.package_name')->get();
             $revenue = Payment::whereBetween('payment_date', [$start, $end])
-                ->select(DB::raw('strftime("%Y-%m-%d", payment_date) as ymd'), DB::raw('SUM(amount) as revenue'))
+                ->select(DB::raw('DATE_FORMAT(payment_date, "%Y-%m-%d") as ymd'), DB::raw('SUM(amount) as revenue'))
                 ->groupBy('ymd')->get()->keyBy('ymd');
 
             $groupedEnrollments = [];
@@ -221,10 +221,10 @@ class AnalyticsController extends Controller
             $start = Carbon::now()->startOfWeek();
             $enrollments = Student::leftJoin('packages', 'students.package_id', '=', 'packages.id')
                 ->where('students.created_at', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m-%d", students.created_at) as ymd'), 'packages.package_name', DB::raw('count(students.id) as count'))
+                ->select(DB::raw('DATE_FORMAT(students.created_at, "%Y-%m-%d") as ymd'), 'packages.package_name', DB::raw('count(students.id) as count'))
                 ->groupBy('ymd', 'packages.package_name')->get();
             $revenue = Payment::where('payment_date', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m-%d", payment_date) as ymd'), DB::raw('SUM(amount) as revenue'))
+                ->select(DB::raw('DATE_FORMAT(payment_date, "%Y-%m-%d") as ymd'), DB::raw('SUM(amount) as revenue'))
                 ->groupBy('ymd')->get()->keyBy('ymd');
 
             $groupedEnrollments = [];
@@ -254,10 +254,10 @@ class AnalyticsController extends Controller
             $start = Carbon::now()->subMonths(11)->startOfMonth();
             $enrollments = Student::leftJoin('packages', 'students.package_id', '=', 'packages.id')
                 ->where('students.created_at', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m", students.created_at) as ym'), 'packages.package_name', DB::raw('count(students.id) as count'))
+                ->select(DB::raw('DATE_FORMAT(students.created_at, "%Y-%m") as ym'), 'packages.package_name', DB::raw('count(students.id) as count'))
                 ->groupBy('ym', 'packages.package_name')->get();
             $revenue = Payment::where('payment_date', '>=', $start)
-                ->select(DB::raw('strftime("%Y-%m", payment_date) as ym'), DB::raw('SUM(amount) as revenue'))
+                ->select(DB::raw('DATE_FORMAT(payment_date, "%Y-%m") as ym'), DB::raw('SUM(amount) as revenue'))
                 ->groupBy('ym')->get()->keyBy('ym');
 
             $groupedEnrollments = [];

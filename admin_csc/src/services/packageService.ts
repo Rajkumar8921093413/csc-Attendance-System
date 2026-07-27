@@ -6,33 +6,56 @@ export const packageService = {
   /**
    * Fetch all packages from the backend database.
    */
-  async getPackages(signal?: AbortSignal): Promise<PackageItem[]> {
-    const response = await fetch(`${API_BASE_URL}/packages`, { signal });
+  async getPackages(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: PackageItem[]; current_page: number; last_page: number; total: number }> {
+    const url = new URL(`${API_BASE_URL}/packages`, window.location.origin);
+    url.searchParams.append('page', page.toString());
+    if (search) url.searchParams.append('search', search);
+
+    const response = await fetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch packages: ${response.statusText}`);
     }
-    const data = await response.json();
+    const res = await response.json();
+    const data = res.data;
     if (!Array.isArray(data)) {
       throw new Error('Invalid response format: expected array of packages.');
     }
+    return {
+      current_page: res.current_page,
+      last_page: res.last_page,
+      total: res.total,
+      data: data.map((item: any) => ({
+        id: item.id.toString(),
+        package_name: item.package_name,
+        description: item.description || '',
+        original_amount: Number(item.original_amount),
+        discount_amount: Number(item.discount_amount),
+        gst_percentage: Number(item.gst_percentage || 0),
+        final_amount: Number(item.final_amount),
+        duration_hours: Number(item.duration_hours),
+        daily_hours: Number(item.daily_hours),
+        status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+        courses: item.courses ? item.courses.map((c: any) => ({
+          id: c.id.toString(),
+          name: c.course_name || c.name, // Support both formats
+          duration: c.duration,
+          level: c.level,
+          status: c.status === 'active' || c.status === 'Active' ? 'Active' : 'Inactive'
+        })) : []
+      }))
+    };
+  },
+
+  async getPackagesList(signal?: AbortSignal): Promise<{ id: string, name: string, final_amount: number, status: string }[]> {
+    const response = await fetch(`${API_BASE_URL}/packages/list`, { signal });
+    if (!response.ok) throw new Error('Failed to fetch package list');
+    const data = await response.json();
     return data.map((item: any) => ({
+      ...item,
       id: item.id.toString(),
-      package_name: item.package_name,
-      description: item.description || '',
-      original_amount: Number(item.original_amount),
-      discount_amount: Number(item.discount_amount),
-      gst_percentage: Number(item.gst_percentage || 0),
+      name: item.package_name,
       final_amount: Number(item.final_amount),
-      duration_hours: Number(item.duration_hours),
-      daily_hours: Number(item.daily_hours),
-      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
-      courses: item.courses ? item.courses.map((c: any) => ({
-        id: c.id.toString(),
-        name: c.course_name || c.name, // Support both formats
-        duration: c.duration,
-        level: c.level,
-        status: c.status === 'active' || c.status === 'Active' ? 'Active' : 'Inactive'
-      })) : []
+      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive'
     }));
   },
 

@@ -10,9 +10,25 @@ class PackageController extends Controller
     /**
      * Display a listing of packages with their bundled courses.
      */
-    public function index()
+    public function list()
     {
-        $packages = Package::with('courses')->orderBy('id', 'asc')->get();
+        $packages = Package::select('id', 'package_name', 'final_amount', 'status')
+            ->with('courses:id,course_name') // Load courses relationship
+            ->orderBy('package_name', 'asc')
+            ->get();
+        return response()->json($packages);
+    }
+
+    public function index(Request $request)
+    {
+        $query = Package::with('courses')->orderBy('id', 'asc');
+        
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where('package_name', 'like', "%{$search}%");
+        }
+
+        $packages = $query->paginate(15);
         return response()->json($packages);
     }
 

@@ -10,10 +10,22 @@ class BatchController extends Controller
     /**
      * Display a listing of the batches.
      */
-    public function index()
+    public function list()
     {
-        // Eager load course, trainer, and students to provide rich data to the frontend
-        $batches = Batch::with(['course', 'trainer', 'students'])->orderBy('id', 'desc')->get();
+        $batches = Batch::select('id', 'batch_name', 'course_id', 'trainer_id', 'status', 'start_time', 'end_time', 'start_date', 'end_date', 'room_name')->with('trainer:id,name')->orderBy('id', 'desc')->get();
+        return response()->json($batches);
+    }
+
+    public function index(Request $request)
+    {
+        $query = Batch::with(['course', 'trainer', 'students'])->orderBy('id', 'desc');
+        
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where('batch_name', 'like', "%{$search}%");
+        }
+
+        $batches = $query->paginate(15);
         return response()->json($batches);
     }
 

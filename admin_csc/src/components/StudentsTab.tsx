@@ -119,6 +119,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
         <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
           <thead>
             <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
+              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>S.No</th>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Student Code</th>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Full Name</th>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Category</th>
@@ -131,13 +132,14 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
             </tr>
           </thead>
           <tbody>
-            {students.map((stu) => (
+            {students.map((stu, index) => (
                 <tr 
                   key={stu.id} 
                   style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s', cursor: 'pointer' }} 
                   className="activity-row-tr"
                   onClick={() => onStudentClick && onStudentClick(stu.id)}
                 >
+                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)', fontWeight: '600' }}>{index + 1}</td>
                   <td style={{ padding: '16px 20px' }}>
                     <div style={{ fontWeight: '700', color: 'var(--primary)' }}>{stu.code}</div>
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '4px' }}>
@@ -209,7 +211,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
             {/* Infinite Scroll Observer Target */}
             {hasMoreStudents && (
               <tr ref={observerTarget}>
-                <td colSpan={8} style={{ padding: '16px', textAlign: 'center' }}>
+                <td colSpan={10} style={{ padding: '16px', textAlign: 'center' }}>
                   {studentsLoading ? (
                     <div className="pulse-indicator" style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
                   ) : (

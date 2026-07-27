@@ -12,12 +12,24 @@ class CourseController extends Controller
     /**
      * Display a listing of courses.
      */
-    public function index()
+    public function list()
     {
-        $courses = Course::with(['topics' => function ($query) {
-            $query->orderBy('topic_order', 'asc');
-        }])->get();
+        $courses = Course::select('id', 'course_name as name')->orderBy('course_name', 'asc')->get();
+        return response()->json($courses);
+    }
 
+    public function index(Request $request)
+    {
+        $query = Course::with(['topics' => function ($q) {
+            $q->orderBy('topic_order', 'asc');
+        }]);
+
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where('course_name', 'like', "%{$search}%");
+        }
+
+        $courses = $query->paginate(15);
         return response()->json($courses);
     }
 

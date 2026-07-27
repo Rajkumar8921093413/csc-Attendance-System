@@ -14,8 +14,11 @@ class ReportController extends Controller
         $today = Carbon::today()->toDateString();
         $totalStudents = Student::where('status', 'Active')->count();
 
-        // Count today's attendances
-        $presentCount = StudentAttendance::whereDate('date', $today)->count();
+        // Count today's attendances (only if they have checked out)
+        $presentCount = StudentAttendance::whereDate('attendance_date', $today)
+            ->whereNotNull('check_in')
+            ->whereNotNull('check_out')
+            ->count();
         $absentCount = $totalStudents - $presentCount;
 
         // Get weekly attendance for the bar chart
@@ -24,7 +27,10 @@ class ReportController extends Controller
             $date = Carbon::today()->subDays($i)->toDateString();
             $dayName = Carbon::today()->subDays($i)->format('D');
             
-            $pCount = StudentAttendance::whereDate('date', $date)->count();
+            $pCount = StudentAttendance::whereDate('attendance_date', $date)
+                ->whereNotNull('check_in')
+                ->whereNotNull('check_out')
+                ->count();
             
             $weeklyData[] = [
                 'name' => $dayName,
@@ -39,13 +45,17 @@ class ReportController extends Controller
             ->limit(10)
             ->get()
             ->map(function ($record) {
+                $calcStatus = $record->status;
+                if (empty($record->check_in) || empty($record->check_out)) {
+                    $calcStatus = 'Absent';
+                }
                 return [
                     'id' => $record->id,
                     'student_name' => $record->student ? $record->student->first_name . ' ' . $record->student->last_name : 'Unknown',
-                    'date' => $record->date,
-                    'status' => 'Present', // since it's in the attendance table
-                    'time_in' => $record->time_in,
-                    'time_out' => $record->time_out
+                    'date' => $record->attendance_date,
+                    'status' => $calcStatus,
+                    'time_in' => $record->check_in,
+                    'time_out' => $record->check_out
                 ];
             });
 

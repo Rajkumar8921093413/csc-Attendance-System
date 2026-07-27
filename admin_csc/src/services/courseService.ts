@@ -6,26 +6,46 @@ export const courseService = {
   /**
    * Fetch all courses from the backend database.
    */
-  async getCourses(signal?: AbortSignal): Promise<CourseItem[]> {
-    const response = await fetch(`${API_URL}/courses`, { signal });
+  async getCourses(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: CourseItem[]; current_page: number; last_page: number; total: number }> {
+    const url = new URL(`${API_URL}/courses`, window.location.origin);
+    url.searchParams.append('page', page.toString());
+    if (search) url.searchParams.append('search', search);
+
+    const response = await fetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch courses: ${response.statusText}`);
     }
-    const data = await response.json();
+    const res = await response.json();
+    const data = res.data;
     if (!Array.isArray(data)) {
       throw new Error('Invalid response format: expected array of courses.');
     }
+    return {
+      current_page: res.current_page,
+      last_page: res.last_page,
+      total: res.total,
+      data: data.map((item: any) => ({
+        id: item.id.toString(),
+        name: item.course_name,
+        category: item.level || 'Java',
+        description: item.description || '',
+        duration: item.duration,
+        hours: item.total_hours,
+        status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+        topics: Array.isArray(item.topics)
+          ? item.topics.map((t: any) => t.topic_name)
+          : []
+      }))
+    };
+  },
+
+  async getCoursesList(signal?: AbortSignal): Promise<{ id: string, name: string }[]> {
+    const response = await fetch(`${API_URL}/courses/list`, { signal });
+    if (!response.ok) throw new Error('Failed to fetch course list');
+    const data = await response.json();
     return data.map((item: any) => ({
       id: item.id.toString(),
-      name: item.course_name,
-      category: item.level || 'Java',
-      description: item.description || '',
-      duration: item.duration,
-      hours: item.total_hours,
-      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
-      topics: Array.isArray(item.topics)
-        ? item.topics.map((t: any) => t.topic_name)
-        : []
+      name: item.name
     }));
   },
 

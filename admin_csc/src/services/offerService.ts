@@ -1,8 +1,12 @@
 const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
 
 export const offerService = {
-  getOffers: async (signal?: AbortSignal) => {
-    const response = await fetch(`${API_BASE_URL}/offers`, { signal });
+  getOffers: async (page: number = 1, search: string = '', signal?: AbortSignal) => {
+    const url = new URL(`${API_BASE_URL}/offers`, window.location.origin);
+    url.searchParams.append('page', page.toString());
+    if (search) url.searchParams.append('search', search);
+
+    const response = await fetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch offers');
     return await response.json();
   },

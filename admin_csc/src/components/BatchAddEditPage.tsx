@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import { batchService } from '../services/batchService';
+import SearchableSelect from './SearchableSelect';
+
+import { courseService } from '../services/courseService';
+import { staffService } from '../services/staffService';
 
 interface BatchAddEditPageProps {
   editingBatch: any | null;
-  courses: any[];
-  staff: any[];
   onBack: () => void;
   onSubmit: (batchData: any) => Promise<void>;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
@@ -13,12 +15,12 @@ interface BatchAddEditPageProps {
 
 const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({ 
   editingBatch, 
-  courses, 
-  staff, 
   onBack, 
   onSubmit, 
   triggerToast 
 }) => {
+  const [courses, setCourses] = useState<any[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
   const [formData, setFormData] = useState({
     batch_name: '',
     course_id: '',
@@ -36,6 +38,22 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
+
+  useEffect(() => {
+    const fetchLists = async () => {
+      try {
+        const [cList, sList] = await Promise.all([
+          courseService.getCoursesList(),
+          staffService.getStaffList()
+        ]);
+        setCourses(cList);
+        setStaff(sList);
+      } catch (err) {
+        console.error("Failed to fetch lists", err);
+      }
+    };
+    fetchLists();
+  }, []);
 
   useEffect(() => {
     if (editingBatch) {
@@ -174,12 +192,14 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
               <div className="form-group">
                 <label className="form-label">Course *</label>
-                <select name="course_id" className="glass-input" value={formData.course_id} onChange={handleChange} required disabled={!!editingBatch}>
-                  <option value="" disabled>Select Course</option>
-                  {courses.map(course => (
-                    <option key={course.id} value={course.id}>{course.name}</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  name="course_id"
+                  value={formData.course_id.toString()}
+                  onChange={(val) => handleChange({ target: { name: 'course_id', value: val } } as any)}
+                  options={courses.map(course => ({ value: course.id.toString(), label: course.name }))}
+                  placeholder="Select Course"
+                  disabled={!!editingBatch}
+                />
               </div>
               <div className="form-group">
                 <label className="form-label">Assigned Trainer *</label>

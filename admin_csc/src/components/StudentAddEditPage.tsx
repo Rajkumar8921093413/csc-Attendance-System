@@ -4,16 +4,21 @@ import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
+import OfferModal from './OfferModal';
+
+import { batchService } from '../services/batchService';
+import { packageService } from '../services/packageService';
 
 interface StudentAddEditPageProps {
   onBack: () => void;
-  packages: any[];
-  batches: any[];
+  onAddPackageTrigger?: () => void;
 }
 
-const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, packages, batches }) => {
+const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPackageTrigger }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [toastType, setToastType] = useState<'success' | 'info'>('success');
 
   // Form State
   const [formData, setFormData] = useState({
@@ -56,18 +61,40 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
   });
 
   const [offers, setOffers] = useState<Offer[]>([]);
+  const [packages, setPackages] = useState<any[]>([]);
+  const [batches, setBatches] = useState<any[]>([]);
+  const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
+
+  const showToast = (message: string, type: 'success' | 'info' = 'success') => {
+    setToastMessage(message);
+    setToastType(type);
+    setTimeout(() => setToastMessage(null), 3000);
+  };
 
   useEffect(() => {
-    const fetchOffers = async () => {
+    const loadInitialData = async () => {
       try {
-        const data = await offerService.getOffers();
-        setOffers(data.filter((offer: Offer) => offer.status === 'Active'));
+        const [offerRes, packRes, batchRes] = await Promise.all([
+          offerService.getOffers(),
+          packageService.getPackagesList(),
+          batchService.getBatchesList()
+        ]);
+        const offersArray = Array.isArray(offerRes) ? offerRes : (offerRes.data || []);
+        setOffers(offersArray.filter((offer: Offer) => offer.status === 'Active'));
+        setPackages(packRes);
+        setBatches(batchRes);
       } catch (err) {
-        console.error('Failed to load offers', err);
+        console.error("Failed to load initial data", err);
       }
     };
-    fetchOffers();
+
+    loadInitialData();
   }, []);
+
+  const handleOfferSuccess = (newOffer: Offer) => {
+    setOffers(prev => [...prev, newOffer]);
+    setFormData(prev => ({ ...prev, offer_id: newOffer.id.toString() }));
+  };
 
   const getEnrollmentPrefix = () => {
     const d = new Date();
@@ -229,6 +256,12 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
         </div>
       )}
 
+      {toastMessage && (
+        <div className="toast-notification fade-in" style={{ position: 'fixed', bottom: '20px', right: '20px', background: toastType === 'success' ? 'var(--success)' : 'var(--primary)', color: '#fff', padding: '12px 24px', borderRadius: '8px', zIndex: 1000 }}>
+          {toastMessage}
+        </div>
+      )}
+
       <form onSubmit={handleSubmit}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
@@ -371,7 +404,28 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
             
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
               <div className="form-group">
-                <label>Select Package / Course</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label style={{ margin: 0 }}>Select Package / Course</label>
+                    {onAddPackageTrigger && (
+                      <button 
+                        type="button"
+                        onClick={onAddPackageTrigger}
+                        style={{ 
+                          background: 'none', 
+                          border: 'none', 
+                          color: 'var(--primary)', 
+                          display: 'flex', 
+                          alignItems: 'center', 
+                          gap: '4px',
+                          fontSize: '12px',
+                          fontWeight: '600',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <Plus size={14} /> Add Package
+                      </button>
+                    )}
+                  </div>
                 <SearchableSelect
                   name="package_id"
                   value={formData.package_id}
@@ -405,7 +459,12 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
               <div className="form-group">
-                <label>Select Offer</label>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <label style={{ margin: 0 }}>Select Offer</label>
+                  <button type="button" onClick={() => setIsOfferModalOpen(true)} style={{ background: 'transparent', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: 600 }}>
+                    <Plus size={12} /> Add New Offer
+                  </button>
+                </div>
                 <select className="glass-input" name="offer_id" value={formData.offer_id} onChange={handleChange}>
                   <option value="">-- No Offer --</option>
                   {offers.map(o => (
@@ -631,6 +690,14 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, package
 
         </div>
       </form>
+
+      <OfferModal 
+        show={isOfferModalOpen}
+        editingOffer={null}
+        onClose={() => setIsOfferModalOpen(false)}
+        onSuccess={handleOfferSuccess}
+        triggerToast={showToast}
+      />
     </div>
   );
 };

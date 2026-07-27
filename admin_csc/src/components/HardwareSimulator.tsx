@@ -30,7 +30,7 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
   triggerToast,
   onStartKiosk
 }) => {
-  const [showSimulator, setShowSimulator] = useState<boolean>(true);
+  const [showSimulator, setShowSimulator] = useState<boolean>(false);
   const [simStatus, setSimStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
   const [simMethod, setSimMethod] = useState<'Face AI' | 'Fingerprint'>('Face AI');
   

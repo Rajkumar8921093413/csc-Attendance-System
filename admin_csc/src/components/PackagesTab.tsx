@@ -5,11 +5,13 @@ import type { PackageItem } from '../types';
 interface PackagesTabProps {
   packages: PackageItem[];
   packagesLoading: boolean;
+  hasMorePackages?: boolean;
+  loadMore?: () => void;
   onAddPackageTrigger: () => void;
   onEditPackageTrigger: (pkg: PackageItem) => void;
 }
 
-const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, onAddPackageTrigger, onEditPackageTrigger }) => {
+const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, hasMorePackages, loadMore, onAddPackageTrigger, onEditPackageTrigger }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredPackages = packages.filter(pkg => 
@@ -129,6 +131,26 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, on
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Load More Button */}
+      {!packagesLoading && hasMorePackages && !searchQuery && (
+        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={loadMore}
+            style={{ minWidth: '200px' }}
+          >
+            Load More Packages
+          </button>
+        </div>
+      )}
+      
+      {packagesLoading && packages.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
+          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
+          Loading more packages...
         </div>
       )}
     </div>

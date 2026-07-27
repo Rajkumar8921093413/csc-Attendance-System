@@ -7,9 +7,15 @@ use Illuminate\Http\Request;
 
 class OfferController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        return response()->json(Offer::orderBy('id', 'desc')->get());
+        $query = Offer::orderBy('id', 'desc');
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where('offer_name', 'like', "%{$search}%");
+        }
+        $offers = $query->paginate(15);
+        return response()->json($offers);
     }
 
     public function store(Request $request)

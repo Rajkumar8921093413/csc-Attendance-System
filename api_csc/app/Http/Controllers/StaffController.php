@@ -10,9 +10,23 @@ class StaffController extends Controller
     /**
      * Display a listing of the staff members.
      */
-    public function index()
+    public function list()
     {
-        $staff = Staff::orderBy('id', 'asc')->get();
+        $staff = Staff::select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status')->orderBy('name', 'asc')->get();
+        return response()->json($staff);
+    }
+
+    public function index(Request $request)
+    {
+        $query = Staff::orderBy('id', 'asc');
+        
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where('name', 'like', "%{$search}%")
+                  ->orWhere('staff_code', 'like', "%{$search}%");
+        }
+
+        $staff = $query->paginate(15);
         return response()->json($staff);
     }
 
@@ -35,8 +49,8 @@ class StaffController extends Controller
             'joining_date' => 'required|date',
             'emergency_contact' => 'required|string|max:255',
             'address' => 'required|string',
-            'shift_time_from' => 'nullable|date_format:H:i',
-            'shift_time_to' => 'nullable|date_format:H:i',
+            'shift_time_from' => 'required|date_format:H:i',
+            'shift_time_to' => 'required|date_format:H:i',
         ]);
 
         // Auto generate staff code
@@ -89,9 +103,9 @@ class StaffController extends Controller
             'salary' => 'required|numeric|min:0',
             'joining_date' => 'required|date',
             'emergency_contact' => 'required|string|max:255',
-            'address' => 'required|string',
-            'shift_time_from' => 'nullable|date_format:H:i',
-            'shift_time_to' => 'nullable|date_format:H:i',
+            'address' => 'sometimes|required|string',
+            'shift_time_from' => 'sometimes|required|date_format:H:i',
+            'shift_time_to' => 'sometimes|required|date_format:H:i',
         ]);
 
         $staff->update($validated);

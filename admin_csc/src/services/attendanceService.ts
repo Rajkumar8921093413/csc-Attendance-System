@@ -94,5 +94,16 @@ export const attendanceService = {
     
     if (!response.ok) throw new Error('Failed to mark attendance');
     return await response.json();
+  },
+
+  getAttendanceLogsList: async (date?: string, batch_id?: string, search?: string, page: number = 1): Promise<any> => {
+    let url = `${API_URL}/attendance/logs?page=${page}`;
+    if (date) url += `&date=${encodeURIComponent(date)}`;
+    if (batch_id) url += `&batch_id=${encodeURIComponent(batch_id)}`;
+    if (search) url += `&search=${encodeURIComponent(search)}`;
+    
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Failed to fetch attendance logs list');
+    return response.json();
   }
 };

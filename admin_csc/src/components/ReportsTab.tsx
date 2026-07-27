@@ -397,7 +397,7 @@ const ReportsTab: React.FC = () => {
           
           <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
             <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Package Wise</h3>
-            <div style={{ height: '280px', width: '100%' }}>
+            <div style={{ height: '340px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -415,7 +415,7 @@ const ReportsTab: React.FC = () => {
                     ))}
                   </Pie>
                   <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -423,7 +423,7 @@ const ReportsTab: React.FC = () => {
 
           <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
             <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Course Wise</h3>
-            <div style={{ height: '280px', width: '100%' }}>
+            <div style={{ height: '340px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -441,7 +441,7 @@ const ReportsTab: React.FC = () => {
                     ))}
                   </Pie>
                   <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -449,7 +449,7 @@ const ReportsTab: React.FC = () => {
 
           <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
             <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Offers Wise</h3>
-            <div style={{ height: '280px', width: '100%' }}>
+            <div style={{ height: '340px', width: '100%' }}>
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -467,7 +467,7 @@ const ReportsTab: React.FC = () => {
                     ))}
                   </Pie>
                   <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" height={36} iconType="circle" />
+                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
                 </PieChart>
               </ResponsiveContainer>
             </div>
@@ -565,6 +565,7 @@ const ReportsTab: React.FC = () => {
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
                     {/* Enrollment Details */}
+                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>S.No</th>
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Student Code</th>
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Enrollment No</th>
                     <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Common Ent No</th>
@@ -617,6 +618,7 @@ const ReportsTab: React.FC = () => {
                   
                   {/* Filter Row */}
                   <tr style={{ background: 'rgba(255,255,255,0.01)', borderBottom: '2px solid var(--border-glass)' }}>
+                    <th style={{ padding: '8px 20px' }}></th>
                     <th style={{ padding: '8px 20px' }}>
                       <input type="text" placeholder="Filter..." className="filter-input" value={filters.student_code || ''} onChange={(e) => handleFilterChange('student_code', e.target.value)} />
                     </th>
@@ -752,13 +754,13 @@ const ReportsTab: React.FC = () => {
                 <tbody>
                   {reportLoading && reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={28} style={{ padding: '64px', textAlign: 'center' }}>
+                      <td colSpan={29} style={{ padding: '64px', textAlign: 'center' }}>
                         <div className="pulse-indicator" style={{ width: '40px', height: '40px', margin: '0 auto', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
                       </td>
                     </tr>
                   ) : reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={28} style={{ padding: '80px 20px', textAlign: 'center' }}>
+                      <td colSpan={29} style={{ padding: '80px 20px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                           <Users size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
                           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Data Found</h3>
@@ -769,13 +771,14 @@ const ReportsTab: React.FC = () => {
                       </td>
                     </tr>
                   ) : (
-                    reportRows.map((stu) => (
+                    reportRows.map((stu, idx) => (
                       <tr 
                         key={stu.id} 
                         style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s', cursor: 'pointer' }} 
                         className="activity-row-tr"
                       >
                         {/* Enrollment Details */}
+                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', color: 'var(--text-secondary)' }}>{idx + 1}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap', fontWeight: '700', color: 'var(--primary)' }}>{stu.code || stu.student_code || 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.enrollment_no || 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.common_ent_no || 'N/A'}</td>

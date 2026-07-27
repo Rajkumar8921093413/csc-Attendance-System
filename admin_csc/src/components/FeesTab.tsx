@@ -38,11 +38,16 @@ const FeesTab: React.FC = () => {
     setFilters(prev => ({ ...prev, [key]: value }));
   };
 
-  const fetchFees = async () => {
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+
+  const fetchFees = async (pageToLoad: number = 1, isNew: boolean = true) => {
     try {
-      setLoading(true);
-      const data = await feeService.getFees();
-      setFees(data);
+      setLoading(isNew);
+      const res = await feeService.getFees(pageToLoad);
+      setFees(prev => isNew ? res.data : [...prev, ...res.data]);
+      setHasMore(res.current_page < res.last_page);
+      setPage(res.current_page);
     } catch (err) {
       console.error('Failed to fetch fees', err);
     } finally {
@@ -51,7 +56,7 @@ const FeesTab: React.FC = () => {
   };
 
   useEffect(() => {
-    fetchFees();
+    fetchFees(1, true);
   }, []);
 
   const filteredFees = fees.filter(fee => {
@@ -87,6 +92,14 @@ const FeesTab: React.FC = () => {
   const totalCollected = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.paid_amount || '0'), 0);
   const totalPending = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.pending_amount || '0'), 0);
   const averageCollectionRate = totalExpected > 0 ? ((totalCollected / totalExpected) * 100).toFixed(1) : '0.0';
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      </div>
+    );
+  }
 
 
   return (
@@ -296,9 +309,22 @@ const FeesTab: React.FC = () => {
           onClose={() => setSelectedFee(null)}
           onSuccess={() => {
             setSelectedFee(null);
-            fetchFees();
+            fetchFees(1, true);
           }}
         />
+      )}
+
+      {/* Load More Button */}
+      {!loading && hasMore && (
+        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={() => fetchFees(page + 1, false)}
+            style={{ minWidth: '200px' }}
+          >
+            Load More Fees
+          </button>
+        </div>
       )}
 
       <style>{`

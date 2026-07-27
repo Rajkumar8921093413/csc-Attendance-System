@@ -9,9 +9,20 @@ class FeeController extends Controller
     /**
      * Display a listing of the resource.
      */
-    public function index()
+    public function index(Request $request)
     {
-        $fees = \App\Models\Fee::with(['student', 'package', 'student.batches'])->orderBy('created_at', 'desc')->get();
+        $query = \App\Models\Fee::with(['student', 'package', 'student.batches'])->orderBy('created_at', 'desc');
+        
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->whereHas('student', function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('enrollment_number', 'like', "%{$search}%");
+            });
+        }
+
+        $fees = $query->paginate(15);
         return response()->json($fees);
     }
 

@@ -86,8 +86,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setJoiningDate(today.toISOString().split('T')[0]);
       setEmergencyContact('');
       setAddress('');
-      setShiftTimeFrom('');
-      setShiftTimeTo('');
+      setShiftTimeFrom('09:00');
+      setShiftTimeTo('18:00');
     }
   }, [show, editingStaff]);
 
@@ -104,7 +104,9 @@ const StaffModal: React.FC<StaffModalProps> = ({
       !designation.trim() || 
       !qualification.trim() || 
       !emergencyContact.trim() || 
-      !address.trim()
+      !address.trim() ||
+      !shiftTimeFrom.trim() ||
+      !shiftTimeTo.trim()
     ) {
       triggerToast('Please fill in all required fields.', 'info');
       return;
@@ -126,8 +128,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
         joining_date: joiningDate,
         emergency_contact: emergencyContact.trim(),
         address: address.trim(),
-        shift_time_from: shiftTimeFrom || undefined,
-        shift_time_to: shiftTimeTo || undefined
+        shift_time_from: shiftTimeFrom,
+        shift_time_to: shiftTimeTo
       });
     } finally {
       setIsSubmitting(false);
@@ -286,7 +288,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
             <div className="login-form-group">
-              <label className="login-label">Shift Start Time (Optional)</label>
+              <label className="login-label">Shift Start Time <span style={{ color: 'var(--accent-pink)' }}>*</span></label>
               <input 
                 type="time" 
                 className="glass-input"
@@ -296,7 +298,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
             
             <div className="login-form-group">
-              <label className="login-label">Shift End Time (Optional)</label>
+              <label className="login-label">Shift End Time <span style={{ color: 'var(--accent-pink)' }}>*</span></label>
               <input 
                 type="time" 
                 className="glass-input"

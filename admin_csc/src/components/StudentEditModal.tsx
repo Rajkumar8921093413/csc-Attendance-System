@@ -3,8 +3,11 @@ import { X, Save, Plus, Trash2, User, DollarSign } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import { packageService } from '../services/packageService';
 import { batchService } from '../services/batchService';
-import type { Offer, PackageItem } from '../types';
+import { courseService } from '../services/courseService';
+import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
+import OfferModal from './OfferModal';
+import PackageModal from './PackageModal';
 
 interface StudentEditModalProps {
   show: boolean;
@@ -66,8 +69,11 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   const [deletePhoto, setDeletePhoto] = useState<boolean>(false);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [offers, setOffers] = useState<Offer[]>([]);
-  const [packages, setPackages] = useState<PackageItem[]>([]);
+  const [packages, setPackages] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
+  const [courses, setCourses] = useState<any[]>([]);
+  const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
+  const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
 
   useEffect(() => {
     let feeExists = false;
@@ -118,14 +124,17 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     if (show) {
       const fetchEnrollmentData = async () => {
         try {
-          const [offersData, packagesData, batchesData] = await Promise.all([
+          const [offersData, packagesData, batchesData, coursesData] = await Promise.all([
             offerService.getOffers(),
-            packageService.getPackages(),
-            batchService.getBatches()
+            packageService.getPackagesList(),
+            batchService.getBatchesList(),
+            courseService.getCoursesList()
           ]);
-          setOffers(offersData.filter((offer: Offer) => offer.status === 'Active' || offer.id === studentData.offer_id));
+          const offersArray = Array.isArray(offersData) ? offersData : (offersData.data || []);
+          setOffers(offersArray.filter((offer: Offer) => offer.status === 'Active' || offer.id === studentData.offer_id));
           setPackages(packagesData);
-          setBatches(batchesData.filter(b => b.status === 'Active' || (studentData.batches && studentData.batches.some((sb: any) => sb.id === b.id))));
+          setBatches(batchesData.filter((b: any) => b.status === 'Active' || (studentData.batches && studentData.batches.some((sb: any) => sb.id === b.id))));
+          setCourses(coursesData);
         } catch (err) {
           console.error('Failed to load enrollment data', err);
         }
@@ -133,6 +142,16 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       fetchEnrollmentData();
     }
   }, [show, studentData.offer_id, studentData.batches]);
+
+  const handleOfferSuccess = (newOffer: Offer) => {
+    setOffers(prev => [...prev, newOffer]);
+    setFormData(prev => ({ ...prev, offer_id: newOffer.id.toString() }));
+  };
+
+  const handlePackageSuccess = (newPackage: any) => {
+    setPackages(prev => [...prev, newPackage]);
+    setFormData(prev => ({ ...prev, package_id: newPackage.id.toString() }));
+  };
 
   const getEnrollmentPrefix = () => {
     const d = new Date();
@@ -464,9 +483,18 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
                 <div className="form-group">
-                  <label className="form-label">Enrolled Package</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label className="form-label" style={{ margin: 0 }}>Enrolled Package</label>
+                    <button 
+                      type="button"
+                      onClick={() => setIsPackageModalOpen(true)}
+                      style={{ background: 'none', border: 'none', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                    >
+                      <Plus size={14} /> Add Package
+                    </button>
+                  </div>
                   <SearchableSelect
                     name="package_id"
                     value={formData.package_id?.toString() || ''}
@@ -479,7 +507,16 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Assigned Offer</label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                    <label className="form-label" style={{ margin: 0 }}>Assigned Offer</label>
+                    <button 
+                      type="button"
+                      onClick={() => setIsOfferModalOpen(true)}
+                      style={{ background: 'none', border: 'none', color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600', cursor: 'pointer' }}
+                    >
+                      <Plus size={14} /> Add Offer
+                    </button>
+                  </div>
                   <select name="offer_id" className="glass-input" value={formData.offer_id} onChange={handleChange}>
                     <option value="">-- No Offer Selected --</option>
                     {offers.map(offer => (
@@ -487,25 +524,24 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                     ))}
                   </select>
                 </div>
-                <div className="form-group">
-                  <div className="form-group">
-                    <label className="form-label">Assign to Batch(es)</label>
-                    <span style={{fontSize:'10px', color:'var(--text-muted)'}}>Hold Ctrl/Cmd to select multiple</span>
-                    <select name="batch_ids" className="glass-input" multiple value={formData.batch_ids} onChange={handleChange} style={{height: '100px', marginTop: '4px'}}>
-                      {batches
-                        .filter(batch => {
-                          if (!formData.package_id) return true;
-                          const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
-                          if (!selectedPackage) return true;
-                          const packageCourseIds = selectedPackage.courses?.map((c:any) => c.id.toString()) || [];
-                          return packageCourseIds.includes(batch.course_id?.toString());
-                        })
-                        .map(batch => (
-                        <option key={batch.id} value={batch.id.toString()}>{batch.batch_name} ({batch.trainer?.name})</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+              </div>
+              
+              <div className="form-group">
+                <label className="form-label">Assign to Batch(es)</label>
+                <span style={{fontSize:'10px', color:'var(--text-muted)'}}>Hold Ctrl/Cmd to select multiple</span>
+                <select name="batch_ids" className="glass-input" multiple value={formData.batch_ids} onChange={handleChange} style={{height: '100px', marginTop: '4px'}}>
+                  {batches
+                    .filter(batch => {
+                      if (!formData.package_id) return true;
+                      const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
+                      if (!selectedPackage) return true;
+                      const packageCourseIds = selectedPackage.courses?.map((c:any) => c.id.toString()) || [];
+                      return packageCourseIds.includes(batch.course_id?.toString());
+                    })
+                    .map(batch => (
+                    <option key={batch.id} value={batch.id.toString()}>{batch.batch_name} ({batch.trainer?.name})</option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -692,6 +728,32 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
         </form>
 
       </div>
+
+      <OfferModal 
+        show={isOfferModalOpen}
+        editingOffer={null}
+        onClose={() => setIsOfferModalOpen(false)}
+        onSuccess={handleOfferSuccess}
+        triggerToast={triggerToast}
+      />
+
+      <PackageModal 
+        show={isPackageModalOpen}
+        editingPackage={null}
+        courses={courses}
+        onClose={() => setIsPackageModalOpen(false)}
+        onSubmit={async (data) => {
+          try {
+            const newPackage = await packageService.createPackage(data);
+            handlePackageSuccess(newPackage);
+            triggerToast(`Package "${newPackage.package_name}" successfully created!`, 'success');
+            setIsPackageModalOpen(false);
+          } catch (error: any) {
+            triggerToast(error.message || 'Failed to create package.', 'info');
+          }
+        }}
+        triggerToast={triggerToast}
+      />
     </div>
   );
 };

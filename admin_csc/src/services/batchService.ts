@@ -4,11 +4,21 @@ export const batchService = {
   /**
    * Fetch all batches with their eagerly loaded relations (package, trainer).
    */
-  async getBatches(signal?: AbortSignal): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/batches`, { signal });
+  async getBatches(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: any[]; current_page: number; last_page: number; total: number }> {
+    const url = new URL(`${API_BASE_URL}/batches`, window.location.origin);
+    url.searchParams.append('page', page.toString());
+    if (search) url.searchParams.append('search', search);
+
+    const response = await fetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch batches: ${response.statusText}`);
     }
+    return await response.json();
+  },
+
+  async getBatchesList(signal?: AbortSignal): Promise<any[]> {
+    const response = await fetch(`${API_BASE_URL}/batches/list`, { signal });
+    if (!response.ok) throw new Error('Failed to fetch batch list');
     return await response.json();
   },
 
@@ -26,7 +36,12 @@ export const batchService = {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to create batch: ${response.statusText}`);
+      let errorMsg = `Failed to create batch: ${response.statusText}`;
+      try {
+        const errorData = await response.json();
+        if (errorData.message) errorMsg = errorData.message;
+      } catch (e) {}
+      throw new Error(errorMsg);
     }
     return await response.json();
   },
@@ -45,7 +60,12 @@ export const batchService = {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to update batch: ${response.statusText}`);
+      let errorMsg = `Failed to update batch: ${response.statusText}`;
+      try {
+        const errorData = await response.json();
+        if (errorData.message) errorMsg = errorData.message;
+      } catch (e) {}
+      throw new Error(errorMsg);
     }
     return await response.json();
   },

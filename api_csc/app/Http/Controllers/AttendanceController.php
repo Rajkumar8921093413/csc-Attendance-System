@@ -71,9 +71,16 @@ class AttendanceController extends Controller
         $query = StudentAttendance::whereDate('attendance_date', $date);
 
         $totalMarked = (clone $query)->count();
-        $present = (clone $query)->whereIn('status', ['Present', 'Late'])->count();
-        $absent = (clone $query)->where('status', 'Absent')->count();
-        $late = (clone $query)->where('status', 'Late')->count();
+        $present = (clone $query)->whereNotNull('check_out')->whereNotNull('check_in')->whereIn('status', ['Present', 'Late'])->count();
+        
+        // Absent is explicitly 'Absent' OR those missing checkout
+        $absent = (clone $query)->where(function($q) {
+            $q->where('status', 'Absent')
+              ->orWhereNull('check_out')
+              ->orWhereNull('check_in');
+        })->count();
+        
+        $late = (clone $query)->whereNotNull('check_out')->whereNotNull('check_in')->where('status', 'Late')->count();
 
         // Count active students who belong to active batches to get expected attendance
         // This is a simplified way to estimate total expected students today.
@@ -123,8 +130,10 @@ class AttendanceController extends Controller
         $paginatedStudents = $studentsQuery->orderBy('first_name')->paginate($limit);
         $studentIds = $paginatedStudents->pluck('id')->toArray();
 
-        // Fetch all attendance for this month for the paginated students
-        $attendanceQuery = StudentAttendance::where('attendance_date', 'like', $month . '%')
+        $year = substr($month, 0, 4);
+        $monthNum = substr($month, 5, 2);
+        $attendanceQuery = StudentAttendance::whereYear('attendance_date', $year)
+                                            ->whereMonth('attendance_date', $monthNum)
                                             ->whereIn('student_id', $studentIds);
         if ($batchId) {
             $attendanceQuery->where('batch_id', $batchId);
@@ -134,11 +143,18 @@ class AttendanceController extends Controller
         // Group attendance by student_id and then by day (YYYY-MM-DD)
         $groupedAttendance = [];
         foreach ($attendances as $att) {
+            $dateKey = is_object($att->attendance_date) ? $att->attendance_date->format('Y-m-d') : substr((string)$att->attendance_date, 0, 10);
+            
             if (!isset($groupedAttendance[$att->student_id])) {
                 $groupedAttendance[$att->student_id] = [];
             }
-            $groupedAttendance[$att->student_id][$att->attendance_date] = [
-                'status' => $att->status,
+            $calculatedStatus = $att->status;
+            if (empty($att->check_in) || empty($att->check_out)) {
+                $calculatedStatus = 'Absent';
+            }
+
+            $groupedAttendance[$att->student_id][$dateKey] = [
+                'status' => $calculatedStatus,
                 'check_in' => $att->check_in,
                 'check_out' => $att->check_out,
             ];
@@ -164,5 +180,93 @@ class AttendanceController extends Controller
             'last_page' => $paginatedStudents->lastPage(),
             'total' => $paginatedStudents->total()
         ]);
+    }
+
+    public function logs(Request $request)
+    {
+        $query = Student::with(['package', 'batches'])->where('status', 'Active');
+
+        if ($request->has('search')) {
+            $search = $request->input('search');
+            $query->where(function ($q) use ($search) {
+                $q->where('first_name', 'like', "%{$search}%")
+                  ->orWhere('last_name', 'like', "%{$search}%")
+                  ->orWhere('enrollment_no', 'like', "%{$search}%")
+                  ->orWhere('common_ent_no', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->has('batch_id') && !empty($request->input('batch_id'))) {
+            $batchId = $request->input('batch_id');
+            $query->whereHas('batches', function ($q) use ($batchId) {
+                $q->where('batches.id', $batchId);
+            });
+        }
+
+        $students = $query->orderBy('first_name')->paginate(15);
+        $date = $request->input('date', date('Y-m-d'));
+
+        // Pre-fetch attendance for these students on this specific date
+        $studentIds = $students->pluck('id')->toArray();
+        $attendances = StudentAttendance::whereIn('student_id', $studentIds)
+                                        ->whereDate('attendance_date', $date)
+                                        ->get()
+                                        ->keyBy('student_id');
+                                        
+        // Also pre-fetch biometric sessions for fallback
+        $biometricSessions = \App\Models\BiometricSession::whereIn('student_id', $studentIds)
+                                        ->whereDate('session_date', $date)
+                                        ->get()
+                                        ->keyBy('student_id');
+
+        // Transform the response to match the list view structure
+        $students->getCollection()->transform(function ($student) use ($attendances, $biometricSessions, $date) {
+            $att = $attendances->get($student->id);
+            $bioSession = $biometricSessions->get($student->id);
+            
+            $calcStatus = 'Absent';
+            $checkIn = null;
+            $checkOut = null;
+            $batchName = null;
+
+            if ($att) {
+                $checkIn = $att->check_in;
+                $checkOut = $att->check_out;
+                
+                if (!empty($checkIn)) {
+                    $calcStatus = $att->status ?: 'Present'; // Keep original status (e.g., Late, Present)
+                }
+                
+                // If the attendance record has a batch, use it. Otherwise default to student's first batch.
+                if ($att->batch) {
+                    $batchName = $att->batch->batch_name;
+                }
+            } else if ($bioSession) {
+                // Fallback to biometric center session if no batch attendance exists
+                $checkIn = is_object($bioSession->check_in) ? $bioSession->check_in->toIso8601String() : $bioSession->check_in;
+                $checkOut = $bioSession->check_out ? (is_object($bioSession->check_out) ? $bioSession->check_out->toIso8601String() : $bioSession->check_out) : null;
+                $calcStatus = 'Present'; // Checked into center
+            }
+            
+            if (!$batchName && $student->batches->isNotEmpty()) {
+                $batchName = $student->batches->first()->batch_name;
+            }
+
+            return [
+                'id' => $att ? $att->id : ($bioSession ? 'bio_' . $bioSession->id : 'student_' . $student->id),
+                'student_id' => $student->id,
+                'student_name' => trim($student->first_name . ' ' . $student->last_name),
+                'enrollment_no' => $student->enrollment_no,
+                'common_ent_no' => $student->common_ent_no,
+                'package_name' => $student->package ? $student->package->package_name : null,
+                'batch_name' => $batchName,
+                'check_in' => $checkIn,
+                'check_out' => $checkOut,
+                'status' => $calcStatus,
+                'attendance_date' => $date,
+            ];
+        });
+
+        return response()->json($students);
     }
 }

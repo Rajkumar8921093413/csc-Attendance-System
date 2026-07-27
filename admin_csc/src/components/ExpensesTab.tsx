@@ -12,6 +12,9 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
   const [analytics, setAnalytics] = useState<ExpenseAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(true);
+  
   // Modals and Forms
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
@@ -35,16 +38,16 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
   const currentYear = new Date().getFullYear();
   const years = Array.from({length: 5}, (_, i) => (currentYear - 2 + i).toString());
 
-  const loadData = async () => {
-    setLoading(true);
+  const loadData = async (pageToLoad: number = 1, isNew: boolean = true) => {
+    if (isNew) setLoading(true);
     try {
       // Create date boundaries for backend filters
       const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
       const fromDate = `${filters.year}-${filters.month}-01`;
       const toDate = `${filters.year}-${filters.month}-${lastDay}`;
 
-      const [expData, anData] = await Promise.all([
-        expenseService.getExpenses({ 
+      const [expRes, anData] = await Promise.all([
+        expenseService.getExpenses(pageToLoad, { 
           from_date: fromDate, 
           to_date: toDate, 
           category: filters.category,
@@ -53,13 +56,16 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
         }),
         expenseService.getAnalytics(filters.month, filters.year)
       ]);
-      setExpenses(expData);
+      
+      setExpenses(prev => isNew ? expRes.data : [...prev, ...expRes.data]);
+      setHasMore(expRes.current_page < expRes.last_page);
+      setPage(expRes.current_page);
       setAnalytics(anData);
     } catch (error) {
       console.error('Failed to load expenses', error);
       triggerToast('Failed to load expenses', 'error');
     } finally {
-      setLoading(false);
+      if (isNew) setLoading(false);
     }
   };
 
@@ -102,6 +108,14 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
     if (status === 'Cancelled') return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(107, 114, 128, 0.1)', color: 'var(--text-muted)' }}>Cancelled</span>;
     return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Pending</span>;
   };
+
+  if (loading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      </div>
+    );
+  }
 
   return (
     <div style={{ padding: '32px', animation: 'fadeIn 0.5s ease-out' }}>
@@ -216,6 +230,19 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
               </tbody>
             </table>
           </div>
+          
+          {/* Load More Button */}
+          {!loading && hasMore && (
+            <div style={{ textAlign: 'center', marginTop: '16px' }}>
+              <button 
+                className="btn-secondary" 
+                onClick={() => loadData(page + 1, false)}
+                style={{ minWidth: '200px' }}
+              >
+                Load More Expenses
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Right: Analytics Chart */}

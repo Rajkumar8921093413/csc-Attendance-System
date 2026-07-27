@@ -41,7 +41,7 @@ class StudentController extends Controller
             $query->where(function($q) use ($searchTerm) {
                 $q->where('first_name', 'like', "%{$searchTerm}%")
                   ->orWhere('last_name', 'like', "%{$searchTerm}%")
-                  ->orWhereRaw("(IFNULL(first_name, '') || ' ' || IFNULL(last_name, '')) LIKE ?", ["%{$searchTerm}%"])
+                  ->orWhereRaw("CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, '')) LIKE ?", ["%{$searchTerm}%"])
                   ->orWhere('enrollment_no', 'like', "%{$searchTerm}%")
                   ->orWhere('common_ent_no', 'like', "%{$searchTerm}%")
                   ->orWhere('student_code', 'like', "%{$searchTerm}%")
@@ -55,7 +55,7 @@ class StudentController extends Controller
             $query->where(function($q) use ($nameSearch) {
                 $q->where('first_name', 'like', "%{$nameSearch}%")
                   ->orWhere('last_name', 'like', "%{$nameSearch}%")
-                  ->orWhereRaw("(IFNULL(first_name, '') || ' ' || IFNULL(last_name, '')) LIKE ?", ["%{$nameSearch}%"]);
+                  ->orWhereRaw("CONCAT(IFNULL(first_name, ''), ' ', IFNULL(last_name, '')) LIKE ?", ["%{$nameSearch}%"]);
             });
         }
 

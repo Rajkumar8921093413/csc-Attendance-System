@@ -1,9 +1,11 @@
-import React from 'react';
-import { FolderGit2, Plus, Calendar, Clock, Users, Building } from 'lucide-react';
+import React, { useState } from 'react';
+import { FolderGit2, Plus, Calendar, Clock, Users, Building, Search } from 'lucide-react';
 
 interface BatchesTabProps {
   batches: any[];
   batchesLoading: boolean;
+  hasMoreBatches?: boolean;
+  loadMore?: () => void;
   onAddBatchTrigger: () => void;
   onEditBatchTrigger: (batch: any) => void;
   onViewBatchTrigger: (batch: any) => void;
@@ -12,11 +14,14 @@ interface BatchesTabProps {
 const BatchesTab: React.FC<BatchesTabProps> = ({ 
   batches, 
   batchesLoading, 
+  hasMoreBatches,
+  loadMore,
   onAddBatchTrigger, 
   onEditBatchTrigger,
   onViewBatchTrigger
 }) => {
-  
+  const [searchQuery, setSearchQuery] = useState('');
+
   if (batchesLoading) {
     return (
       <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
@@ -51,6 +56,18 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
     }
   };
 
+  const processedBatches = [...batches]
+    .sort((a, b) => b.id - a.id)
+    .filter(batch => {
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        batch.batch_name?.toLowerCase().includes(q) ||
+        batch.course?.course_name?.toLowerCase().includes(q) ||
+        batch.trainer?.name?.toLowerCase().includes(q)
+      );
+    });
+
   return (
     <div className="fade-in" style={{ paddingBottom: '40px' }}>
       
@@ -63,9 +80,21 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           </h2>
           <p className="page-subtitle">Manage class schedules, trainers, and student capacity.</p>
         </div>
-        <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Plus size={16} /> New Batch
-        </button>
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
+            <Search size={18} style={{ color: 'var(--text-muted)' }} />
+            <input 
+              type="text" 
+              placeholder="Search batches..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', padding: '0 12px', outline: 'none' }}
+            />
+          </div>
+          <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0 }}>
+            <Plus size={16} /> New Batch
+          </button>
+        </div>
       </div>
 
       {batches.length === 0 ? (
@@ -79,9 +108,20 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
             <Plus size={16} /> Create First Batch
           </button>
         </div>
+      ) : processedBatches.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Search size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Results Found</h3>
+          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
+            No batches match your search query "{searchQuery}".
+          </p>
+          <button className="btn-secondary" onClick={() => setSearchQuery('')}>
+            Clear Search
+          </button>
+        </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '24px' }}>
-          {batches.map(batch => (
+          {processedBatches.map(batch => (
             <div key={batch.id} className="glass-panel" style={{ padding: '24px', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               
               {/* Status Indicator */}
@@ -161,6 +201,26 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
 
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Load More Button */}
+      {!batchesLoading && hasMoreBatches && !searchQuery && (
+        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={loadMore}
+            style={{ minWidth: '200px' }}
+          >
+            Load More Batches
+          </button>
+        </div>
+      )}
+      
+      {batchesLoading && batches.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
+          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
+          Loading more batches...
         </div>
       )}
 

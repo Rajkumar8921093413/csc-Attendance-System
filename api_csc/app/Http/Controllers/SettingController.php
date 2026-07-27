@@ -21,7 +21,13 @@ class SettingController extends Controller
         }
 
         // Hostinger-friendly URL construction: accessing from public/storage
-        $logoUrl = $setting->logo ? asset('storage/' . $setting->logo) : null;
+        $logoUrl = null;
+        if ($setting->logo) {
+            $path = public_path('storage/' . $setting->logo);
+            if (File::exists($path)) {
+                $logoUrl = asset('storage/' . $setting->logo);
+            }
+        }
 
         return response()->json([
             'success' => true,
@@ -67,7 +73,13 @@ class SettingController extends Controller
 
         $setting->save();
 
-        $logoUrl = $setting->logo ? asset('storage/' . $setting->logo) : null;
+        $logoUrl = null;
+        if ($setting->logo) {
+            $path = public_path('storage/' . $setting->logo);
+            if (File::exists($path)) {
+                $logoUrl = asset('storage/' . $setting->logo);
+            }
+        }
 
         return response()->json([
             'success' => true,

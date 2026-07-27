@@ -16,7 +16,8 @@ import {
   Shield,
   Save,
   Check,
-  Edit
+  Edit,
+  Search
 } from 'lucide-react';
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
@@ -24,13 +25,16 @@ import { staffService } from '../services/staffService';
 interface StaffTabProps {
   staff: StaffMember[];
   staffLoading: boolean;
+  hasMoreStaff?: boolean;
+  loadMore?: () => void;
   onAddStaffTrigger: () => void;
   onEditStaffTrigger: (staff: StaffMember) => void;
 }
 
-const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrigger, onEditStaffTrigger }) => {
+const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger }) => {
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState('');
 
   // Sync selectedStaff with updates from the parent staff list (e.g., after an edit)
   React.useEffect(() => {
@@ -514,21 +518,47 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrig
     );
   }
 
+  // SORT AND FILTER STAFF
+  const processedStaff = [...staff]
+    .sort((a, b) => parseInt(b.id) - parseInt(a.id))
+    .filter(stf => {
+      if (!searchQuery) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        stf.name?.toLowerCase().includes(q) ||
+        stf.designation?.toLowerCase().includes(q) ||
+        stf.code?.toLowerCase().includes(q) ||
+        stf.mobile?.includes(q)
+      );
+    });
+
   // RENDER GRID LIST
   return (
     <div className="page-transition">
-      <div className="page-title-section">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
         <div>
           <h1 className="page-title">Staff Management</h1>
           <p className="page-subtitle">Manage system users, instructors, and permission grants.</p>
         </div>
-        <button 
-          className="tab-button active" 
-          onClick={onAddStaffTrigger} 
-          style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}
-        >
-          <Plus size={14} /> Add Instructor
-        </button>
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
+            <Search size={18} style={{ color: 'var(--text-muted)' }} />
+            <input 
+              type="text" 
+              placeholder="Search staff..." 
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', padding: '0 12px', outline: 'none' }}
+            />
+          </div>
+          <button 
+            className="tab-button active" 
+            onClick={onAddStaffTrigger} 
+            style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0, cursor: 'pointer' }}
+          >
+            <Plus size={16} /> Add Instructor
+          </button>
+        </div>
       </div>
 
       {/* STAFF LIST */}
@@ -546,9 +576,20 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrig
             Fetching Staff Directory from Database...
           </span>
         </div>
+      ) : processedStaff.length === 0 ? (
+        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+          <Search size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Results Found</h3>
+          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
+            No staff members match your search query "{searchQuery}".
+          </p>
+          <button className="btn-secondary" onClick={() => setSearchQuery('')}>
+            Clear Search
+          </button>
+        </div>
       ) : (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
-          {staff.map((stf) => (
+          {processedStaff.map((stf) => (
             <div className="glass-panel" key={stf.id} style={{ padding: '24px', position: 'relative', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
                 <div style={{ 
@@ -673,6 +714,26 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, onAddStaffTrig
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Load More Button / Intersection Observer target */}
+      {!staffLoading && hasMoreStaff && !searchQuery && (
+        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={loadMore}
+            style={{ minWidth: '200px' }}
+          >
+            Load More Staff
+          </button>
+        </div>
+      )}
+      
+      {staffLoading && staff.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
+          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
+          Loading more staff...
         </div>
       )}
     </div>

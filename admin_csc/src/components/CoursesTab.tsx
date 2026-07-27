@@ -5,6 +5,8 @@ import type { CourseItem, User } from '../types';
 interface CoursesTabProps {
   courses: CourseItem[];
   coursesLoading: boolean;
+  hasMoreCourses?: boolean;
+  loadMore?: () => void;
   currentUser: User | null;
   onAddCourse: () => void;
   onEditCourse: (course: CourseItem) => void;
@@ -13,6 +15,8 @@ interface CoursesTabProps {
 const CoursesTab: React.FC<CoursesTabProps> = ({
   courses,
   coursesLoading,
+  hasMoreCourses,
+  loadMore,
   currentUser,
   onAddCourse,
   onEditCourse
@@ -23,6 +27,14 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
     course.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
     (course.description && course.description.toLowerCase().includes(searchQuery.toLowerCase()))
   );
+
+  if (coursesLoading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      </div>
+    );
+  }
 
   return (
     <div className="page-transition">
@@ -122,6 +134,26 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
               </div>
             </div>
           )))}
+        </div>
+      )}
+
+      {/* Load More Button */}
+      {!coursesLoading && hasMoreCourses && !searchQuery && (
+        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
+          <button 
+            className="btn-secondary" 
+            onClick={loadMore}
+            style={{ minWidth: '200px' }}
+          >
+            Load More Courses
+          </button>
+        </div>
+      )}
+      
+      {coursesLoading && courses.length > 0 && (
+        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
+          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
+          Loading more courses...
         </div>
       )}
     </div>

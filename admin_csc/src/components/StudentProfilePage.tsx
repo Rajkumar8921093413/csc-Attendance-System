@@ -68,7 +68,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
            return {
              id: `session_${r.id}`,
              date: r.session_date,
-             batchName: 'Center Login (No Batch)',
+             batchName: studentData?.batches?.[0]?.batch_name || 'Center Login (No Batch)',
              status: r.status === 'Open' ? 'Present' : 'Present', // Basic mapping
              checkIn: formatTimeStr(r.check_in),
              checkOut: formatTimeStr(r.check_out),
@@ -82,7 +82,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       .catch(err => console.error(err))
       .finally(() => setLoadingAttendance(false));
     }
-  }, [activeTab, studentId]);
+  }, [activeTab, studentId, studentData]);
 
 
   const handlePrint = (fee: any, payment: any = null) => {

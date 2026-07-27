@@ -6,31 +6,61 @@ export const staffService = {
   /**
    * Fetch all staff members from the backend database.
    */
-  async getStaff(signal?: AbortSignal): Promise<StaffMember[]> {
-    const response = await fetch(`${API_URL}/staff`, { signal });
+  async getStaff(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: StaffMember[]; current_page: number; last_page: number; total: number }> {
+    const url = new URL(`${API_URL}/staff`, window.location.origin);
+    url.searchParams.append('page', page.toString());
+    if (search) url.searchParams.append('search', search);
+
+    const response = await fetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch staff: ${response.statusText}`);
     }
-    const data = await response.json();
+    const res = await response.json();
+    const data = res.data;
     if (!Array.isArray(data)) {
       throw new Error('Invalid response format: expected array of staff.');
     }
+    return {
+      current_page: res.current_page,
+      last_page: res.last_page,
+      total: res.total,
+      data: data.map((item: any) => ({
+        id: item.id.toString(),
+        code: item.staff_code,
+        name: item.name,
+        email: item.email,
+        mobile: item.mobile,
+        gender: item.gender,
+        dob: item.dob ? new Date(item.dob).toISOString().split('T')[0] : '',
+        department: item.department,
+        designation: item.designation,
+        qualification: item.qualification,
+        experience: item.experience || '',
+        salary: Number(item.salary) || 0,
+        joining_date: item.joining_date ? new Date(item.joining_date).toISOString().split('T')[0] : '',
+        emergency_contact: item.emergency_contact,
+        address: item.address,
+        status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+        shift_time_from: item.shift_time_from || '',
+        shift_time_to: item.shift_time_to || ''
+      }))
+    };
+  },
+
+  async getStaffList(signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string }[]> {
+    const response = await fetch(`${API_URL}/staff/list`, { 
+      signal,
+      headers: {
+        'Cache-Control': 'no-cache',
+        'Pragma': 'no-cache'
+      }
+    });
+    if (!response.ok) throw new Error('Failed to fetch staff list');
+    const data = await response.json();
     return data.map((item: any) => ({
       id: item.id.toString(),
-      code: item.staff_code,
       name: item.name,
-      email: item.email,
-      mobile: item.mobile,
-      gender: item.gender,
-      dob: item.dob ? new Date(item.dob).toISOString().split('T')[0] : '',
-      department: item.department,
-      designation: item.designation,
-      qualification: item.qualification,
-      experience: item.experience || '',
-      salary: Number(item.salary) || 0,
-      joining_date: item.joining_date ? new Date(item.joining_date).toISOString().split('T')[0] : '',
-      emergency_contact: item.emergency_contact,
-      address: item.address,
+      code: item.staff_code,
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: item.shift_time_from || '',
       shift_time_to: item.shift_time_to || ''
@@ -87,6 +117,8 @@ export const staffService = {
     joining_date: string;
     emergency_contact: string;
     address: string;
+    shift_time_from?: string;
+    shift_time_to?: string;
   }): Promise<StaffMember> {
     const response = await fetch(`${API_URL}/staff`, {
       method: 'POST',
@@ -116,7 +148,9 @@ export const staffService = {
       joining_date: createdItem.joining_date ? new Date(createdItem.joining_date).toISOString().split('T')[0] : '',
       emergency_contact: createdItem.emergency_contact,
       address: createdItem.address,
-      status: createdItem.status === 'active' || createdItem.status === 'Active' ? 'Active' : 'Inactive'
+      status: createdItem.status === 'active' || createdItem.status === 'Active' ? 'Active' : 'Inactive',
+      shift_time_from: createdItem.shift_time_from || '',
+      shift_time_to: createdItem.shift_time_to || ''
     };
   },
 
@@ -154,7 +188,9 @@ export const staffService = {
       joining_date: updatedItem.joining_date ? new Date(updatedItem.joining_date).toISOString().split('T')[0] : '',
       emergency_contact: updatedItem.emergency_contact,
       address: updatedItem.address,
-      status: updatedItem.status === 'active' || updatedItem.status === 'Active' ? 'Active' : 'Inactive'
+      status: updatedItem.status === 'active' || updatedItem.status === 'Active' ? 'Active' : 'Inactive',
+      shift_time_from: updatedItem.shift_time_from || '',
+      shift_time_to: updatedItem.shift_time_to || ''
     };
   },
 

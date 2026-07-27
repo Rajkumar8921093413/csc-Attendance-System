@@ -1,24 +1,90 @@
-import React, { useState, useMemo } from 'react';
-import { Filter, MapPin, UserSquare2 } from 'lucide-react';
+import React, { useState, useMemo, useEffect } from 'react';
+import { Filter, MapPin, UserSquare2, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { batchService } from '../services/batchService';
+import { staffService } from '../services/staffService';
 
 interface TimetableTabProps {
-  batches: any[];
-  staff: any[];
+  // Props can be empty now as it fetches its own data
 }
 
-const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
+const TimetableTab: React.FC<TimetableTabProps> = () => {
+  const [batches, setBatches] = useState<any[]>([]);
+  const [staff, setStaff] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
   const [selectedTrainer, setSelectedTrainer] = useState<string>('All');
   const [selectedRoom, setSelectedRoom] = useState<string>('All');
   const [showAvailability, setShowAvailability] = useState<boolean>(false);
+  const [selectedAvailabilityDay, setSelectedAvailabilityDay] = useState<string>('Monday');
 
-  const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  useEffect(() => {
+    const fetchTimetableData = async () => {
+      setIsLoading(true);
+      try {
+        const [batchesData, staffData] = await Promise.all([
+          batchService.getBatchesList(),
+          staffService.getStaffList()
+        ]);
+        setBatches(batchesData);
+        setStaff(staffData);
+      } catch (err) {
+        console.error('Failed to load timetable data', err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchTimetableData();
+  }, []);
+
+  const getStartOfWeek = (date: Date) => {
+    const d = new Date(date);
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+    return new Date(d.setDate(diff));
+  };
+  const [weekStart, setWeekStart] = useState<Date>(getStartOfWeek(new Date()));
+
+  const handlePrevWeek = () => {
+    const newDate = new Date(weekStart);
+    newDate.setDate(newDate.getDate() - 7);
+    setWeekStart(newDate);
+  };
+
+  const handleNextWeek = () => {
+    const newDate = new Date(weekStart);
+    newDate.setDate(newDate.getDate() + 7);
+    setWeekStart(newDate);
+  };
+
+  const handleDateChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const d = new Date(e.target.value);
+    if (!isNaN(d.getTime())) {
+      setWeekStart(getStartOfWeek(d));
+    }
+  };
+
+  const weekDaysInfo = useMemo(() => {
+    return Array.from({ length: 7 }).map((_, i) => {
+      const d = new Date(weekStart);
+      d.setDate(d.getDate() + i);
+      return {
+        dayName: d.toLocaleDateString('en-US', { weekday: 'long' }),
+        dateStr: d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        fullDate: d
+      };
+    });
+  }, [weekStart]);
+
   const HOURS = [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]; // 7 AM to 9 PM
 
-  // Format hour for display
   const formatHourDisplay = (h: number) => {
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const hour12 = h % 12 || 12;
-    return `${hour12}:00 ${ampm}`;
+    const hours = Math.floor(h);
+    const minutes = Math.round((h - hours) * 60);
+    const ampm = hours >= 12 && hours < 24 ? 'PM' : 'AM';
+    const hour12 = hours % 12 || 12;
+    const minsStr = minutes.toString().padStart(2, '0');
+    return `${hour12}:${minsStr} ${ampm}`;
   };
 
   // Convert time string to decimal hour (e.g., "10:30 AM" -> 10.5 or "14:00:00" -> 14.0)
@@ -44,16 +110,27 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
     return batches.filter(batch => {
       // Show Active and Upcoming batches on the timetable
       if (batch.status !== 'Active' && batch.status !== 'Upcoming') return false;
-
-      if (selectedTrainer !== 'All' && batch.trainer_id?.toString() !== selectedTrainer) {
-        return false;
-      }
-      if (selectedRoom !== 'All' && batch.room_name !== selectedRoom) {
-        return false;
-      }
+      if (selectedTrainer !== 'All' && batch.trainer?.id?.toString() !== selectedTrainer) return false;
+      if (selectedRoom !== 'All' && batch.room_name !== selectedRoom) return false;
       return true;
     });
   }, [batches, selectedTrainer, selectedRoom]);
+
+  // Check if a batch is active on a specific date
+  const isBatchActiveOnDate = (batch: any, targetDate: Date) => {
+    if (!batch.start_date) return true;
+    
+    const start = new Date(batch.start_date);
+    start.setHours(0, 0, 0, 0);
+    const end = batch.end_date ? new Date(batch.end_date) : new Date('2099-12-31');
+    end.setHours(23, 59, 59, 999);
+    
+    const target = new Date(targetDate);
+    target.setHours(12, 0, 0, 0); // Add 12 hours to avoid timezone issues when checking dates
+
+    return target >= start && target <= end;
+  };
+
 
   // Extract unique rooms from batches
   const uniqueRooms = useMemo(() => {
@@ -65,6 +142,11 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
   }, [batches]);
 
   // Calculate Free Time per Staff
+  const availabilityTargetDate = useMemo(() => {
+    const dayObj = weekDaysInfo.find(d => d.dayName === selectedAvailabilityDay);
+    return dayObj ? dayObj.fullDate : weekStart;
+  }, [selectedAvailabilityDay, weekDaysInfo, weekStart]);
+
   const staffAvailability = useMemo(() => {
     return staff.map(stf => {
       let shiftStart = 0;
@@ -83,11 +165,13 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
       // Calculate total assigned class hours
       let assignedClassHours = 0;
       batches.forEach(b => {
-        if ((b.status === 'Active' || b.status === 'Upcoming') && b.trainer_id === stf.id) {
-          const bStart = parseTimeStrToDecimal(b.start_time);
-          let bEnd = parseTimeStrToDecimal(b.end_time);
-          if (bEnd < bStart) bEnd += 24;
-          assignedClassHours += (bEnd - bStart);
+        if ((b.status === 'Active' || b.status === 'Upcoming') && b.trainer_id?.toString() === stf.id?.toString()) {
+          if (isBatchActiveOnDate(b, availabilityTargetDate)) {
+            const bStart = parseTimeStrToDecimal(b.start_time);
+            let bEnd = parseTimeStrToDecimal(b.end_time);
+            if (bEnd < bStart) bEnd += 24;
+            assignedClassHours += (bEnd - bStart);
+          }
         }
       });
 
@@ -116,7 +200,15 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
         hasShift
       };
     });
-  }, [staff, batches]);
+  }, [staff, batches, availabilityTargetDate]);
+
+  if (isLoading) {
+    return (
+      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
+        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      </div>
+    );
+  }
 
   // Helper to calculate top and height percentages for positioning
   const getBlockStyle = (startTime: string, endTime: string) => {
@@ -162,6 +254,28 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
         </div>
 
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
+          {/* Week Navigation */}
+          <div style={{ display: 'flex', alignItems: 'center', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', overflow: 'hidden' }}>
+            <button onClick={handlePrevWeek} style={{ background: 'transparent', border: 'none', borderRight: '1px solid var(--border-glass)', padding: '10px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+              <ChevronLeft size={16} />
+            </button>
+            <div style={{ display: 'flex', alignItems: 'center', padding: '0 12px', gap: '8px', cursor: 'pointer', position: 'relative' }}>
+              <CalendarIcon size={16} className="text-primary" />
+              <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
+                {weekDaysInfo[0].dateStr} - {weekDaysInfo[6].dateStr}
+              </span>
+              <input 
+                type="date" 
+                onChange={handleDateChange} 
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }}
+                title="Select Date"
+              />
+            </div>
+            <button onClick={handleNextWeek} style={{ background: 'transparent', border: 'none', borderLeft: '1px solid var(--border-glass)', padding: '10px', color: 'var(--text-secondary)', cursor: 'pointer', display: 'flex', alignItems: 'center' }}>
+              <ChevronRight size={16} />
+            </button>
+          </div>
+
           <button 
             onClick={() => setShowAvailability(!showAvailability)}
             style={{ 
@@ -224,20 +338,27 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
           {/* X-Axis: Days Columns */}
           <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
             {/* Days Header */}
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${DAYS.length}, 1fr)`, gap: '16px', marginBottom: '16px' }}>
-              {DAYS.map(day => (
-                <div key={day} style={{ 
-                  textAlign: 'center', fontSize: '13px', fontWeight: '700', color: 'var(--text-primary)', 
-                  textTransform: 'uppercase', letterSpacing: '0.5px', background: 'rgba(255,255,255,0.03)', 
-                  padding: '8px 0', borderRadius: '20px', border: '1px solid rgba(255,255,255,0.05)'
-                }}>
-                  {day}
-                </div>
-              ))}
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, 1fr)`, gap: '16px', marginBottom: '16px' }}>
+              {weekDaysInfo.map((dayInfo, idx) => {
+                const isToday = new Date().toDateString() === dayInfo.fullDate.toDateString();
+                return (
+                  <div key={idx} style={{ 
+                    textAlign: 'center', background: isToday ? 'rgba(56, 189, 248, 0.1)' : 'rgba(255,255,255,0.03)', 
+                    padding: '8px 0', borderRadius: '12px', border: isToday ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(255,255,255,0.05)'
+                  }}>
+                    <div style={{ fontSize: '11px', fontWeight: '600', color: isToday ? 'var(--primary)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                      {dayInfo.dayName}
+                    </div>
+                    <div style={{ fontSize: '15px', fontWeight: '700', color: isToday ? '#fff' : 'var(--text-primary)' }}>
+                      {dayInfo.dateStr}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Timetable Plot Area */}
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${DAYS.length}, 1fr)`, gap: '16px', position: 'relative', minHeight: '500px', height: 'calc(100vh - 380px)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, 1fr)`, gap: '16px', position: 'relative', minHeight: '500px', height: 'calc(100vh - 380px)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
               
               {/* Horizontal Grid Lines */}
               {HOURS.map((h, i) => (
@@ -245,11 +366,11 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
               ))}
 
               {/* Day Columns */}
-              {DAYS.map((day, dayIndex) => (
-                <div key={day} style={{ position: 'relative', borderLeft: '1px dashed rgba(255, 255, 255, 0.05)', borderRight: '1px dashed rgba(255, 255, 255, 0.05)', zIndex: 1 }}>
+              {weekDaysInfo.map((dayInfo, dayIndex) => (
+                <div key={dayIndex} style={{ position: 'relative', borderLeft: '1px dashed rgba(255, 255, 255, 0.05)', borderRight: '1px dashed rgba(255, 255, 255, 0.05)', zIndex: 1, background: new Date().toDateString() === dayInfo.fullDate.toDateString() ? 'rgba(56, 189, 248, 0.02)' : 'transparent' }}>
                   
-                  {/* Plot active batches on every day */}
-                  {filteredBatches.map(batch => {
+                  {/* Plot active batches on every day only if they are scheduled for that date */}
+                  {filteredBatches.filter(batch => isBatchActiveOnDate(batch, dayInfo.fullDate)).map(batch => {
                     const styleProps = getBlockStyle(batch.start_time, batch.end_time);
                     
                     return (
@@ -316,10 +437,24 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
           boxShadow: '0 24px 64px rgba(0,0,0,0.6)', zIndex: 100, padding: '24px'
         }} className="fade-in">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-            <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <UserSquare2 size={24} className="text-primary" />
-              Staff Availability Summary
-            </h3>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
+              <h3 className="section-title" style={{ margin: 0, display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <UserSquare2 size={24} className="text-primary" />
+                Staff Availability Summary
+              </h3>
+              <select 
+                className="glass-input" 
+                style={{ padding: '6px 12px', borderRadius: '8px', minWidth: '140px' }}
+                value={selectedAvailabilityDay}
+                onChange={(e) => setSelectedAvailabilityDay(e.target.value)}
+              >
+                {weekDaysInfo.map(dayInfo => (
+                  <option key={dayInfo.dayName} value={dayInfo.dayName}>
+                    {dayInfo.dayName} ({dayInfo.dateStr})
+                  </option>
+                ))}
+              </select>
+            </div>
             <button onClick={() => setShowAvailability(false)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
               ✕
             </button>
@@ -340,7 +475,12 @@ const TimetableTab: React.FC<TimetableTabProps> = ({ batches, staff }) => {
               <tbody>
                 {staffAvailability.map((stf: any) => (
                   <tr key={stf.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }} className="hover-highlight">
-                    <td style={{ padding: '16px', color: '#fff', fontWeight: '600' }}>{stf.name}</td>
+                    <td style={{ padding: '16px', color: '#fff', fontWeight: '600' }}>
+                      {stf.name}
+                      <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        API Data: [{stf.shift_time_from === '' ? 'EMPTY' : stf.shift_time_from}]
+                      </div>
+                    </td>
                     <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>
                       {stf.hasShift ? `${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_from))} - ${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_to))}` : 'Not Set'}
                     </td>
