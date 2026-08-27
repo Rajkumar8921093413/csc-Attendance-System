@@ -52,6 +52,13 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
     };
   }, [observerTarget, loadMore]);
 
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
+
   if (studentsLoading && students.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
@@ -67,7 +74,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           <h1 className="page-title">Students Directory</h1>
           <p className="page-subtitle">View, search, filter and manage admissions.</p>
         </div>
-        {currentUser?.role === 'Admin' && (
+        {checkPermission('students', 'add') && (
           <button 
             className="tab-button active" 
             onClick={onAddStudent} 
@@ -108,7 +115,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             There are no student records in the database. Create your first student profile to begin tracking attendance, fees, and batch assignments.
           </p>
-          {currentUser?.role === 'Admin' && (
+          {checkPermission('students', 'add') && (
             <button className="tab-button active" onClick={onAddStudent} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Plus size={16} /> Create First Student
             </button>

@@ -9,7 +9,7 @@ const ReportsDashboard: React.FC = () => {
   const fetchReports = async () => {
     setLoading(true);
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE || 'http://localhost:8000'}/api/reports/dashboard`);
+      const response = await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/reports/dashboard`);
       const result = await response.json();
       setData(result);
     } catch (error) {

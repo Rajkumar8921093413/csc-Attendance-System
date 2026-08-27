@@ -10,6 +10,9 @@ class Student extends Model
     use HasFactory;
 
     protected $fillable = [
+        'device_user_id',
+        'fingerprint_template',
+        'face_encoding',
         'student_code',
         'enrollment_no',
         'common_ent_no',

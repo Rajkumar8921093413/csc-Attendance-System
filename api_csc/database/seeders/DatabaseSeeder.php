@@ -19,6 +19,10 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         // 1. Create Roles
+        $superAdminRole = Role::create([
+            'role_name' => 'Super Admin',
+        ]);
+
         $adminRole = Role::create([
             'role_name' => 'Admin',
         ]);
@@ -29,7 +33,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Create Role Permissions for Admin and Staff
         // Admin permissions for all modules
-        $modules = ['Dashboard', 'Students', 'Staff', 'Courses', 'Packages', 'Batches', 'Attendance', 'Fees', 'Reports', 'Settings'];
+        $modules = ['dashboard', 'kiosk', 'students', 'attendance', 'staff', 'courses', 'packages', 'offers', 'batches', 'timetable', 'fees', 'expenses', 'analytics', 'reports', 'notifications', 'settings', 'profile'];
         foreach ($modules as $module) {
             RolePermission::create([
                 'role_id' => $adminRole->id,
@@ -43,11 +47,15 @@ class DatabaseSeeder extends Seeder
 
         // Staff permissions (restricted)
         $staffPermissions = [
-            'Dashboard' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
-            'Students' => ['can_view' => true, 'can_add' => true, 'can_edit' => true, 'can_delete' => false],
-            'Attendance' => ['can_view' => true, 'can_add' => true, 'can_edit' => true, 'can_delete' => false],
-            'Batches' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
-            'Reports' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
+            'dashboard' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
+            'students' => ['can_view' => true, 'can_add' => true, 'can_edit' => true, 'can_delete' => false],
+            'attendance' => ['can_view' => true, 'can_add' => true, 'can_edit' => true, 'can_delete' => false],
+            'batches' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
+            'reports' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
+            'profile' => ['can_view' => true, 'can_add' => true, 'can_edit' => true, 'can_delete' => false],
+            'kiosk' => ['can_view' => true, 'can_add' => true, 'can_edit' => false, 'can_delete' => false],
+            'courses' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
+            'packages' => ['can_view' => true, 'can_add' => false, 'can_edit' => false, 'can_delete' => false],
         ];
 
         foreach ($staffPermissions as $module => $perms) {
@@ -61,7 +69,15 @@ class DatabaseSeeder extends Seeder
             ]);
         }
 
-        // 3. Create Admin User
+        // 3. Create Super Admin User
+        User::create([
+            'name' => 'Super Admin',
+            'email' => 'superadmin',
+            'password' => Hash::make('password'),
+            'role_id' => $superAdminRole->id,
+            'status' => 'active',
+        ]);
+
         User::create([
             'name' => 'Admin User',
             'email' => 'admin',

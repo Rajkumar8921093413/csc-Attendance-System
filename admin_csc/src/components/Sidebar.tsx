@@ -45,6 +45,14 @@ const Sidebar: React.FC<SidebarProps> = ({
   setIsOpen,
   instituteProfile
 }) => {
+
+  const hasPermission = (moduleName: string) => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.can_view === 1 || perm?.can_view === true;
+  };
+
   return (
     <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`}>
       <div className="sidebar-header">
@@ -78,40 +86,46 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
 
-        <div 
-          className={`menu-item ${activeTab === 'kiosk' ? 'active' : ''}`}
-          onClick={() => setActiveTab('kiosk')}
-        >
-          <div className="menu-item-left">
-            <Camera className="menu-item-icon" style={{ color: 'var(--primary)' }} />
-            <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Live Face Kiosk</span>
+        {hasPermission('kiosk') && (
+          <div 
+            className={`menu-item ${activeTab === 'kiosk' ? 'active' : ''}`}
+            onClick={() => setActiveTab('kiosk')}
+          >
+            <div className="menu-item-left">
+              <Camera className="menu-item-icon" style={{ color: 'var(--primary)' }} />
+              <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Live Face Kiosk</span>
+            </div>
+            <span className="menu-badge-green">Live</span>
           </div>
-          <span className="menu-badge-green">Live</span>
-        </div>
+        )}
 
         <div className="menu-group-label">Academic Modules</div>
-        <div 
-          className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
-          onClick={() => setActiveTab('students')}
-        >
-          <div className="menu-item-left">
-            <Users className="menu-item-icon" />
-            <span>Students Directory</span>
+        {hasPermission('students') && (
+          <div 
+            className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
+            onClick={() => setActiveTab('students')}
+          >
+            <div className="menu-item-left">
+              <Users className="menu-item-icon" />
+              <span>Students Directory</span>
+            </div>
+            <span className="menu-badge">{studentsCount}</span>
           </div>
-          <span className="menu-badge">{studentsCount}</span>
-        </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'attendance' ? 'active' : ''}`}
-          onClick={() => setActiveTab('attendance')}
-        >
-          <div className="menu-item-left">
-            <Calendar className="menu-item-icon" />
-            <span>Attendance logs</span>
+        {hasPermission('attendance') && (
+          <div 
+            className={`menu-item ${activeTab === 'attendance' ? 'active' : ''}`}
+            onClick={() => setActiveTab('attendance')}
+          >
+            <div className="menu-item-left">
+              <Calendar className="menu-item-icon" />
+              <span>Attendance logs</span>
+            </div>
           </div>
-        </div>
+        )}
 
-        {currentUser?.role === 'Admin' && (
+        {hasPermission('staff') && (
           <div 
             className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
             onClick={() => setActiveTab('staff')}
@@ -124,113 +138,130 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        <div 
-          className={`menu-item ${activeTab === 'courses' ? 'active' : ''}`}
-          onClick={() => setActiveTab('courses')}
-        >
-          <div className="menu-item-left">
-            <BookOpen className="menu-item-icon" />
-            <span>Course Catalog</span>
+        {hasPermission('courses') && (
+          <div 
+            className={`menu-item ${activeTab === 'courses' ? 'active' : ''}`}
+            onClick={() => setActiveTab('courses')}
+          >
+            <div className="menu-item-left">
+              <BookOpen className="menu-item-icon" />
+              <span>Course Catalog</span>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'packages' ? 'active' : ''}`}
-          onClick={() => setActiveTab('packages')}
-        >
-          <div className="menu-item-left">
-            <Layers className="menu-item-icon" />
-            <span>Packages Details</span>
+        {hasPermission('packages') && (
+          <div 
+            className={`menu-item ${activeTab === 'packages' ? 'active' : ''}`}
+            onClick={() => setActiveTab('packages')}
+          >
+            <div className="menu-item-left">
+              <Layers className="menu-item-icon" />
+              <span>Packages Details</span>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'offers' ? 'active' : ''}`}
-          onClick={() => setActiveTab('offers')}
-        >
-          <div className="menu-item-left">
-            <Tag className="menu-item-icon" />
-            <span>Offers</span>
+        {hasPermission('offers') && (
+          <div 
+            className={`menu-item ${activeTab === 'offers' ? 'active' : ''}`}
+            onClick={() => setActiveTab('offers')}
+          >
+            <div className="menu-item-left">
+              <Tag className="menu-item-icon" />
+              <span>Offers</span>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'batches' ? 'active' : ''}`}
-          onClick={() => setActiveTab('batches')}
-        >
-          <div className="menu-item-left">
-            <FolderGit2 className="menu-item-icon" />
-            <span>Batches Setup</span>
+        {hasPermission('batches') && (
+          <div 
+            className={`menu-item ${activeTab === 'batches' ? 'active' : ''}`}
+            onClick={() => setActiveTab('batches')}
+          >
+            <div className="menu-item-left">
+              <FolderGit2 className="menu-item-icon" />
+              <span>Batches Setup</span>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="menu-group-label">Administrative</div>
         
-        <div 
-          className={`menu-item ${activeTab === 'timetable' ? 'active' : ''}`}
-          onClick={() => setActiveTab('timetable')}
-        >
-          <div className="menu-item-left">
-            <Calendar className="menu-item-icon" />
-            <span>Timetable Schedules</span>
+        {hasPermission('timetable') && (
+          <div 
+            className={`menu-item ${activeTab === 'timetable' ? 'active' : ''}`}
+            onClick={() => setActiveTab('timetable')}
+          >
+            <div className="menu-item-left">
+              <Calendar className="menu-item-icon" />
+              <span>Timetable Schedules</span>
+            </div>
           </div>
-        </div>
-
-        {currentUser?.role === 'Admin' && (
-          <>
-            <div 
-              className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
-              onClick={() => setActiveTab('fees')}
-            >
-              <div className="menu-item-left">
-                <IndianRupee className="menu-item-icon" />
-                <span>Fees Ledger</span>
-              </div>
-            </div>
-            <div 
-              className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
-              onClick={() => setActiveTab('expenses')}
-            >
-              <div className="menu-item-left">
-                <Receipt className="menu-item-icon" />
-                <span>Expenses Tracking</span>
-              </div>
-            </div>
-          </>
         )}
 
-        <div 
-          className={`menu-item ${activeTab === 'analytics' ? 'active' : ''}`}
-          onClick={() => setActiveTab('analytics')}
-        >
-          <div className="menu-item-left">
-            <TrendingUp className="menu-item-icon" />
-            <span>Analytics Dashboard</span>
+        {hasPermission('fees') && (
+          <div 
+            className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
+            onClick={() => setActiveTab('fees')}
+          >
+            <div className="menu-item-left">
+              <IndianRupee className="menu-item-icon" />
+              <span>Fees Ledger</span>
+            </div>
           </div>
-        </div>
+        )}
+        
+        {hasPermission('expenses') && (
+          <div 
+            className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
+            onClick={() => setActiveTab('expenses')}
+          >
+            <div className="menu-item-left">
+              <Receipt className="menu-item-icon" />
+              <span>Expenses Tracking</span>
+            </div>
+          </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
-          onClick={() => setActiveTab('reports')}
-        >
-          <div className="menu-item-left">
-            <TrendingUp className="menu-item-icon" />
-            <span>Full Reports</span>
+        {hasPermission('analytics') && (
+          <div 
+            className={`menu-item ${activeTab === 'analytics' ? 'active' : ''}`}
+            onClick={() => setActiveTab('analytics')}
+          >
+            <div className="menu-item-left">
+              <TrendingUp className="menu-item-icon" />
+              <span>Analytics Dashboard</span>
+            </div>
           </div>
-        </div>
+        )}
 
-        <div 
-          className={`menu-item ${activeTab === 'notifications' ? 'active' : ''}`}
-          onClick={() => setActiveTab('notifications')}
-        >
-          <div className="menu-item-left">
-            <Bell className="menu-item-icon" />
-            <span>Broadcast Alerts</span>
+        {hasPermission('reports') && (
+          <div 
+            className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
+            onClick={() => setActiveTab('reports')}
+          >
+            <div className="menu-item-left">
+              <TrendingUp className="menu-item-icon" />
+              <span>Full Reports</span>
+            </div>
           </div>
-        </div>
+        )}
+
+        {hasPermission('notifications') && (
+          <div 
+            className={`menu-item ${activeTab === 'notifications' ? 'active' : ''}`}
+            onClick={() => setActiveTab('notifications')}
+          >
+            <div className="menu-item-left">
+              <Bell className="menu-item-icon" />
+              <span>Broadcast Alerts</span>
+            </div>
+          </div>
+        )}
 
         <div className="menu-group-label">System Control</div>
-        {currentUser?.role === 'Admin' && (
+        {hasPermission('settings') && (
           <div 
             className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
             onClick={() => setActiveTab('settings')}
@@ -241,15 +272,17 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         )}
-        <div 
-          className={`menu-item ${activeTab === 'profile' ? 'active' : ''}`}
-          onClick={() => setActiveTab('profile')}
-        >
-          <div className="menu-item-left">
-            <UserIcon className="menu-item-icon" />
-            <span>{currentUser?.role === 'Admin' ? 'Admin Profile' : 'Staff Profile'}</span>
+        {hasPermission('profile') && (
+          <div 
+            className={`menu-item ${activeTab === 'profile' ? 'active' : ''}`}
+            onClick={() => setActiveTab('profile')}
+          >
+            <div className="menu-item-left">
+              <UserIcon className="menu-item-icon" />
+              <span>User Profile</span>
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       <div className="sidebar-footer">

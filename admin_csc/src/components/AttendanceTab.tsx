@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { Search } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Upload } from 'lucide-react';
 import { attendanceService } from '../services/attendanceService';
 
 const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void }> = ({ triggerToast }) => {
   const [logs, setLogs] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
   const [batches, setBatches] = useState<any[]>([]);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -17,6 +19,44 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
     batch_id: '',
     search: ''
   });
+
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    triggerToast('Uploading and parsing ZK Attendance Log...', 'info');
+
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const apiUrl = import.meta.env.VITE_API_URL ?? '/api';
+      const response = await fetch(`${apiUrl.replace('/api', '')}/api/biometric/upload-attlog`, {
+        method: 'POST',
+        body: formData
+      });
+
+      const result = await response.json();
+      
+      if (response.ok) {
+        triggerToast(`Success! Processed ${result.total_lines} logs. Synced ${result.success_count} records.`, 'success');
+        if (result.failed_count > 0) {
+           console.warn("Failed samples:", result.failed_samples);
+           triggerToast(`Warning: ${result.failed_count} lines failed (Check console)`, 'warning');
+        }
+        loadData(1); // Refresh table
+      } else {
+        triggerToast(result.message || 'Failed to upload attendance log', 'error');
+      }
+    } catch (error) {
+      console.error(error);
+      triggerToast('Network error during upload', 'error');
+    } finally {
+      setIsUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
 
   const loadData = async (pageNum: number = 1) => {
     if (pageNum === 1) setLoading(true);
@@ -46,7 +86,7 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
 
   const loadBatches = async () => {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const apiUrl = import.meta.env.VITE_API_URL ?? '/api';
       const batchesRes = await fetch(`${apiUrl}/batches`);
       if (batchesRes.ok) {
         const json = await batchesRes.json();
@@ -127,9 +167,29 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
             <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '13px' }}>Detailed check-in and check-out logs.</p>
           </div>
 
-          {/* Filters */}
-          <div style={{ display: 'flex', gap: '16px' }}>
-            <div style={{ minWidth: '150px' }}>
+          <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+            <input 
+              type="file" 
+              accept=".dat,.txt" 
+              style={{ display: 'none' }} 
+              ref={fileInputRef}
+              onChange={handleFileUpload}
+            />
+            <button 
+              className="btn-primary" 
+              onClick={() => fileInputRef.current?.click()}
+              disabled={isUploading}
+              style={{ padding: '10px 16px', fontSize: '13px', display: 'flex', gap: '8px', alignItems: 'center', background: 'var(--accent-cyan)' }}
+            >
+              <Upload size={16} /> 
+              {isUploading ? 'Uploading...' : 'Import ZK Attendance'}
+            </button>
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
+          <div style={{ minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Date</label>
               <input 
                 type="date"
@@ -160,7 +220,6 @@ const AttendanceTab: React.FC<{ triggerToast: (msg: string, type?: any) => void 
               </div>
             </div>
           </div>
-        </div>
 
         {/* List Table */}
         <div className="table-container" onScroll={handleScroll} style={{ maxHeight: 'calc(100vh - 250px)', overflowY: 'auto', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>

@@ -1,6 +1,7 @@
 import type { Student } from '../types';
+import { apiFetch } from '../utils/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export interface PaginatedStudents {
   data: Student[];
@@ -23,7 +24,7 @@ export const studentService = {
     if (search.trim()) query.append('search', search);
     if (category !== 'All') query.append('category', category);
 
-    const response = await fetch(`${API_BASE_URL}/students?${query.toString()}`, { signal });
+    const response = await apiFetch(`${API_BASE_URL}/students?${query.toString()}`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch students: ${response.statusText}`);
     }
@@ -48,6 +49,9 @@ export const studentService = {
       status: item.status || 'Active',
       enrollment_no: item.enrollment_no,
       common_ent_no: item.common_ent_no,
+      device_user_id: item.device_user_id,
+      face_encoding: item.face_encoding,
+      fingerprint_template: item.fingerprint_template,
       certificate_status: item.certificate_status || 'Not Issued'
     }));
 
@@ -63,7 +67,7 @@ export const studentService = {
    * Fetch a single student's complete profile by ID.
    */
   async getStudentById(id: string | number, signal?: AbortSignal): Promise<any> {
-    const response = await fetch(`${API_BASE_URL}/students/${id}`, { signal });
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch student profile: ${response.statusText}`);
     }
@@ -85,7 +89,7 @@ export const studentService = {
       payload.append('_method', 'PUT');
     }
 
-    const response = await fetch(`${API_BASE_URL}/students/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}`, {
       method: isFormData ? 'POST' : 'PUT',
       headers,
       body: isFormData ? payload : JSON.stringify(payload)
@@ -112,7 +116,7 @@ export const studentService = {
       headers['Content-Type'] = 'application/json';
     }
 
-    const response = await fetch(`${API_BASE_URL}/students`, {
+    const response = await apiFetch(`${API_BASE_URL}/students`, {
       method: 'POST',
       headers,
       body: isFormData ? payload : JSON.stringify(payload)

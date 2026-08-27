@@ -28,8 +28,9 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   // Biometric states
   const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
   const [isScanningFingerprint, setIsScanningFingerprint] = useState(false);
-  const [scanStatus, setScanStatus] = useState<'idle' | 'scanning' | 'success' | 'error'>('idle');
+  const [scanStatus, setScanStatus] = useState<'idle' | 'scanning' | 'success' | 'info'>('idle');
   const [scanMessage, setScanMessage] = useState('');
+  const [zkUserId, setZkUserId] = useState<string>('');
 
   const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
   const [loadingAttendance, setLoadingAttendance] = useState(false);
@@ -97,6 +98,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
     try {
       const data = await studentService.getStudentById(studentId);
       setStudentData(data);
+      setZkUserId(data?.device_user_id !== undefined && data?.device_user_id !== null ? String(data.device_user_id) : String(data?.id || ''));
     } catch (error) {
       console.error('Failed to fetch student details:', error);
       triggerToast('Failed to fetch student details from server.', 'info');
@@ -783,7 +785,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                setScanMessage('Fingerprint captured successfully!');
                
                // Save the encrypted PID template to backend
-               await fetch(`${import.meta.env.VITE_API_BASE || 'http://localhost:8000'}/api/biometric/enroll`, {
+               await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/biometric/enroll`, {
                    method: 'POST',
                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
                    body: JSON.stringify({
@@ -799,19 +801,19 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                  fetchStudent();
                }, 1500);
             } else {
-               setScanStatus('error');
+               setScanStatus('info');
                setScanMessage(errCode === "0" ? 'Fingerprint not detected. Please try again.' : `Capture failed: ${errInfo}`);
                console.error("RD Service Error:", textData);
                setTimeout(() => { setIsScanningFingerprint(false); setScanStatus('idle'); }, 4000);
             }
         } catch (networkError) {
             console.error("RD Service Connection Error:", networkError);
-            setScanStatus('error');
+            setScanStatus('info');
             setScanMessage('Connection failed. Make sure Precision RD service is running and device is connected.');
             setTimeout(() => { setIsScanningFingerprint(false); setScanStatus('idle'); }, 4000);
         }
      } catch (error: any) {
-        setScanStatus('error');
+        setScanStatus('info');
         if (error.message && error.message.startsWith('DEVICE_NOT_READY:')) {
             const reason = error.message.split(':')[1];
             setScanMessage(`Scanner is connected but NOT READY: ${reason}`);
@@ -823,19 +825,45 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
      }
   };
 
+  const handleSaveZkId = async (customId?: string) => {
+    const idToSave = customId !== undefined ? customId : zkUserId;
+    try {
+      await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/biometric/enroll`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+        body: JSON.stringify({
+          student_id: studentId,
+          device_user_id: idToSave
+        })
+      });
+      triggerToast('ZK Device User ID saved & linked successfully! ✅', 'success');
+      fetchStudent();
+    } catch (err) {
+      triggerToast('Failed to link ZK Device User ID.', 'info');
+    }
+  };
 
+  const handlePushToZkDevice = async () => {
+    const defaultId = zkUserId || String(studentData?.id || '');
+    if (!defaultId) {
+      triggerToast('Please enter a valid ZK Device User ID first.', 'info');
+      return;
+    }
+    await handleSaveZkId(defaultId);
+    triggerToast(`Command pushed to ZK Device for ID ${defaultId}! Please ask student to place finger 3 times on the machine screen. ⚡`, 'success');
+  };
 
   const renderBiometricTab = () => (
-    <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px' }}>
+    <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
       
-      {/* Fingerprint Enrollment */}
+      {/* Fingerprint Enrollment (USB Desktop Reader) */}
       <div className="glass-panel" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
          <div style={{ padding: '24px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '50%', marginBottom: '24px' }}>
             <Fingerprint size={64} color="var(--success)" />
          </div>
          <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>Fingerprint Enrollment</h3>
          <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '32px', lineHeight: '1.6' }}>
-           Connect your Precision PB510 scanner via USB. Ensure the Precision RD service is running.
+           Connect your Precision PB510 / Mantra MFS110 scanner via USB. Ensure RD service is running.
          </p>
          
          {studentData.fingerprint_template ? (
@@ -854,15 +882,67 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
          )}
       </div>
 
+      {/* ZKSoftware Device Enrollment & Mapping (Zero Breaking Additive Feature) */}
+      <div className="glass-panel" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
+         <div style={{ padding: '24px', background: 'rgba(6, 182, 212, 0.1)', borderRadius: '50%', marginBottom: '24px' }}>
+            <Fingerprint size={64} color="var(--accent-cyan)" />
+         </div>
+         <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>ZKSoftware Standalone Machine</h3>
+         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '20px', lineHeight: '1.6' }}>
+           Link & register student on your physical ZK Biometric Terminal (LAN / USB Sync).
+         </p>
+         
+         <div style={{ width: '100%', maxWidth: '250px', marginBottom: '16px', textAlign: 'left' }}>
+           <label style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>
+             ZK Device User ID / Mapping No:
+           </label>
+           <div style={{ display: 'flex', gap: '8px' }}>
+             <input
+               type="text"
+               className="glass-input"
+               style={{ width: '100%', padding: '8px 12px', fontSize: '14px', textAlign: 'center', fontWeight: '700', color: 'var(--accent-cyan)' }}
+               value={zkUserId}
+               onChange={(e) => setZkUserId(e.target.value)}
+               placeholder={`Default: ${studentData?.id || ''}`}
+             />
+           </div>
+         </div>
+
+         {studentData?.device_user_id ? (
+           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center', width: '100%', maxWidth: '250px' }}>
+             <span style={{ padding: '6px 14px', background: 'rgba(6, 182, 212, 0.15)', color: 'var(--accent-cyan)', borderRadius: '20px', fontWeight: '600', fontSize: '13px' }}>
+               ✓ Linked (ID: {studentData.device_user_id})
+             </span>
+             <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
+               <button onClick={() => handleSaveZkId()} className="btn-secondary" style={{ flex: 1, padding: '10px 8px', fontSize: '12px' }}>
+                 Update ID
+               </button>
+               <button onClick={handlePushToZkDevice} className="btn-primary" style={{ flex: 1, padding: '10px 8px', fontSize: '12px', background: 'var(--accent-cyan)' }}>
+                 Re-Push Scan
+               </button>
+             </div>
+           </div>
+         ) : (
+           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', maxWidth: '250px' }}>
+             <button onClick={handlePushToZkDevice} className="btn-primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', padding: '12px', background: 'var(--accent-cyan)' }}>
+               <Fingerprint size={18} /> Push & Register in ZK
+             </button>
+             <button onClick={() => handleSaveZkId()} className="btn-secondary" style={{ width: '100%', padding: '8px', fontSize: '12px' }}>
+               Save Manual Device ID
+             </button>
+           </div>
+         )}
+      </div>
+
       {/* Scanning Modal Overlay */}
       {isScanningFingerprint && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="glass-panel pulse-indicator" style={{ width: '400px', padding: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: 'var(--bg-card)', border: scanStatus === 'success' ? '2px solid var(--success)' : scanStatus === 'error' ? '2px solid var(--accent-pink)' : '2px solid var(--primary)', borderRadius: '24px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
+          <div className="glass-panel pulse-indicator" style={{ width: '400px', padding: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: 'var(--bg-card)', border: scanStatus === 'success' ? '2px solid var(--success)' : scanStatus === 'info' ? '2px solid var(--accent-pink)' : '2px solid var(--primary)', borderRadius: '24px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
             
-            <div style={{ padding: '24px', borderRadius: '50%', marginBottom: '24px', backgroundColor: scanStatus === 'success' ? 'rgba(16, 185, 129, 0.1)' : scanStatus === 'error' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(109, 40, 217, 0.1)', animation: scanStatus === 'scanning' ? 'pulse 2s infinite' : 'none' }}>
+            <div style={{ padding: '24px', borderRadius: '50%', marginBottom: '24px', backgroundColor: scanStatus === 'success' ? 'rgba(16, 185, 129, 0.1)' : scanStatus === 'info' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(109, 40, 217, 0.1)', animation: scanStatus === 'scanning' ? 'pulse 2s infinite' : 'none' }}>
               {scanStatus === 'success' ? (
                  <CheckCircle size={80} color="var(--success)" />
-              ) : scanStatus === 'error' ? (
+              ) : scanStatus === 'info' ? (
                  <AlertCircle size={80} color="var(--accent-pink)" />
               ) : (
                  <Fingerprint size={80} color="var(--primary)" style={{ animation: 'bounce 2s infinite' }} />
@@ -877,7 +957,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                {scanMessage}
             </p>
 
-            {scanStatus === 'error' && (
+            {scanStatus === 'info' && (
                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
                  <button onClick={() => { setIsScanningFingerprint(false); setScanStatus('idle'); }} className="btn-secondary" style={{ width: '100%' }}>
                     Close

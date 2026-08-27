@@ -1,6 +1,7 @@
 import type { PackageItem } from '../types';
+import { apiFetch } from '../utils/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const packageService = {
   /**
@@ -11,7 +12,7 @@ export const packageService = {
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
 
-    const response = await fetch(url.toString(), { signal });
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch packages: ${response.statusText}`);
     }
@@ -47,7 +48,7 @@ export const packageService = {
   },
 
   async getPackagesList(signal?: AbortSignal): Promise<{ id: string, name: string, final_amount: number, status: string }[]> {
-    const response = await fetch(`${API_BASE_URL}/packages/list`, { signal });
+    const response = await apiFetch(`${API_BASE_URL}/packages/list`, { signal });
     if (!response.ok) throw new Error('Failed to fetch package list');
     const data = await response.json();
     return data.map((item: any) => ({
@@ -74,7 +75,7 @@ export const packageService = {
     status: string;
     course_ids: number[];
   }): Promise<PackageItem> {
-    const response = await fetch(`${API_BASE_URL}/packages`, {
+    const response = await apiFetch(`${API_BASE_URL}/packages`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
@@ -122,7 +123,7 @@ export const packageService = {
     status: string;
     course_ids: number[];
   }): Promise<PackageItem> {
-    const response = await fetch(`${API_BASE_URL}/packages/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/packages/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)

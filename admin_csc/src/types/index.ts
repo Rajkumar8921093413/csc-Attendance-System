@@ -36,6 +36,7 @@ export interface Student {
   common_ent_no?: string;
   face_encoding?: string;
   fingerprint_template?: string;
+  device_user_id?: string | number | null;
   certificate_status?: 'Not Issued' | 'Issued' | string;
 }
 
@@ -61,6 +62,12 @@ export interface StaffMember {
   permissions?: Record<string, boolean>;
   shift_time_from?: string;
   shift_time_to?: string;
+  user?: {
+    role_id: number;
+    role?: {
+      role_name: string;
+    };
+  };
 }
 
 export interface PackageItem {
@@ -88,9 +95,11 @@ export interface AttendanceLog {
 }
 
 export interface User {
+  id?: number;
   name: string;
-  role: 'Admin' | 'Staff';
+  role: string;
   email: string;
+  permissions?: any[];
 }
 
 export interface ToastConfig {

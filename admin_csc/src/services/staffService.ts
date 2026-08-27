@@ -1,6 +1,7 @@
 import type { StaffMember } from '../types';
+import { apiFetch } from '../utils/api';
 
-const API_URL = import.meta.env.VITE_API_URL || '/api';
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const staffService = {
   /**
@@ -11,7 +12,7 @@ export const staffService = {
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
 
-    const response = await fetch(url.toString(), { signal });
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch staff: ${response.statusText}`);
     }
@@ -42,13 +43,14 @@ export const staffService = {
         address: item.address,
         status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
         shift_time_from: item.shift_time_from || '',
-        shift_time_to: item.shift_time_to || ''
+        shift_time_to: item.shift_time_to || '',
+        user: item.user
       }))
     };
   },
 
   async getStaffList(signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string }[]> {
-    const response = await fetch(`${API_URL}/staff/list`, { 
+    const response = await apiFetch(`${API_URL}/staff/list`, { 
       signal,
       headers: {
         'Cache-Control': 'no-cache',
@@ -71,7 +73,7 @@ export const staffService = {
    * Fetch detailed profile of a staff member, including batches and attendance.
    */
   async getStaffDetails(id: string, signal?: AbortSignal): Promise<StaffMember> {
-    const response = await fetch(`${API_URL}/staff/${id}`, { signal });
+    const response = await apiFetch(`${API_URL}/staff/${id}`, { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch staff details: ${response.statusText}`);
     }
@@ -96,7 +98,8 @@ export const staffService = {
       shift_time_from: item.shift_time_from || '',
       shift_time_to: item.shift_time_to || '',
       batches: Array.isArray(item.batches) ? item.batches : [],
-      attendance: Array.isArray(item.attendance) ? item.attendance : []
+      attendance: Array.isArray(item.attendance) ? item.attendance : [],
+      user: item.user
     };
   },
 
@@ -119,8 +122,9 @@ export const staffService = {
     address: string;
     shift_time_from?: string;
     shift_time_to?: string;
+    role_id: number;
   }): Promise<StaffMember> {
-    const response = await fetch(`${API_URL}/staff`, {
+    const response = await apiFetch(`${API_URL}/staff`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -150,7 +154,8 @@ export const staffService = {
       address: createdItem.address,
       status: createdItem.status === 'active' || createdItem.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: createdItem.shift_time_from || '',
-      shift_time_to: createdItem.shift_time_to || ''
+      shift_time_to: createdItem.shift_time_to || '',
+      user: createdItem.user
     };
   },
 
@@ -158,7 +163,7 @@ export const staffService = {
    * Update an existing staff member in the backend database.
    */
   async updateStaff(id: string, staffData: any): Promise<StaffMember> {
-    const response = await fetch(`${API_URL}/staff/${id}`, {
+    const response = await apiFetch(`${API_URL}/staff/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(staffData)
@@ -190,7 +195,8 @@ export const staffService = {
       address: updatedItem.address,
       status: updatedItem.status === 'active' || updatedItem.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: updatedItem.shift_time_from || '',
-      shift_time_to: updatedItem.shift_time_to || ''
+      shift_time_to: updatedItem.shift_time_to || '',
+      user: updatedItem.user
     };
   },
 

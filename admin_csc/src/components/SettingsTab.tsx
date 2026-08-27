@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 
 import type { InstituteProfile } from '../types';
+import RolesManager from './RolesManager';
 
 interface SettingsTabProps {
   theme: 'dark' | 'light';
@@ -50,7 +51,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   instituteProfile,
   setInstituteProfile
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'config' | 'security'>('profile');
+  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'config' | 'security' | 'roles'>('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [gracePeriod, setGracePeriod] = useState(15);
@@ -86,7 +87,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
   // Fetch API keys on mount
   useEffect(() => {
-    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+    const API_BASE = import.meta.env.VITE_API_BASE ?? '';
     fetch(`${API_BASE}/api/settings/gemini`)
       .then(res => res.json())
       .then(data => {
@@ -116,7 +117,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
   const handleSave = async () => {
     setIsSaving(true);
-    const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+    const API_BASE = import.meta.env.VITE_API_BASE ?? '';
     
     // Save Gemini keys
     fetch(`${API_BASE}/api/settings/test-gemini`, {
@@ -178,7 +179,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     setIsTestingGemini(true);
     
     try {
-      const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
+      const API_BASE = import.meta.env.VITE_API_BASE ?? '';
       const response = await fetch(`${API_BASE}/api/settings/test-gemini`, {
         method: 'POST',
         headers: {
@@ -243,6 +244,27 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             <Building2 size={18} /> Institute Profile
           </button>
 
+          <button
+            onClick={() => setActiveSubTab('config')}
+            style={{
+              padding: '12px 16px', borderRadius: '12px', border: 'none', background: activeSubTab === 'config' ? 'var(--accent-orange)' : 'transparent',
+              color: activeSubTab === 'config' ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '12px',
+              fontWeight: activeSubTab === 'config' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+            }}
+          >
+            <Clock size={18} /> General Config
+          </button>
+
+          <button
+            onClick={() => setActiveSubTab('roles')}
+            style={{
+              padding: '12px 16px', borderRadius: '12px', border: 'none', background: activeSubTab === 'roles' ? 'var(--accent-purple)' : 'transparent',
+              color: activeSubTab === 'roles' ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '12px',
+              fontWeight: activeSubTab === 'roles' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+            }}
+          >
+            <ShieldCheck size={18} /> Roles & Permissions
+          </button>
           <button
             onClick={() => setActiveSubTab('config')}
             style={{
@@ -561,7 +583,6 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
 
 
-
               </div>
             </div>
           )}
@@ -776,6 +797,12 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                   </table>
                 </div>
               </div>
+            </div>
+          )}
+
+          {activeSubTab === 'roles' && (
+            <div className="fade-in" style={{ flex: 1, minHeight: 0 }}>
+              <RolesManager triggerToast={triggerToast} />
             </div>
           )}
           

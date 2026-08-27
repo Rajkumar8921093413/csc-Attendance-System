@@ -8,63 +8,107 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\PackageStudentController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\AnalyticsController;
+use App\Http\Controllers\AuthController;
+use App\Http\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/analytics', [AnalyticsController::class, 'index']);
+// Public Auth
+Route::post('/login', [AuthController::class, 'login']);
 
-Route::get('/attendance/analytics', [\App\Http\Controllers\AttendanceController::class, 'analytics']);
-Route::post('/attendance/mark', [\App\Http\Controllers\AttendanceController::class, 'mark']);
-Route::get('/attendance', [\App\Http\Controllers\AttendanceController::class, 'index']);
-Route::get('/attendance/sheet', [\App\Http\Controllers\AttendanceController::class, 'sheet']);
-Route::get('/attendance/logs', [\App\Http\Controllers\AttendanceController::class, 'logs']);
+// Authenticated API
+Route::middleware('auth:sanctum')->group(function () {
+    
+    // Auth Check
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::get('/me', [AuthController::class, 'me']);
 
-// Biometric Routes
-Route::post('/biometric/ping', [\App\Http\Controllers\BiometricController::class, 'ping']);
-Route::post('/biometric/enroll', [\App\Http\Controllers\BiometricController::class, 'enroll']);
-Route::post('/biometric/match-face', [\App\Http\Controllers\BiometricController::class, 'matchFace']);
-Route::get('/biometric/faces', [\App\Http\Controllers\BiometricController::class, 'getEnrolledFaces']);
-Route::get('/biometric/sessions', [\App\Http\Controllers\BiometricController::class, 'sessions']);
-// Reports Routes
-Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboard']);
+    // Analytics Dashboard
+    Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware('check.permission:analytics,view');
 
-Route::get('/students', [StudentController::class, 'index']);
-Route::get('/students/{id}', [StudentController::class, 'show']);
-Route::put('/students/{id}', [StudentController::class, 'update']);
+    // Attendance
+    Route::prefix('attendance')->middleware('check.permission:attendance,view')->group(function() {
+        Route::get('/', [\App\Http\Controllers\AttendanceController::class, 'index']);
+        Route::get('/analytics', [\App\Http\Controllers\AttendanceController::class, 'analytics']);
+        Route::get('/sheet', [\App\Http\Controllers\AttendanceController::class, 'sheet']);
+        Route::get('/logs', [\App\Http\Controllers\AttendanceController::class, 'logs']);
+        Route::post('/mark', [\App\Http\Controllers\AttendanceController::class, 'mark'])->middleware('check.permission:attendance,add');
+    });
 
-Route::get('/courses/list', [CourseController::class, 'list']);
-Route::get('/courses', [CourseController::class, 'index']);
-Route::get('/courses/{id}/students', [BatchController::class, 'getStudentsByCourse']);
-Route::post('/courses', [CourseController::class, 'store']);
-Route::put('/courses/{id}', [CourseController::class, 'update']);
+    // Biometric Kiosk
+    Route::prefix('biometric')->middleware('check.permission:kiosk,view')->group(function() {
+        Route::post('/ping', [\App\Http\Controllers\BiometricController::class, 'ping']);
+        Route::post('/enroll', [\App\Http\Controllers\BiometricController::class, 'enroll'])->middleware('check.permission:kiosk,add');
+        Route::post('/match-face', [\App\Http\Controllers\BiometricController::class, 'matchFace']);
+        Route::get('/faces', [\App\Http\Controllers\BiometricController::class, 'getEnrolledFaces']);
+        Route::get('/sessions', [\App\Http\Controllers\BiometricController::class, 'sessions']);
+        Route::post('/upload-attlog', [\App\Http\Controllers\BiometricController::class, 'uploadAttlog'])->middleware('check.permission:kiosk,add');
+    });
 
-Route::get('/staff/list', [StaffController::class, 'list']);
-Route::get('/staff', [StaffController::class, 'index']);
-Route::post('/staff', [StaffController::class, 'store']);
-Route::put('/staff/{id}', [StaffController::class, 'update']);
-Route::get('/staff/{id}', [StaffController::class, 'show']);
+    // Reports
+    Route::get('/reports/dashboard', [\App\Http\Controllers\ReportController::class, 'dashboard'])->middleware('check.permission:reports,view');
 
-Route::get('/packages/list', [PackageController::class, 'list']);
-Route::get('/packages', [PackageController::class, 'index']);
-Route::post('/packages', [PackageController::class, 'store']);
-Route::put('/packages/{id}', [PackageController::class, 'update']);
-Route::get('/packages/{id}', [PackageController::class, 'show']);
-Route::get('/packages/{id}/students', [PackageStudentController::class, 'index']);
+    // Students
+    Route::prefix('students')->group(function() {
+        Route::get('/', [StudentController::class, 'index'])->middleware('check.permission:students,view');
+        Route::post('/', [StudentController::class, 'store'])->middleware('check.permission:students,add');
+        Route::get('/{id}', [StudentController::class, 'show'])->middleware('check.permission:students,view');
+        Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
+    });
 
-Route::post('/students', [StudentController::class, 'store']);
-Route::get('/batches/list', [BatchController::class, 'list']);
-Route::apiResource('batches', BatchController::class);
-Route::apiResource('offers', OfferController::class);
-Route::apiResource('fees', \App\Http\Controllers\FeeController::class)->only(['index', 'show', 'update']);
-Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store']);
+    // Courses
+    Route::prefix('courses')->group(function() {
+        Route::get('/list', [CourseController::class, 'list']); // General lookup might be needed anywhere
+        Route::get('/', [CourseController::class, 'index'])->middleware('check.permission:courses,view');
+        Route::post('/', [CourseController::class, 'store'])->middleware('check.permission:courses,add');
+        Route::put('/{id}', [CourseController::class, 'update'])->middleware('check.permission:courses,edit');
+        Route::get('/{id}/students', [BatchController::class, 'getStudentsByCourse'])->middleware('check.permission:courses,view');
+    });
 
-Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics']);
-Route::apiResource('expenses', \App\Http\Controllers\ExpenseController::class);
+    // Staff
+    Route::prefix('staff')->group(function() {
+        Route::get('/list', [StaffController::class, 'list']);
+        Route::get('/', [StaffController::class, 'index'])->middleware('check.permission:staff,view');
+        Route::post('/', [StaffController::class, 'store'])->middleware('check.permission:staff,add');
+        Route::put('/{id}', [StaffController::class, 'update'])->middleware('check.permission:staff,edit');
+        Route::get('/{id}', [StaffController::class, 'show'])->middleware('check.permission:staff,view');
+    });
 
-Route::prefix('settings')->group(function () {
-    Route::get('/profile', [\App\Http\Controllers\SettingController::class, 'getProfile']);
-    Route::post('/profile', [\App\Http\Controllers\SettingController::class, 'updateProfile']);
-    Route::get('/gemini', [\App\Http\Controllers\GeminiController::class, 'getConfig']);
-    Route::post('/test-gemini', [\App\Http\Controllers\GeminiController::class, 'updateAndTest']);
+    // Packages
+    Route::prefix('packages')->group(function() {
+        Route::get('/list', [PackageController::class, 'list']);
+        Route::get('/', [PackageController::class, 'index'])->middleware('check.permission:packages,view');
+        Route::post('/', [PackageController::class, 'store'])->middleware('check.permission:packages,add');
+        Route::put('/{id}', [PackageController::class, 'update'])->middleware('check.permission:packages,edit');
+        Route::get('/{id}', [PackageController::class, 'show'])->middleware('check.permission:packages,view');
+        Route::get('/{id}/students', [PackageStudentController::class, 'index'])->middleware('check.permission:packages,view');
+    });
+
+    // Batches
+    Route::get('/batches/list', [BatchController::class, 'list']);
+    Route::apiResource('batches', BatchController::class)->middleware('check.permission:batches,view');
+
+    // Offers
+    Route::apiResource('offers', OfferController::class)->middleware('check.permission:offers,view');
+
+    // Fees & Payments
+    Route::apiResource('fees', \App\Http\Controllers\FeeController::class)->only(['index', 'show', 'update'])->middleware('check.permission:fees,view');
+    Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store'])->middleware('check.permission:fees,add');
+
+    // Expenses
+    Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics'])->middleware('check.permission:expenses,view');
+    Route::apiResource('expenses', \App\Http\Controllers\ExpenseController::class)->middleware('check.permission:expenses,view');
+
+    // Settings & Roles
+    Route::prefix('settings')->middleware('check.permission:settings,view')->group(function () {
+        Route::get('/profile', [\App\Http\Controllers\SettingController::class, 'getProfile']);
+        Route::post('/profile', [\App\Http\Controllers\SettingController::class, 'updateProfile'])->middleware('check.permission:settings,edit');
+        Route::get('/gemini', [\App\Http\Controllers\GeminiController::class, 'getConfig']);
+        Route::post('/test-gemini', [\App\Http\Controllers\GeminiController::class, 'updateAndTest'])->middleware('check.permission:settings,edit');
+    });
+
+    // Roles Management
+    Route::apiResource('roles', RoleController::class)->middleware('check.permission:settings,view');
+
+    // Chat
+    Route::post('/chat', [\App\Http\Controllers\GeminiController::class, 'chat']);
 });
-
-Route::post('/chat', [\App\Http\Controllers\GeminiController::class, 'chat']);

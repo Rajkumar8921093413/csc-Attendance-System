@@ -1,6 +1,7 @@
 import type { CourseItem } from '../types';
+import { apiFetch } from '../utils/api';
 
-const API_URL = import.meta.env.VITE_API_URL || '/api';
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const courseService = {
   /**
@@ -11,7 +12,7 @@ export const courseService = {
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
 
-    const response = await fetch(url.toString(), { signal });
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch courses: ${response.statusText}`);
     }
@@ -40,7 +41,7 @@ export const courseService = {
   },
 
   async getCoursesList(signal?: AbortSignal): Promise<{ id: string, name: string }[]> {
-    const response = await fetch(`${API_URL}/courses/list`, { signal });
+    const response = await apiFetch(`${API_URL}/courses/list`, { signal });
     if (!response.ok) throw new Error('Failed to fetch course list');
     const data = await response.json();
     return data.map((item: any) => ({
@@ -53,7 +54,7 @@ export const courseService = {
    * Create a new course in the backend database.
    */
   async createCourse(payload: Omit<CourseItem, 'id' | 'status'>): Promise<CourseItem> {
-    const response = await fetch(`${API_URL}/courses`, {
+    const response = await apiFetch(`${API_URL}/courses`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -83,7 +84,7 @@ export const courseService = {
    * Update an existing course in the backend database.
    */
   async updateCourse(id: string, payload: Omit<CourseItem, 'id' | 'status'>): Promise<CourseItem> {
-    const response = await fetch(`${API_URL}/courses/${id}`, {
+    const response = await apiFetch(`${API_URL}/courses/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',

@@ -17,7 +17,10 @@ import {
   Save,
   Check,
   Edit,
-  Search
+  Search,
+  
+  
+  ShieldCheck
 } from 'lucide-react';
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
@@ -29,9 +32,10 @@ interface StaffTabProps {
   loadMore?: () => void;
   onAddStaffTrigger: () => void;
   onEditStaffTrigger: (staff: StaffMember) => void;
+  currentUser: any;
 }
 
-const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger }) => {
+const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger, currentUser }) => {
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -47,36 +51,12 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
     }
   }, [staff]);
   
-  // Permissions State
-  const [savingPermissions, setSavingPermissions] = useState<boolean>(false);
-  const [saveSuccess, setSaveSuccess] = useState<boolean>(false);
-  const [permissions, setPermissions] = useState<Record<string, boolean>>({
-    dashboard: true,
-    students: true,
-    attendance: true,
-    batches: false,
-    fees: false,
-    reports: true,
-    settings: false
-  });
-
-  const handleSavePermissions = async () => {
-    if (!selectedStaff) return;
-    setSavingPermissions(true);
-    setSaveSuccess(false);
-    try {
-      await staffService.updateStaffPermissions(selectedStaff.id, permissions);
-      setSaveSuccess(true);
-      setTimeout(() => setSaveSuccess(false), 3000);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSavingPermissions(false);
-    }
-  };
-
-  const togglePermission = (key: string) => {
-    setPermissions(prev => ({ ...prev, [key]: !prev[key] }));
+  // RBAC Permission Check
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
   };
 
   const handleViewProfile = async (stf: StaffMember) => {
@@ -89,15 +69,6 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
     try {
       const fullDetails = await staffService.getStaffDetails(stf.id);
       setSelectedStaff(fullDetails);
-      setPermissions(fullDetails.permissions || {
-        dashboard: true,
-        students: true,
-        attendance: true,
-        batches: stf.id !== '2',
-        fees: stf.id === '2',
-        reports: true,
-        settings: false
-      });
     } catch (err) {
       console.error("Failed to load staff details from database:", err);
     } finally {
@@ -160,13 +131,15 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>
               ID: <span style={{ color: 'var(--primary)' }}>{selectedStaff.code}</span>
             </div>
-            <button 
-              className="tab-button" 
-              onClick={() => onEditStaffTrigger(selectedStaff)}
-              style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)', borderColor: 'rgba(56, 189, 248, 0.3)', cursor: 'pointer' }}
-            >
-              <Edit size={14} /> Edit Profile
-            </button>
+            {checkPermission('staff', 'edit') && (
+              <button 
+                className="tab-button" 
+                onClick={() => onEditStaffTrigger(selectedStaff)}
+                style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)', borderColor: 'rgba(56, 189, 248, 0.3)', cursor: 'pointer' }}
+              >
+                <Edit size={14} /> Edit Profile
+              </button>
+            )}
           </div>
         </div>
 
@@ -248,6 +221,12 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                     <Award size={14} style={{ color: 'var(--primary)' }} /> {selectedStaff.qualification}
                   </span>
                 </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>System Role</span>
+                  <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                    <ShieldCheck size={14} style={{ color: 'var(--accent-purple)' }} /> {selectedStaff.user?.role?.role_name || 'No Role Assigned'}
+                  </span>
+                </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Experience</span>
@@ -327,94 +306,6 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
               </div>
             ) : (
               <>
-                {/* System Access & Role Permissions */}
-                <div className="glass-panel" style={{ padding: '28px', position: 'relative', overflow: 'hidden' }}>
-                  {/* Decorative glow */}
-                  <div style={{ position: 'absolute', top: '-50px', right: '-50px', width: '150px', height: '150px', background: 'var(--primary)', opacity: '0.1', filter: 'blur(50px)', borderRadius: '50%', pointerEvents: 'none' }}></div>
-                  
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-                    <h3 style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Shield size={16} style={{ color: 'var(--primary)' }} /> System Access & Role Permissions
-                    </h3>
-                    
-                    <button 
-                      className="tab-button" 
-                      onClick={handleSavePermissions}
-                      disabled={savingPermissions}
-                      style={{ 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        gap: '6px', 
-                        background: saveSuccess ? 'var(--success-muted)' : 'var(--primary)', 
-                        borderColor: saveSuccess ? 'rgba(16, 185, 129, 0.2)' : 'var(--primary-hover)',
-                        color: saveSuccess ? 'var(--success)' : '#fff',
-                        padding: '8px 16px',
-                        cursor: savingPermissions ? 'wait' : 'pointer',
-                        transition: 'all 0.3s ease'
-                      }}
-                    >
-                      {savingPermissions ? (
-                        <>
-                          <div className="pulse-indicator" style={{ width: '14px', height: '14px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
-                          Saving...
-                        </>
-                      ) : saveSuccess ? (
-                        <>
-                          <Check size={14} /> Saved Successfully
-                        </>
-                      ) : (
-                        <>
-                          <Save size={14} /> Save Access Levels
-                        </>
-                      )}
-                    </button>
-                  </div>
-
-                  <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '20px' }}>
-                    Configure the specific system modules this staff member is authorized to access. Changes apply immediately upon saving.
-                  </p>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px' }}>
-                    {[
-                      { key: 'dashboard', label: 'Dashboard & Analytics' },
-                      { key: 'students', label: 'Student Management' },
-                      { key: 'attendance', label: 'Biometric Attendance' },
-                      { key: 'batches', label: 'Batch & Training' },
-                      { key: 'fees', label: 'Fees & Payments' },
-                      { key: 'reports', label: 'System Reports' },
-                      { key: 'settings', label: 'System Settings' }
-                    ].map(module => (
-                      <div key={module.key} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 16px', background: 'rgba(255,255,255,0.015)', borderRadius: '12px', border: '1px solid var(--border-glass)', transition: 'background 0.2s' }}>
-                        <span style={{ fontSize: '13px', fontWeight: '600', color: permissions[module.key] ? 'var(--text-primary)' : 'var(--text-muted)' }}>{module.label}</span>
-                        <div 
-                          onClick={() => togglePermission(module.key)}
-                          style={{
-                            width: '36px',
-                            height: '20px',
-                            borderRadius: '20px',
-                            background: permissions[module.key] ? 'var(--primary)' : 'rgba(255,255,255,0.1)',
-                            position: 'relative',
-                            cursor: 'pointer',
-                            transition: 'all 0.3s ease',
-                            boxShadow: permissions[module.key] ? '0 0 12px rgba(139, 92, 246, 0.4)' : 'none'
-                          }}
-                        >
-                          <div style={{
-                            position: 'absolute',
-                            top: '2px',
-                            left: permissions[module.key] ? '18px' : '2px',
-                            width: '16px',
-                            height: '16px',
-                            background: '#fff',
-                            borderRadius: '50%',
-                            transition: 'all 0.3s cubic-bezier(0.4, 0.0, 0.2, 1)',
-                            boxShadow: '0 2px 4px rgba(0,0,0,0.2)'
-                          }}></div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
 
                 {/* Batches training list */}
                 <div className="glass-panel" style={{ padding: '28px' }}>
@@ -551,13 +442,15 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
               style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', padding: '0 12px', outline: 'none' }}
             />
           </div>
-          <button 
-            className="tab-button active" 
-            onClick={onAddStaffTrigger} 
-            style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0, cursor: 'pointer' }}
-          >
-            <Plus size={16} /> Add Instructor
-          </button>
+          {checkPermission('staff', 'add') && (
+            <button 
+              className="tab-button active" 
+              onClick={onAddStaffTrigger} 
+              style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0, cursor: 'pointer' }}
+            >
+              <Plus size={16} /> Add Instructor
+            </button>
+          )}
         </div>
       </div>
 
@@ -674,43 +567,6 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                   <User size={13} /> View Full Profile
                 </button>
 
-                {/* Permission Matrix Preview */}
-                <div className="glass-panel" style={{ 
-                  padding: '12px', 
-                  borderRadius: '8px', 
-                  background: 'rgba(255,255,255,0.01)', 
-                  border: '1px solid var(--border-glass)',
-                  pointerEvents: 'none'
-                }}>
-                  <div style={{ 
-                    fontSize: '10px', 
-                    fontWeight: '700', 
-                    textTransform: 'uppercase', 
-                    color: 'var(--text-muted)', 
-                    marginBottom: '8px', 
-                    letterSpacing: '0.5px' 
-                  }}>Dynamic Permission Matrix</div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', fontSize: '11px' }}>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked /> Dashboard
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked /> Students
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked /> Attendance
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked={stf.id !== '2'} /> Batches
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked={stf.id === '2'} /> Fees
-                    </label>
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <input type="checkbox" readOnly checked /> Reports
-                    </label>
-                  </div>
-                </div>
               </div>
             </div>
           ))}

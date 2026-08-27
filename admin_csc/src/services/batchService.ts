@@ -1,4 +1,5 @@
-const API_BASE_URL = import.meta.env.VITE_API_URL || '/api';
+import { apiFetch } from '../utils/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const batchService = {
   /**
@@ -9,7 +10,7 @@ export const batchService = {
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
 
-    const response = await fetch(url.toString(), { signal });
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) {
       throw new Error(`Failed to fetch batches: ${response.statusText}`);
     }
@@ -17,7 +18,7 @@ export const batchService = {
   },
 
   async getBatchesList(signal?: AbortSignal): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/batches/list`, { signal });
+    const response = await apiFetch(`${API_BASE_URL}/batches/list`, { signal });
     if (!response.ok) throw new Error('Failed to fetch batch list');
     return await response.json();
   },
@@ -26,7 +27,7 @@ export const batchService = {
    * Create a new batch.
    */
   async createBatch(payload: any): Promise<any> {
-    const response = await fetch(`${API_BASE_URL}/batches`, {
+    const response = await apiFetch(`${API_BASE_URL}/batches`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -50,7 +51,7 @@ export const batchService = {
    * Update an existing batch.
    */
   async updateBatch(id: string | number, payload: any): Promise<any> {
-    const response = await fetch(`${API_BASE_URL}/batches/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/batches/${id}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -74,7 +75,7 @@ export const batchService = {
    * Delete a batch.
    */
   async deleteBatch(id: string | number): Promise<void> {
-    const response = await fetch(`${API_BASE_URL}/batches/${id}`, {
+    const response = await apiFetch(`${API_BASE_URL}/batches/${id}`, {
       method: 'DELETE',
     });
 
@@ -87,7 +88,7 @@ export const batchService = {
    * Fetch students enrolled in a specific package.
    */
   async getStudentsByCourse(courseId: string | number): Promise<any[]> {
-    const response = await fetch(`${API_BASE_URL}/courses/${courseId}/students`);
+    const response = await apiFetch(`${API_BASE_URL}/courses/${courseId}/students`);
     if (!response.ok) {
       throw new Error(`Failed to fetch students for course: ${response.statusText}`);
     }

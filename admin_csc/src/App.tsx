@@ -42,7 +42,8 @@ import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 
 // Types
-import type { User, ToastConfig, CourseItem, StaffMember, InstituteProfile } from './types';
+import type { ToastConfig, CourseItem, StaffMember, InstituteProfile } from './types';
+import { apiFetch } from './utils/api';
 
 function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
@@ -56,10 +57,10 @@ function App() {
   
   // Authentication states
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
-    const savedAuth = sessionStorage.getItem('csc_current_user');
-    return savedAuth ? true : false;
+    const token = sessionStorage.getItem('csc_token');
+    return token ? true : false;
   });
-  const [currentUser, setCurrentUser] = useState<User | null>(() => {
+  const [currentUser, setCurrentUser] = useState<any>(() => {
     const savedAuth = sessionStorage.getItem('csc_current_user');
     return savedAuth ? JSON.parse(savedAuth) : null;
   });
@@ -85,8 +86,8 @@ function App() {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8000';
-        const res = await fetch(`${API_BASE}/api/settings/profile`);
+        const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+        const res = await apiFetch(`${API_BASE}/api/settings/profile`);
         const data = await res.json();
         if (data.success && data.profile) {
           setInstituteProfile(prev => ({
@@ -344,46 +345,53 @@ function App() {
     setToast({ show: true, message, type });
   };
 
-  const handleLoginSubmit = (emailVal: string, passwordVal: string) => {
+  const handleLoginSubmit = async (emailVal: string, passwordVal: string) => {
     if (!emailVal.trim() || !passwordVal.trim()) {
       triggerToast('Please fill in all fields.', 'info');
       return;
     }
 
-    const emailLower = emailVal.trim().toLowerCase();
-    const password = passwordVal.trim();
-
-    if (emailLower === 'admin' && password === 'password') {
-      const userObj: User = {
-        name: 'Admin Director',
-        role: 'Admin',
-        email: 'admin'
-      };
-      setCurrentUser(userObj);
-      setIsLoggedIn(true);
-      setActiveTab('dashboard');
-      triggerToast('Welcome back, Admin Director!', 'success');
-      sessionStorage.setItem('csc_current_user', JSON.stringify(userObj));
-    } else if (emailLower === 'staff' && password === 'password') {
-      const userObj: User = {
-        name: 'Dr. A. Ramesh',
-        role: 'Staff',
-        email: 'staff'
-      };
-      setCurrentUser(userObj);
-      setIsLoggedIn(true);
-      setActiveTab('dashboard');
-      triggerToast('Welcome back, Dr. Ramesh!', 'success');
-      sessionStorage.setItem('csc_current_user', JSON.stringify(userObj));
-    } else {
-      triggerToast('Invalid credentials. Try admin/password or staff/password.', 'info');
+    try {
+      const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+      const res = await fetch(`${API_BASE}/api/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: emailVal, password: passwordVal })
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        setCurrentUser(data.user);
+        setIsLoggedIn(true);
+        setActiveTab('dashboard');
+        triggerToast(`Welcome back, ${data.user.name}!`, 'success');
+        sessionStorage.setItem('csc_token', data.token);
+        sessionStorage.setItem('csc_current_user', JSON.stringify(data.user));
+      } else {
+        triggerToast(data.message || 'Invalid credentials.', 'info');
+      }
+    } catch (err) {
+      console.error(err);
+      triggerToast('Network error during login.', 'info');
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+      const token = sessionStorage.getItem('csc_token');
+      if (token) {
+        await fetch(`${API_BASE}/api/logout`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+      }
+    } catch (e) {
+      console.error(e);
+    }
     setIsLoggedIn(false);
     setCurrentUser(null);
     setActiveTab('dashboard');
+    sessionStorage.removeItem('csc_token');
     sessionStorage.removeItem('csc_current_user');
     sessionStorage.removeItem('csc_active_tab');
     triggerToast('You have been securely logged out.', 'info');
@@ -482,6 +490,7 @@ function App() {
     address: string;
     shift_time_from?: string;
     shift_time_to?: string;
+    role_id: number;
   }) => {
     if (editingStaff) {
       try {
@@ -661,6 +670,7 @@ function App() {
                   }}
                   onAddStaffTrigger={() => { setEditingStaff(null); setShowAddStaffModal(true); }}
                   onEditStaffTrigger={(stf) => { setEditingStaff(stf); setShowAddStaffModal(true); }}
+                  currentUser={currentUser}
                 />
               )}
 

@@ -101,7 +101,7 @@ const ReportsTab: React.FC = () => {
   const fetchAnalytics = async (filter: string = 'all') => {
     try {
       setLoading(true);
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const API_URL = import.meta.env.VITE_API_URL ?? '/api';
       const res = await fetch(`${API_URL}/analytics?filter=${filter}`);
       if (res.ok) {
         const json = await res.json();
@@ -126,7 +126,7 @@ const ReportsTab: React.FC = () => {
         if (val) params.append(key, val);
       });
       
-      const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000/api';
+      const API_URL = import.meta.env.VITE_API_URL ?? '/api';
       const res = await fetch(`${API_URL}/students?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();

@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Staff;
+use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 class StaffController extends Controller
 {
@@ -12,13 +15,13 @@ class StaffController extends Controller
      */
     public function list()
     {
-        $staff = Staff::select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status')->orderBy('name', 'asc')->get();
+        $staff = Staff::with('user.role')->select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status', 'user_id')->orderBy('name', 'asc')->get();
         return response()->json($staff);
     }
 
     public function index(Request $request)
     {
-        $query = Staff::orderBy('id', 'asc');
+        $query = Staff::with('user.role')->orderBy('id', 'asc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -37,7 +40,7 @@ class StaffController extends Controller
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:staff,email',
+            'email' => 'required|email|unique:staff,email|unique:users,email',
             'mobile' => 'required|string|max:255',
             'gender' => 'required|string|max:255',
             'dob' => 'required|date',
@@ -51,19 +54,41 @@ class StaffController extends Controller
             'address' => 'required|string',
             'shift_time_from' => 'required|date_format:H:i',
             'shift_time_to' => 'required|date_format:H:i',
+            'role_id' => 'required|exists:roles,id',
         ]);
 
-        // Auto generate staff code
-        $latestStaff = Staff::orderBy('id', 'desc')->first();
-        $nextId = $latestStaff ? ($latestStaff->id + 1) : 1;
-        $staffCode = 'CSC-STF-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
+        try {
+            DB::beginTransaction();
 
-        $staff = Staff::create(array_merge($validated, [
-            'staff_code' => $staffCode,
-            'status' => 'active',
-        ]));
+            // Create User Account
+            $user = User::create([
+                'name' => $validated['name'],
+                'email' => $validated['email'],
+                'password' => Hash::make('password'), // default password
+                'role_id' => $validated['role_id'],
+                'status' => 'active'
+            ]);
 
-        return response()->json($staff, 201);
+            // Auto generate staff code
+            $latestStaff = Staff::orderBy('id', 'desc')->first();
+            $nextId = $latestStaff ? ($latestStaff->id + 1) : 1;
+            $staffCode = 'CSC-STF-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
+
+            unset($validated['role_id']);
+
+            $staff = Staff::create(array_merge($validated, [
+                'user_id' => $user->id,
+                'staff_code' => $staffCode,
+                'status' => 'active',
+            ]));
+
+            DB::commit();
+
+            return response()->json($staff->load('user.role'), 201);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error creating staff', 'error' => $e->getMessage()], 500);
+        }
     }
 
     /**
@@ -72,6 +97,7 @@ class StaffController extends Controller
     public function show($id)
     {
         $staff = Staff::with([
+            'user.role',
             'batches' => function ($query) {
                 $query->with('package')->orderBy('id', 'desc');
             },
@@ -89,10 +115,12 @@ class StaffController extends Controller
     public function update(Request $request, $id)
     {
         $staff = Staff::findOrFail($id);
+        
+        $userUniqueRule = $staff->user_id ? '|unique:users,email,' . $staff->user_id : '|unique:users,email';
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
-            'email' => 'required|email|unique:staff,email,' . $staff->id,
+            'email' => 'required|email|unique:staff,email,' . $staff->id . $userUniqueRule,
             'mobile' => 'required|string|max:255',
             'gender' => 'required|string|max:255',
             'dob' => 'required|date',
@@ -106,11 +134,48 @@ class StaffController extends Controller
             'address' => 'sometimes|required|string',
             'shift_time_from' => 'sometimes|required|date_format:H:i',
             'shift_time_to' => 'sometimes|required|date_format:H:i',
+            'role_id' => 'sometimes|required|exists:roles,id',
         ]);
 
-        $staff->update($validated);
+        try {
+            DB::beginTransaction();
 
-        return response()->json($staff);
+            $role_id = $validated['role_id'] ?? null;
+            unset($validated['role_id']);
+
+            $staff->update($validated);
+
+            if ($staff->user_id) {
+                $user = User::find($staff->user_id);
+                if ($user) {
+                    $userUpdate = [
+                        'name' => $validated['name'] ?? $user->name,
+                        'email' => $validated['email'] ?? $user->email,
+                    ];
+                    if ($role_id) {
+                        $userUpdate['role_id'] = $role_id;
+                    }
+                    $user->update($userUpdate);
+                }
+            } else if ($role_id) {
+                // Legacy staff might not have a user, create one
+                $user = User::create([
+                    'name' => $staff->name,
+                    'email' => $staff->email,
+                    'password' => Hash::make('password'),
+                    'role_id' => $role_id,
+                    'status' => 'active'
+                ]);
+                $staff->update(['user_id' => $user->id]);
+            }
+
+            DB::commit();
+
+            return response()->json($staff->load('user.role'));
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error updating staff', 'error' => $e->getMessage()], 500);
+        }
     }
 }
 

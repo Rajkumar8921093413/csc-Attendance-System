@@ -168,6 +168,7 @@ class StudentController extends Controller
                 'package_id' => 'nullable|integer|exists:packages,id',
                 'batch_ids' => 'nullable|string', // JSON string array of batch IDs
                 'status' => 'nullable|string',
+                'device_user_id' => 'nullable|string',
             ]);
 
             // Auto-generate student code [YY][MM][P][XXXX]

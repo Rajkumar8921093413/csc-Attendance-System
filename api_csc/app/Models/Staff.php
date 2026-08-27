@@ -13,6 +13,7 @@ class Staff extends Model
     protected $table = 'staff';
 
     protected $fillable = [
+        'user_id',
         'staff_code',
         'photo',
         'name',
@@ -53,5 +54,13 @@ class Staff extends Model
     public function attendance()
     {
         return $this->hasMany(StaffAttendance::class);
+    }
+
+    /**
+     * Get the user associated with this staff member.
+     */
+    public function user()
+    {
+        return $this->belongsTo(User::class);
     }
 }

@@ -22,6 +22,7 @@ interface StaffModalProps {
     address: string;
     shift_time_from?: string;
     shift_time_to?: string;
+    role_id: number;
   }) => Promise<void>;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
 }
@@ -51,7 +52,29 @@ const StaffModal: React.FC<StaffModalProps> = ({
   const [address, setAddress] = useState('');
   const [shiftTimeFrom, setShiftTimeFrom] = useState('');
   const [shiftTimeTo, setShiftTimeTo] = useState('');
+  const [roleId, setRoleId] = useState<number>(0);
+  const [roles, setRoles] = useState<any[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    // Fetch roles
+    const fetchRoles = async () => {
+      try {
+        const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+        const token = sessionStorage.getItem('csc_token');
+        const res = await fetch(`${API_BASE}/api/roles`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        if (data.success) {
+          setRoles(data.data.filter((r: any) => r.role_name !== 'Super Admin'));
+        }
+      } catch (err) {
+        console.error('Failed to fetch roles');
+      }
+    };
+    fetchRoles();
+  }, []);
 
   useEffect(() => {
     if (show && editingStaff) {
@@ -71,6 +94,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
       // Format backend times (e.g., "09:00:00") to HTML input time ("09:00")
       setShiftTimeFrom(editingStaff.shift_time_from ? editingStaff.shift_time_from.substring(0, 5) : '');
       setShiftTimeTo(editingStaff.shift_time_to ? editingStaff.shift_time_to.substring(0, 5) : '');
+      setRoleId(editingStaff.user?.role_id || 0);
     } else if (show && !editingStaff) {
       setName('');
       setEmail('');
@@ -88,6 +112,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setAddress('');
       setShiftTimeFrom('09:00');
       setShiftTimeTo('18:00');
+      setRoleId(0);
     }
   }, [show, editingStaff]);
 
@@ -106,7 +131,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
       !emergencyContact.trim() || 
       !address.trim() ||
       !shiftTimeFrom.trim() ||
-      !shiftTimeTo.trim()
+      !shiftTimeTo.trim() ||
+      !roleId
     ) {
       triggerToast('Please fill in all required fields.', 'info');
       return;
@@ -129,7 +155,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
         emergency_contact: emergencyContact.trim(),
         address: address.trim(),
         shift_time_from: shiftTimeFrom,
-        shift_time_to: shiftTimeTo
+        shift_time_to: shiftTimeTo,
+        role_id: roleId
       });
     } finally {
       setIsSubmitting(false);
@@ -157,6 +184,24 @@ const StaffModal: React.FC<StaffModalProps> = ({
               onChange={(e) => setName(e.target.value)}
               required
             />
+          </div>
+
+          <div className="login-form-group">
+            <label className="login-label">Assign Role *</label>
+            <select 
+              className="simulator-select" 
+              value={roleId} 
+              onChange={(e) => setRoleId(Number(e.target.value))}
+              required
+            >
+              <option value={0} disabled>Select Role...</option>
+              {roles.map(r => (
+                <option key={r.id} value={r.id}>{r.role_name}</option>
+              ))}
+            </select>
+            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+              This role determines sidebar access and permissions. A default password 'password' will be created.
+            </p>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
