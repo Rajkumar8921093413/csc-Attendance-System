@@ -27,6 +27,7 @@ import {
 
 import type { InstituteProfile } from '../types';
 import RolesManager from './RolesManager';
+import { apiFetch } from '../utils/api';
 
 interface SettingsTabProps {
   theme: 'dark' | 'light';
@@ -120,7 +121,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     const API_BASE = import.meta.env.VITE_API_BASE ?? '';
     
     // Save Gemini keys
-    fetch(`${API_BASE}/api/settings/test-gemini`, {
+    apiFetch(`${API_BASE}/api/settings/test-gemini`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ gemini_api_keys: geminiKeys })
@@ -136,8 +137,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
       if (logoFile) {
         formData.append('logo', logoFile);
       }
-      
-      const res = await fetch(`${API_BASE}/api/settings/profile`, {
+      const res = await apiFetch(`${API_BASE}/api/settings/profile`, {
         method: 'POST',
         body: formData
       });
@@ -180,7 +180,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     
     try {
       const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-      const response = await fetch(`${API_BASE}/api/settings/test-gemini`, {
+      const response = await apiFetch(`${API_BASE}/api/settings/test-gemini`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

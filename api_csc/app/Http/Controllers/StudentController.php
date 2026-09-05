@@ -341,6 +341,16 @@ class StudentController extends Controller
             $batch_ids_json = $studentData['batch_ids'] ?? null;
             unset($studentData['batch_ids']);
 
+            // Detect if package has changed. If so, delete the old fee ledger to allow a fresh start.
+            $oldPackageId = $student->package_id;
+            $newPackageId = $studentData['package_id'] ?? null;
+
+            if ($oldPackageId && $newPackageId && $oldPackageId != $newPackageId) {
+                \App\Models\Fee::where('student_id', $student->id)
+                               ->where('package_id', $oldPackageId)
+                               ->delete();
+            }
+
             // Handle photo deletion or replacement
             if ($request->input('delete_photo') === 'true' || $request->hasFile('photo')) {
                 if ($student->photo) {
@@ -493,6 +503,154 @@ class StudentController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Import legacy students from a CSV file (Custom Format).
+     */
+    public function importCsv(Request $request)
+    {
+        $request->validate([
+            'file' => 'required|mimes:csv,txt'
+        ]);
+
+        $file = $request->file('file');
+        $handle = fopen($file->getRealPath(), 'r');
+        $bom = fread($handle, 3);
+        if ($bom !== "\xEF\xBB\xBF") {
+            rewind($handle);
+        }
+        $headers = fgetcsv($handle);
+        
+        if (!$headers) {
+            return response()->json(['error' => 'Empty CSV file.'], 400);
+        }
+
+        $headers = array_map(function($h) { return trim(strtolower($h)); }, $headers);
+        
+        // Custom Columns Based on User's Excel
+        $colName = array_search('name', $headers);
+        $colMobNo = array_search('mob.no', $headers);
+        $colDoj = array_search('doj', $headers);
+        $colCourse = array_search('course', $headers);
+        $colENo = array_search('e.no', $headers);
+        $colFees = array_search('fees', $headers);
+        $colPaid = array_search('paid', $headers);
+        $colGender = array_search('gender', $headers);
+
+        if ($colName === false || $colMobNo === false || $colCourse === false || $colFees === false) {
+            return response()->json(['error' => 'Missing required custom columns (NAME, MOB.NO, COURSE, fees).'], 400);
+        }
+
+        $imported = 0;
+        
+        DB::beginTransaction();
+        try {
+            while (($row = fgetcsv($handle)) !== false) {
+                if (!isset($row[$colName]) || empty(trim($row[$colName])) || empty(trim($row[$colMobNo]))) {
+                    continue;
+                }
+
+                $mobile = trim($row[$colMobNo]);
+                if (Student::where('mobile', $mobile)->exists()) {
+                    continue; 
+                }
+
+                // Dynamic Package Lookup
+                $courseName = trim($row[$colCourse]);
+                $package = \App\Models\Package::where('package_name', 'LIKE', "%{$courseName}%")->first();
+                
+                // If package isn't found exactly, try finding the closest match or skip
+                if (!$package) {
+                    continue; // You could log this or handle it differently
+                }
+
+                // Date Parsing (handle DD.MM.YYYY and DD-MM-YYYY)
+                $joiningDateStr = trim($row[$colDoj]);
+                if (empty($joiningDateStr)) {
+                    $joiningDate = now();
+                } else {
+                    $joiningDateStr = str_replace('.', '-', $joiningDateStr);
+                    try {
+                        $joiningDate = \Carbon\Carbon::parse($joiningDateStr);
+                    } catch (\Exception $e) {
+                        $joiningDate = now();
+                    }
+                }
+
+                $year = $joiningDate->format('y');
+                $month = $joiningDate->format('m');
+                $packageInitial = strtoupper(substr($package->package_name, 0, 1));
+                
+                $count = Student::count();
+                $sequentialCode = str_pad($count + 1, 4, '0', STR_PAD_LEFT);
+                $studentCode = $year . $month . $packageInitial . $sequentialCode;
+
+                $enrollmentNo = $colENo !== false && !empty(trim($row[$colENo])) ? trim($row[$colENo]) : $studentCode . 'O';
+                
+                $gender = 'Other';
+                if ($colGender !== false && !empty(trim($row[$colGender]))) {
+                    $g = strtoupper(trim($row[$colGender]));
+                    if ($g === 'MALE' || $g === 'M') $gender = 'Male';
+                    if ($g === 'FEMALE' || $g === 'F') $gender = 'Female';
+                }
+
+                // Create student
+                $student = Student::create([
+                    'first_name' => trim($row[$colName]),
+                    'last_name' => null,
+                    'mobile' => $mobile,
+                    'package_id' => $package->id,
+                    'student_code' => $studentCode,
+                    'enrollment_no' => $enrollmentNo,
+                    'gender' => $gender,
+                    'dob' => '2000-01-01',
+                    'status' => 'Active',
+                    'created_at' => $joiningDate,
+                    'updated_at' => $joiningDate
+                ]);
+
+                $totalAmount = (float) trim($row[$colFees]);
+                $paidAmount = $colPaid !== false ? (float) trim($row[$colPaid]) : 0;
+                
+                $finalAmount = $totalAmount;
+                $pendingAmount = $finalAmount - $paidAmount;
+
+                $fee = \App\Models\Fee::create([
+                    'student_id' => $student->id,
+                    'package_id' => $package->id,
+                    'total_amount' => $totalAmount,
+                    'discount' => 0,
+                    'final_amount' => $finalAmount,
+                    'paid_amount' => $paidAmount,
+                    'pending_amount' => $pendingAmount,
+                    'payment_status' => $pendingAmount <= 0 ? 'Completed' : 'Pending',
+                    'created_at' => $joiningDate,
+                    'updated_at' => $joiningDate
+                ]);
+
+                if ($paidAmount > 0) {
+                    \App\Models\Payment::create([
+                        'fee_id' => $fee->id,
+                        'amount' => $paidAmount,
+                        'payment_date' => $joiningDate,
+                        'payment_method' => 'Cash',
+                        'reference_no' => 'LEGACY-IMPORT',
+                        'created_at' => $joiningDate,
+                        'updated_at' => $joiningDate
+                    ]);
+                }
+
+                $imported++;
+            }
+            DB::commit();
+            fclose($handle);
+            return response()->json(['message' => "Successfully imported $imported students."], 200);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            fclose($handle);
+            return response()->json(['error' => 'Import failed: ' . $e->getMessage()], 500);
         }
     }
 }

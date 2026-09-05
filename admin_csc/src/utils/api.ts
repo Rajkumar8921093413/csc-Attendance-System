@@ -9,3 +9,16 @@ export const apiFetch = async (input: RequestInfo | URL, init?: RequestInit): Pr
 
   return fetch(input, { ...init, headers });
 };
+
+export const handleApiError = async (response: Response, defaultMessage: string = 'An error occurred.') => {
+  try {
+    const errData = await response.json();
+    if (errData.errors) {
+      const messages = Object.values(errData.errors).flat().join(' ');
+      return new Error(messages || errData.message || defaultMessage);
+    }
+    return new Error(errData.message || defaultMessage);
+  } catch (e) {
+    return new Error(defaultMessage);
+  }
+};

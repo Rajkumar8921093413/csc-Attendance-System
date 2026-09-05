@@ -21,9 +21,11 @@ Route::middleware('auth:sanctum')->group(function () {
     // Auth Check
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::put('/me/credentials', [AuthController::class, 'updateCredentials']);
 
     // Analytics Dashboard
     Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware('check.permission:analytics,view');
+    Route::get('/overview-dashboard', [AnalyticsController::class, 'overviewDashboard'])->middleware('check.permission:dashboard,view');
 
     // Attendance
     Route::prefix('attendance')->middleware('check.permission:attendance,view')->group(function() {
@@ -51,6 +53,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('students')->group(function() {
         Route::get('/', [StudentController::class, 'index'])->middleware('check.permission:students,view');
         Route::post('/', [StudentController::class, 'store'])->middleware('check.permission:students,add');
+        Route::post('/import-csv', [StudentController::class, 'importCsv'])->middleware('check.permission:students,add');
         Route::get('/{id}', [StudentController::class, 'show'])->middleware('check.permission:students,view');
         Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
     });
@@ -70,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/', [StaffController::class, 'index'])->middleware('check.permission:staff,view');
         Route::post('/', [StaffController::class, 'store'])->middleware('check.permission:staff,add');
         Route::put('/{id}', [StaffController::class, 'update'])->middleware('check.permission:staff,edit');
+        Route::put('/{id}/credentials', [StaffController::class, 'updateStaffCredentials'])->middleware('check.permission:staff,edit');
         Route::get('/{id}', [StaffController::class, 'show'])->middleware('check.permission:staff,view');
     });
 

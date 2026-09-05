@@ -21,6 +21,8 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 }) => {
   const [courses, setCourses] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
+  const [courseSearchTerm, setCourseSearchTerm] = useState('');
+  const [staffSearchTerm, setStaffSearchTerm] = useState('');
   const [formData, setFormData] = useState({
     batch_name: '',
     course_id: '',
@@ -40,20 +42,43 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
 
   useEffect(() => {
-    const fetchLists = async () => {
+    const fetchCourses = async () => {
       try {
-        const [cList, sList] = await Promise.all([
-          courseService.getCoursesList(),
-          staffService.getStaffList()
-        ]);
-        setCourses(cList);
-        setStaff(sList);
+        const res = await courseService.getCoursesList(courseSearchTerm);
+        if (editingBatch && editingBatch.course && !res.some(c => c.id.toString() === editingBatch.course_id.toString())) {
+          res.unshift({ id: editingBatch.course.id.toString(), name: editingBatch.course.course_name });
+        }
+        setCourses(res);
       } catch (err) {
-        console.error("Failed to fetch lists", err);
+        console.error("Failed to fetch courses", err);
       }
     };
-    fetchLists();
-  }, []);
+    const timer = setTimeout(fetchCourses, 300);
+    return () => clearTimeout(timer);
+  }, [courseSearchTerm, editingBatch]);
+
+  useEffect(() => {
+    const fetchStaff = async () => {
+      try {
+        const res = await staffService.getStaffList(staffSearchTerm);
+        if (editingBatch && editingBatch.trainer && !res.some(s => s.id.toString() === editingBatch.trainer_id.toString())) {
+          res.unshift({ 
+            id: editingBatch.trainer.id.toString(), 
+            name: editingBatch.trainer.name, 
+            code: '',
+            status: 'Active',
+            shift_time_from: '',
+            shift_time_to: ''
+          });
+        }
+        setStaff(res);
+      } catch (err) {
+        console.error("Failed to fetch staff", err);
+      }
+    };
+    const timer = setTimeout(fetchStaff, 300);
+    return () => clearTimeout(timer);
+  }, [staffSearchTerm, editingBatch]);
 
   useEffect(() => {
     if (editingBatch) {
@@ -199,16 +224,21 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                   options={courses.map(course => ({ value: course.id.toString(), label: course.name }))}
                   placeholder="Select Course"
                   disabled={!!editingBatch}
+                  isAsync={true}
+                  onSearchChange={setCourseSearchTerm}
                 />
               </div>
               <div className="form-group">
                 <label className="form-label">Assigned Trainer *</label>
-                <select name="trainer_id" className="glass-input" value={formData.trainer_id} onChange={handleChange} required>
-                  <option value="" disabled>Select Trainer</option>
-                  {staff.map(member => (
-                    <option key={member.id} value={member.id}>{member.name} ({member.staff_code})</option>
-                  ))}
-                </select>
+                <SearchableSelect
+                  name="trainer_id"
+                  value={formData.trainer_id.toString()}
+                  onChange={(val) => handleChange({ target: { name: 'trainer_id', value: val } } as any)}
+                  options={staff.map(member => ({ value: member.id.toString(), label: member.code ? `${member.name} (${member.code})` : member.name }))}
+                  placeholder="Select Trainer"
+                  isAsync={true}
+                  onSearchChange={setStaffSearchTerm}
+                />
               </div>
             </div>
 

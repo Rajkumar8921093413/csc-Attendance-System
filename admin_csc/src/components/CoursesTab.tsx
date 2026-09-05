@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Plus, Edit2, Search } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Plus, Edit2, Search, LayoutGrid, List as ListIcon, BookOpen, CheckCircle, XCircle } from 'lucide-react';
 import type { CourseItem, User } from '../types';
 
 interface CoursesTabProps {
@@ -10,6 +10,8 @@ interface CoursesTabProps {
   currentUser: User | null;
   onAddCourse: () => void;
   onEditCourse: (course: CourseItem) => void;
+  courseStats?: { total: number, active: number, inactive: number };
+  onSearch?: (query: string) => void;
 }
 
 const CoursesTab: React.FC<CoursesTabProps> = ({
@@ -19,22 +21,49 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
   loadMore,
   currentUser,
   onAddCourse,
-  onEditCourse
+  onEditCourse,
+  courseStats,
+  onSearch
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState('newest');
 
-  const filteredCourses = courses.filter(course => 
-    course.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-    (course.description && course.description.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
 
-  if (coursesLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-      </div>
-    );
-  }
+  useEffect(() => {
+    if (!onSearch) return;
+    const timeoutId = setTimeout(() => {
+      onSearch(searchQuery);
+    }, 400);
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery, onSearch]);
+
+  const filteredCourses = [...courses].sort((a, b) => {
+    switch (sortBy) {
+      case 'name-asc':
+        return a.name.localeCompare(b.name);
+      case 'name-desc':
+        return b.name.localeCompare(a.name);
+      case 'hours-desc':
+        return (b.hours || 0) - (a.hours || 0);
+      case 'hours-asc':
+        return (a.hours || 0) - (b.hours || 0);
+      case 'newest':
+      default:
+        // Assuming newer courses are added at the end, or IDs are sequential/time-based
+        // If IDs are numeric strings:
+        if (!isNaN(Number(a.id)) && !isNaN(Number(b.id))) {
+            return Number(b.id) - Number(a.id);
+        }
+        return b.id.localeCompare(a.id);
+    }
+  });
 
   return (
     <div className="page-transition">
@@ -43,12 +72,45 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
           <h1 className="page-title">Course Catalog</h1>
           <p className="page-subtitle">Configure syllabus, durations, hours and topic structures.</p>
         </div>
-        <button className="tab-button active" onClick={onAddCourse} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <Plus size={14} /> Add New Course
-        </button>
+        {checkPermission('courses', 'add') && (
+          <button className="tab-button active" onClick={onAddCourse} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Plus size={14} /> Add New Course
+          </button>
+        )}
       </div>
 
-      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px' }}>
+      {/* STATS CARDS */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+        <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
+            <BookOpen size={24} />
+          </div>
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Total Courses</div>
+            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text-primary)' }}>{courseStats?.total || 0}</div>
+          </div>
+        </div>
+        <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--success)' }}>
+            <CheckCircle size={24} />
+          </div>
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Active Courses</div>
+            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text-primary)' }}>{courseStats?.active || 0}</div>
+          </div>
+        </div>
+        <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)' }}>
+            <XCircle size={24} />
+          </div>
+          <div>
+            <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Inactive Courses</div>
+            <div style={{ fontSize: '24px', fontWeight: '800', color: 'var(--text-primary)' }}>{courseStats?.inactive || 0}</div>
+          </div>
+        </div>
+      </div>
+
+      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
           <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
           <input 
@@ -60,9 +122,67 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+        
+        <div style={{ position: 'relative' }}>
+          <select 
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="glass-input"
+            style={{ appearance: 'none', paddingRight: '32px', minWidth: '160px', cursor: 'pointer' }}
+          >
+            <option value="newest">Newest Added</option>
+            <option value="name-asc">Course Name (A-Z)</option>
+            <option value="name-desc">Course Name (Z-A)</option>
+            <option value="hours-desc">Highest Hours</option>
+            <option value="hours-asc">Lowest Hours</option>
+          </select>
+          <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: '2px', color: 'var(--text-muted)' }}>
+             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+          <button 
+            onClick={() => setViewMode('grid')}
+            style={{ 
+              padding: '6px 12px', 
+              borderRadius: '6px', 
+              border: 'none', 
+              background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
+              color: viewMode === 'grid' ? '#fff' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: '600',
+              transition: 'all 0.2s'
+            }}
+          >
+            <LayoutGrid size={14} /> Grid
+          </button>
+          <button 
+            onClick={() => setViewMode('list')}
+            style={{ 
+              padding: '6px 12px', 
+              borderRadius: '6px', 
+              border: 'none', 
+              background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
+              color: viewMode === 'list' ? '#fff' : 'var(--text-secondary)',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '6px',
+              fontSize: '12px',
+              fontWeight: '600',
+              transition: 'all 0.2s'
+            }}
+          >
+            <ListIcon size={14} /> List
+          </button>
+        </div>
       </div>
       
-      {/* COURSE TILES GRID */}
+      {/* COURSES DISPLAY */}
       {coursesLoading ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
           <div className="pulse-indicator" style={{ 
@@ -78,63 +198,121 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
           </span>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+        <>
           {filteredCourses.length === 0 ? (
-            <div style={{ gridColumn: '1 / -1', padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
+            <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
               No courses found matching your search.
             </div>
-          ) : (
-            filteredCourses.map(course => (
-            <div className="glass-panel" key={course.id} style={{ padding: '24px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+          ) : viewMode === 'grid' ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+              {filteredCourses.map(course => (
+                <div className="glass-panel" key={course.id} style={{ padding: '24px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <span style={{ fontSize: '11px', color: course.status === 'Active' ? 'var(--success)' : 'var(--danger)', fontWeight: '600' }}>
+                        {course.status}
+                      </span>
+                      {checkPermission('courses', 'edit') && (
+                        <button 
+                          type="button"
+                          onClick={() => onEditCourse(course)} 
+                          style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', padding: '2px', display: 'flex', alignItems: 'center', transition: 'color 0.2s' }}
+                          onMouseOver={(e) => (e.currentTarget.style.color = 'var(--primary)')}
+                          onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
+                          title="Edit Course"
+                        >
+                          <Edit2 size={12} />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '8px', color: 'var(--text-primary)' }}>{course.name}</h3>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', minHeight: '36px' }}>{course.description}</p>
+                  
+                  <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '16px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Duration:</span> <span style={{ fontWeight: '600' }}>{course.duration}</span></div>
+                    <div><span style={{ color: 'var(--text-muted)' }}>Daily Hours:</span> <span style={{ fontWeight: '600' }}>{course.hours} Hrs/Day</span></div>
+                  </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <span style={{ fontSize: '11px', color: course.status === 'Active' ? 'var(--success)' : 'var(--danger)', fontWeight: '600' }}>
-                    {course.status}
-                  </span>
-                  {currentUser?.role === 'Admin' && (
-                    <button 
-                      type="button"
-                      onClick={() => onEditCourse(course)} 
-                      style={{ 
-                        background: 'none', 
-                        border: 'none', 
-                        color: 'var(--text-secondary)', 
-                        cursor: 'pointer', 
-                        padding: '2px', 
-                        display: 'flex', 
-                        alignItems: 'center', 
-                        transition: 'color 0.2s' 
-                      }}
-                      onMouseOver={(e) => (e.currentTarget.style.color = 'var(--primary)')}
-                      onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
-                      title="Edit Course"
-                    >
-                      <Edit2 size={12} />
-                    </button>
-                  )}
+                  {/* Topics breakdown */}
+                  <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-glass)', padding: '12px', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '8px' }}>Topics Curriculum</div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {course.topics.map(t => (
+                        <span key={t} style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-secondary)' }}>{t}</span>
+                      ))}
+                    </div>
+                  </div>
                 </div>
-              </div>
-              <h3 style={{ fontSize: '16px', fontWeight: '700', marginBottom: '8px', color: 'var(--text-primary)' }}>{course.name}</h3>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '16px', minHeight: '36px' }}>{course.description}</p>
-              
-              <div style={{ borderTop: '1px solid var(--border-glass)', paddingTop: '16px', marginBottom: '16px', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
-                <div><span style={{ color: 'var(--text-muted)' }}>Duration:</span> <span style={{ fontWeight: '600' }}>{course.duration}</span></div>
-                <div><span style={{ color: 'var(--text-muted)' }}>Daily Hours:</span> <span style={{ fontWeight: '600' }}>{course.hours} Hrs/Day</span></div>
-              </div>
-
-              {/* Topics breakdown */}
-              <div style={{ background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-glass)', padding: '12px', borderRadius: '8px' }}>
-                <div style={{ fontSize: '10px', fontWeight: '700', textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: '8px' }}>Topics Curriculum</div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                  {course.topics.map(t => (
-                    <span key={t} style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-secondary)' }}>{t}</span>
-                  ))}
-                </div>
-              </div>
+              ))}
             </div>
-          )))}
-        </div>
+          ) : (
+            <div className="glass-panel" style={{ overflow: 'hidden' }}>
+              <table className="glass-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '50px' }}>S.No</th>
+                    <th>Course Name</th>
+                    <th>Category</th>
+                    <th>Duration</th>
+                    <th>Daily Hours</th>
+                    <th>Topics</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredCourses.map((course, index) => (
+                    <tr key={course.id}>
+                      <td style={{ color: 'var(--text-muted)', fontWeight: '600' }}>{index + 1}</td>
+                      <td>
+                        <div style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{course.name}</div>
+                      </td>
+                      <td>{course.category}</td>
+                      <td>{course.duration}</td>
+                      <td>{course.hours} Hrs/Day</td>
+                      <td>
+                        <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', maxWidth: '200px' }}>
+                          {course.topics.slice(0, 3).map((t, i) => (
+                            <span key={i} style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-secondary)' }}>{t}</span>
+                          ))}
+                          {course.topics.length > 3 && (
+                            <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-secondary)' }}>+{course.topics.length - 3}</span>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        <span style={{ 
+                          fontSize: '11px', 
+                          fontWeight: '600',
+                          padding: '4px 8px', 
+                          borderRadius: '12px', 
+                          background: course.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                          color: course.status === 'Active' ? 'var(--success)' : 'var(--danger)' 
+                        }}>
+                          {course.status}
+                        </span>
+                      </td>
+                      <td>
+                        {checkPermission('courses', 'edit') && (
+                          <button 
+                            type="button"
+                            onClick={() => onEditCourse(course)} 
+                            style={{ background: 'none', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', transition: 'color 0.2s' }}
+                            onMouseOver={(e) => (e.currentTarget.style.color = 'var(--primary)')}
+                            onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
+                          >
+                            <Edit2 size={16} />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
 
       {/* Load More Button */}

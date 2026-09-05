@@ -3,7 +3,6 @@ import { X, Save, Plus, Trash2, User, DollarSign } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import { packageService } from '../services/packageService';
 import { batchService } from '../services/batchService';
-import { courseService } from '../services/courseService';
 import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
@@ -40,8 +39,8 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     guardian_name: studentData.guardian_name || '',
     guardian_occupation: studentData.guardian_occupation || '',
     temp_address: studentData.temp_address || '',
-    offer_id: studentData.offer_id || '',
-    package_id: studentData.package_id || '',
+    offer_id: studentData.offer_id ? studentData.offer_id.toString() : '',
+    package_id: studentData.package_id ? studentData.package_id.toString() : '',
     batch_ids: (studentData.batches || []).map((b: any) => b.id.toString()),
     enrollment_no_staff: (studentData.enrollment_no && studentData.enrollment_no.length >= 5) ? studentData.enrollment_no.slice(5) : '',
     common_ent_no: studentData.common_ent_no || '',
@@ -71,9 +70,9 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   const [offers, setOffers] = useState<Offer[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
-  const [courses, setCourses] = useState<any[]>([]);
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
+  const [packageSearchTerm, setPackageSearchTerm] = useState('');
 
   useEffect(() => {
     let feeExists = false;
@@ -124,17 +123,13 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     if (show) {
       const fetchEnrollmentData = async () => {
         try {
-          const [offersData, packagesData, batchesData, coursesData] = await Promise.all([
+          const [offersData, batchesData] = await Promise.all([
             offerService.getOffers(),
-            packageService.getPackagesList(),
-            batchService.getBatchesList(),
-            courseService.getCoursesList()
+            batchService.getBatchesList()
           ]);
           const offersArray = Array.isArray(offersData) ? offersData : (offersData.data || []);
           setOffers(offersArray.filter((offer: Offer) => offer.status === 'Active' || offer.id === studentData.offer_id));
-          setPackages(packagesData);
           setBatches(batchesData.filter((b: any) => b.status === 'Active' || (studentData.batches && studentData.batches.some((sb: any) => sb.id === b.id))));
-          setCourses(coursesData);
         } catch (err) {
           console.error('Failed to load enrollment data', err);
         }
@@ -142,6 +137,30 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       fetchEnrollmentData();
     }
   }, [show, studentData.offer_id, studentData.batches]);
+
+  useEffect(() => {
+    if (!show) return;
+    const fetchPackages = async () => {
+      try {
+        const packRes = await packageService.getPackagesList(packageSearchTerm);
+        // if editing student already has a package that isn't in search results, we should keep it
+        if (studentData.package_id && !packRes.some(p => p.id.toString() === studentData.package_id.toString())) {
+           // We might not have the full object here, but we can rely on the existing packages array if we append
+        }
+        setPackages(prev => {
+           const existing = prev.find(p => p.id.toString() === studentData.package_id?.toString());
+           if (existing && !packRes.some(p => p.id.toString() === existing.id.toString())) {
+             return [existing, ...packRes];
+           }
+           return packRes;
+        });
+      } catch (err) {
+        console.error("Failed to fetch packages", err);
+      }
+    };
+    const timer = setTimeout(fetchPackages, 300);
+    return () => clearTimeout(timer);
+  }, [packageSearchTerm, show, studentData.package_id]);
 
   const handleOfferSuccess = (newOffer: Offer) => {
     setOffers(prev => [...prev, newOffer]);
@@ -158,7 +177,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     const yy = d.getFullYear().toString().slice(-2);
     const mm = (d.getMonth() + 1).toString().padStart(2, '0');
     
-    let offerInitial = 'N';
+    let offerInitial = 'O';
     if (formData.offer_id) {
       const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
       if (selectedOffer && selectedOffer.offer_name) {
@@ -497,13 +516,15 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   </div>
                   <SearchableSelect
                     name="package_id"
-                    value={formData.package_id?.toString() || ''}
-                    onChange={(val) => setFormData(prev => ({...prev, package_id: val}))}
-                    placeholder="-- No Package Selected --"
+                    value={formData.package_id}
+                    onChange={(val) => setFormData(prev => ({ ...prev, package_id: val }))}
+                    placeholder="-- Select a Package --"
                     options={[
-                      { value: '', label: '-- No Package Selected --' },
-                      ...packages.map((pkg: any) => ({ value: pkg.id.toString(), label: pkg.package_name }))
+                      { value: '', label: '-- None (Lead only) --' },
+                      ...packages.map(p => ({ value: p.id.toString(), label: p.package_name }))
                     ]}
+                    isAsync={true}
+                    onSearchChange={setPackageSearchTerm}
                   />
                 </div>
                 <div className="form-group">
@@ -547,11 +568,17 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
 
             {/* Initial Payment Details (Dynamic) */}
             {formData.package_id && !hasExistingFeeForPackage && (
-              <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)', marginBottom: '24px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--success)' }}>
-                  <DollarSign size={20} />
-                  <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Initial Payment Details</h3>
-                </div>
+              <>
+                {studentData.package_id && formData.package_id.toString() !== studentData.package_id.toString() && (
+                  <div className="fade-in" style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.3)', marginBottom: '24px', fontSize: '14px', lineHeight: '1.5' }}>
+                    <strong>⚠️ Data Loss Warning:</strong> You are changing the enrolled package. Saving this will <strong>permanently delete</strong> the old fee ledger and any associated payments, and start fresh with this new package.
+                  </div>
+                )}
+                <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)', marginBottom: '24px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--success)' }}>
+                    <DollarSign size={20} />
+                    <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Initial Payment Details</h3>
+                  </div>
 
                 {/* Discount Configuration */}
                 <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
@@ -616,6 +643,20 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                     <input type="text" className="glass-input" name="reference_no" value={formData.reference_no} onChange={handleChange} placeholder="Txn ID / Cheque No" />
                   </div>
                 </div>
+              </div>
+              </>
+            )}
+
+            {/* Existing Fee Ledger Info Message */}
+            {formData.package_id && hasExistingFeeForPackage && (
+              <div className="glass-panel fade-in" style={{ padding: '24px', border: '1px solid rgba(56, 189, 248, 0.3)', background: 'linear-gradient(145deg, rgba(56, 189, 248, 0.05) 0%, rgba(0,0,0,0) 100%)', marginBottom: '24px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px', color: 'var(--primary)' }}>
+                  <DollarSign size={20} />
+                  <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Fee Ledger Generated</h3>
+                </div>
+                <p style={{ color: 'var(--text-secondary)', fontSize: '14px', margin: 0, lineHeight: '1.6' }}>
+                  A fee ledger for the assigned package has already been generated. <strong>Initial Payment Details</strong> are hidden during edit. To modify the manual discount or add a new payment, please navigate to the <strong>Fees & Payments</strong> section in the student's Enrolled Profile page.
+                </p>
               </div>
             )}
 
@@ -740,7 +781,6 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       <PackageModal 
         show={isPackageModalOpen}
         editingPackage={null}
-        courses={courses}
         onClose={() => setIsPackageModalOpen(false)}
         onSubmit={async (data) => {
           try {

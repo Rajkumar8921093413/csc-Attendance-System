@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Tag, Plus, Edit2, Trash2, Calendar, Award, Search } from 'lucide-react';
+import { Plus, Edit2, Trash2, Calendar, Award, Search } from 'lucide-react';
 import { offerService } from '../services/offerService';
-import type { Offer } from '../types';
+import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
 
 interface OffersTabProps {
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  currentUser: User | null;
 }
 
-const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
+const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -17,6 +18,13 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
 
   const fetchOffers = async (pageToLoad: number = 1, isNew: boolean = true) => {
     if (isNew) setLoading(true);
@@ -88,11 +96,8 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
         <div>
-          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Tag className="text-primary" />
-            Special Offers
-          </h2>
-          <p className="page-subtitle">Create and manage discount offers for student enrollments.</p>
+          <h1 className="page-title">Special Offers</h1>
+          <p className="page-subtitle">Configure seasonal discounts and merit-based fee structures.</p>
         </div>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
@@ -105,22 +110,24 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
               style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', padding: '0 12px', outline: 'none' }}
             />
           </div>
-          <button className="btn-primary" onClick={() => handleOpenModal()} style={{ height: '44px' }}>
-            <Plus size={16} /> Create Offer
-          </button>
+          {checkPermission('offers', 'add') && (
+            <button className="tab-button active" onClick={() => handleOpenModal()} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '44px' }}>
+              <Plus size={14} /> Create Offer
+            </button>
+          )}
         </div>
       </div>
 
       {offers.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Tag size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
-          <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Offers Available</h3>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
-            You haven't created any promotional offers yet.
-          </p>
-          <button className="btn-primary" onClick={() => handleOpenModal()}>
-            <Plus size={16} /> Create First Offer
-          </button>
+          <Award size={48} style={{ color: 'rgba(255,255,255,0.1)', margin: '0 auto 16px auto' }} />
+          <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Offers Created</h3>
+          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Create your first seasonal or merit-based discount offer.</p>
+          {checkPermission('offers', 'add') && (
+            <button className="tab-button" onClick={() => handleOpenModal()} style={{ background: 'rgba(168, 85, 247, 0.1)', color: 'var(--accent-purple)' }}>
+              <Plus size={16} /> Create First Offer
+            </button>
+          )}
         </div>
       ) : filteredOffers.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -139,7 +146,6 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
             const active = isOfferActive(offer.to_date);
             return (
               <div key={offer.id} className="glass-panel" style={{ padding: '24px', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-                
                 {/* Status Indicator */}
                 <div style={{ position: 'absolute', top: 0, right: 0, padding: '6px 12px', background: 'rgba(255,255,255,0.05)', borderBottomLeftRadius: '10px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', color: offer.status === 'Inactive' ? 'var(--text-muted)' : (active ? 'var(--success)' : 'var(--danger)'), borderBottom: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
                   {offer.status === 'Inactive' ? 'Inactive' : (active ? 'Active' : 'Expired')}
@@ -164,13 +170,25 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast }) => {
                   )}
                 </div>
 
+                {/* Actions (Top Right alternative or keep at bottom) */}
+                <div style={{ position: 'absolute', bottom: '16px', right: '24px', display: 'flex', gap: '8px' }}>
+                  {checkPermission('offers', 'edit') && (
+                    <button onClick={() => handleOpenModal(offer)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}>
+                      <Edit2 size={14} />
+                    </button>
+                  )}
+                  {checkPermission('offers', 'delete') && (
+                    <button onClick={() => handleDelete(offer.id)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--accent-pink)', cursor: 'pointer', padding: '6px' }}>
+                      <Trash2 size={14} />
+                    </button>
+                  )}
+                </div>
+
                 {/* Dates */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', color: 'var(--text-secondary)', fontSize: '13px', opacity: offer.status === 'Inactive' ? 0.5 : 1 }}>
                   <Calendar size={14} style={{ color: 'var(--primary)' }} />
                   <span>{new Date(offer.from_date).toLocaleDateString()} - {new Date(offer.to_date).toLocaleDateString()}</span>
                 </div>
-
-                {/* Actions */}
                 <div style={{ marginTop: 'auto', display: 'flex', gap: '10px', paddingTop: '16px', borderTop: '1px solid var(--border-glass)' }}>
                   <button className="btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }} onClick={() => handleOpenModal(offer)}>
                     <Edit2 size={14} /> Edit

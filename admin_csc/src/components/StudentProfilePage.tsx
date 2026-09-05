@@ -570,7 +570,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '24px', marginBottom: '32px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: '24px', marginBottom: '32px' }}>
               <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Base Amount</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{fee.total_amount}</div>
@@ -578,6 +578,10 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
               <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Discount</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--success)' }}>-₹{fee.discount}</div>
+              </div>
+              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Net Payable</div>
+                <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{fee.final_amount}</div>
               </div>
               <div style={{ background: 'rgba(16, 185, 129, 0.05)', padding: '16px', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--success)', marginBottom: '4px' }}>Total Paid</div>

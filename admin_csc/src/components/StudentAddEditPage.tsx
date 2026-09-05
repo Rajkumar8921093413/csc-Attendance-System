@@ -63,6 +63,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
   const [offers, setOffers] = useState<Offer[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
   const [batches, setBatches] = useState<any[]>([]);
+  const [packageSearchTerm, setPackageSearchTerm] = useState('');
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
 
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
@@ -74,14 +75,12 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
   useEffect(() => {
     const loadInitialData = async () => {
       try {
-        const [offerRes, packRes, batchRes] = await Promise.all([
+        const [offerRes, batchRes] = await Promise.all([
           offerService.getOffers(),
-          packageService.getPackagesList(),
           batchService.getBatchesList()
         ]);
         const offersArray = Array.isArray(offerRes) ? offerRes : (offerRes.data || []);
         setOffers(offersArray.filter((offer: Offer) => offer.status === 'Active'));
-        setPackages(packRes);
         setBatches(batchRes);
       } catch (err) {
         console.error("Failed to load initial data", err);
@@ -90,6 +89,19 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
 
     loadInitialData();
   }, []);
+
+  useEffect(() => {
+    const fetchPackages = async () => {
+      try {
+        const packRes = await packageService.getPackagesList(packageSearchTerm);
+        setPackages(packRes);
+      } catch (err) {
+        console.error("Failed to fetch packages", err);
+      }
+    };
+    const timer = setTimeout(fetchPackages, 300);
+    return () => clearTimeout(timer);
+  }, [packageSearchTerm]);
 
   const handleOfferSuccess = (newOffer: Offer) => {
     setOffers(prev => [...prev, newOffer]);
@@ -101,7 +113,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
     const yy = d.getFullYear().toString().slice(-2);
     const mm = (d.getMonth() + 1).toString().padStart(2, '0');
     
-    let offerInitial = 'N';
+    let offerInitial = 'O';
     if (formData.offer_id) {
       const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
       if (selectedOffer && selectedOffer.offer_name) {
@@ -205,7 +217,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
       Object.entries(formData).forEach(([key, value]) => {
         if (key === 'batch_ids') {
           payload.append('batch_ids', JSON.stringify(formData.batch_ids));
-        } else if (value && key !== 'enrollment_no_staff' && key !== 'initial_payment_amount' && key !== 'payment_date' && key !== 'payment_mode' && key !== 'reference_no' && key !== 'manual_discount' && key !== 'merit_mark') {
+        } else if (value !== undefined && value !== null && value !== '' && key !== 'enrollment_no_staff') {
           payload.append(key, value as string);
         }
       });
@@ -435,6 +447,8 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
                     { value: '', label: '-- None (Lead only) --' },
                     ...packages.map(p => ({ value: p.id.toString(), label: p.package_name }))
                   ]}
+                  isAsync={true}
+                  onSearchChange={setPackageSearchTerm}
                 />
               </div>
 

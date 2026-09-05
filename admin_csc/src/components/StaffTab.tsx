@@ -13,17 +13,14 @@ import {
   Clock, 
   User, 
   CheckCircle,
-  Shield,
-  Save,
-  Check,
   Edit,
   Search,
-  
-  
-  ShieldCheck
+  ShieldCheck,
+  Key
 } from 'lucide-react';
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
+import ChangePasswordModal from './ChangePasswordModal';
 
 interface StaffTabProps {
   staff: StaffMember[];
@@ -37,6 +34,7 @@ interface StaffTabProps {
 
 const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger, currentUser }) => {
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
+  const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -132,13 +130,23 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
               ID: <span style={{ color: 'var(--primary)' }}>{selectedStaff.code}</span>
             </div>
             {checkPermission('staff', 'edit') && (
-              <button 
-                className="tab-button" 
-                onClick={() => onEditStaffTrigger(selectedStaff)}
-                style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)', borderColor: 'rgba(56, 189, 248, 0.3)', cursor: 'pointer' }}
-              >
-                <Edit size={14} /> Edit Profile
-              </button>
+              <>
+                <button 
+                  className="tab-button" 
+                  onClick={() => setIsChangePasswordOpen(true)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', borderColor: 'rgba(239, 68, 68, 0.3)', cursor: 'pointer' }}
+                  title="Change Staff Password"
+                >
+                  <Key size={14} /> Credentials
+                </button>
+                <button 
+                  className="tab-button" 
+                  onClick={() => onEditStaffTrigger(selectedStaff)}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)', borderColor: 'rgba(56, 189, 248, 0.3)', cursor: 'pointer' }}
+                >
+                  <Edit size={14} /> Edit Profile
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -592,6 +600,23 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
           Loading more staff...
         </div>
       )}
+
+      <ChangePasswordModal
+        show={isChangePasswordOpen}
+        staff={selectedStaff}
+        onClose={() => setIsChangePasswordOpen(false)}
+        onSubmit={async (id, payload) => {
+          try {
+            await staffService.updateStaffCredentials(id, payload);
+            setIsChangePasswordOpen(false);
+            alert('Credentials updated successfully!');
+            setSelectedStaff(prev => prev ? { ...prev, email: payload.email } : null);
+          } catch (err: any) {
+            alert(err.message || 'Failed to update credentials.');
+          }
+        }}
+        triggerToast={(msg) => alert(msg)}
+      />
     </div>
   );
 };

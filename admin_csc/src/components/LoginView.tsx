@@ -28,7 +28,7 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger }) => {
         <div className="login-logo">
           <img src={cscLogo} alt="CSC Logo" />
         </div>
-        <h1 className="login-title-h1">CSC Academy</h1>
+        <h1 className="login-title-h1">csc computer education</h1>
         <p className="login-subtitle-p">Computer Software College portal login</p>
 
         <form onSubmit={handleSubmit} className="login-form">

@@ -1,5 +1,5 @@
 import type { CourseItem } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -7,7 +7,7 @@ export const courseService = {
   /**
    * Fetch all courses from the backend database.
    */
-  async getCourses(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: CourseItem[]; current_page: number; last_page: number; total: number }> {
+  async getCourses(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: CourseItem[]; current_page: number; last_page: number; total: number; stats?: { total: number, active: number, inactive: number } }> {
     const url = new URL(`${API_URL}/courses`, window.location.origin);
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
@@ -25,6 +25,7 @@ export const courseService = {
       current_page: res.current_page,
       last_page: res.last_page,
       total: res.total,
+      stats: res.stats,
       data: data.map((item: any) => ({
         id: item.id.toString(),
         name: item.course_name,
@@ -40,8 +41,11 @@ export const courseService = {
     };
   },
 
-  async getCoursesList(signal?: AbortSignal): Promise<{ id: string, name: string }[]> {
-    const response = await apiFetch(`${API_URL}/courses/list`, { signal });
+  async getCoursesList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string }[]> {
+    const url = new URL(`${API_URL}/courses/list`, window.location.origin);
+    const trimmedSearch = search.trim();
+    if (trimmedSearch) url.searchParams.append('search', trimmedSearch);
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch course list');
     const data = await response.json();
     return data.map((item: any) => ({
@@ -62,8 +66,7 @@ export const courseService = {
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
-      const errData = await response.json();
-      throw new Error(errData.message || 'Failed to save course on backend.');
+      throw await handleApiError(response, 'Failed to save course on backend.');
     }
     const createdItem = await response.json();
     return {
@@ -92,8 +95,7 @@ export const courseService = {
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
-      const errData = await response.json();
-      throw new Error(errData.message || 'Failed to update course on backend.');
+      throw await handleApiError(response, 'Failed to update course on backend.');
     }
     const updatedItem = await response.json();
     return {

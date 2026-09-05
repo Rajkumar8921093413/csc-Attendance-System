@@ -13,9 +13,13 @@ class StaffController extends Controller
     /**
      * Display a listing of the staff members.
      */
-    public function list()
+    public function list(Request $request)
     {
-        $staff = Staff::with('user.role')->select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status', 'user_id')->orderBy('name', 'asc')->get();
+        $query = Staff::with('user.role')->select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status', 'user_id')->where('status', 'active');
+        if ($request->has('search')) {
+            $query->where('name', 'like', '%' . $request->input('search') . '%');
+        }
+        $staff = $query->orderBy('name', 'asc')->limit(1000)->get();
         return response()->json($staff);
     }
 
@@ -175,6 +179,70 @@ class StaffController extends Controller
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error updating staff', 'error' => $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Admin forcefully changes staff username and password.
+     */
+    public function updateStaffCredentials(Request $request, $id)
+    {
+        $staff = Staff::findOrFail($id);
+
+        $validated = $request->validate([
+            'email' => 'required|email|unique:staff,email,' . $staff->id,
+            'password' => 'nullable|string|min:6',
+        ]);
+
+        try {
+            DB::beginTransaction();
+
+            $oldEmail = $staff->email;
+            $staff->email = $validated['email'];
+            $staff->save();
+
+            if ($staff->user_id) {
+                $user = User::find($staff->user_id);
+                if ($user) {
+                    $userUniqueRule = 'unique:users,email,' . $user->id;
+                    $request->validate([
+                        'email' => $userUniqueRule
+                    ]);
+
+                    $user->email = $validated['email'];
+                    if (!empty($validated['password'])) {
+                        $user->password = Hash::make($validated['password']);
+                    }
+                    $user->save();
+                }
+            } else {
+                // If staff has no user account, maybe they shouldn't be here, but just in case
+                if (!empty($validated['password'])) {
+                    $user = User::create([
+                        'name' => $staff->name,
+                        'email' => $staff->email,
+                        'password' => Hash::make($validated['password']),
+                        'role_id' => 2, // fallback role
+                        'status' => 'active'
+                    ]);
+                    $staff->user_id = $user->id;
+                    $staff->save();
+                }
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Staff credentials updated successfully.',
+                'staff' => $staff->load('user.role')
+            ]);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Validation error', 'errors' => $e->errors()], 422);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json(['message' => 'Error updating staff credentials', 'error' => $e->getMessage()], 500);
         }
     }
 }

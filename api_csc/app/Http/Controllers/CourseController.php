@@ -12,9 +12,13 @@ class CourseController extends Controller
     /**
      * Display a listing of courses.
      */
-    public function list()
+    public function list(Request $request)
     {
-        $courses = Course::select('id', 'course_name as name')->orderBy('course_name', 'asc')->get();
+        $query = Course::select('id', 'course_name as name')->where('status', 'active');
+        if ($request->has('search')) {
+            $query->where('course_name', 'like', '%' . $request->input('search') . '%');
+        }
+        $courses = $query->orderBy('course_name', 'asc')->limit(1000)->get();
         return response()->json($courses);
     }
 
@@ -22,7 +26,7 @@ class CourseController extends Controller
     {
         $query = Course::with(['topics' => function ($q) {
             $q->orderBy('topic_order', 'asc');
-        }]);
+        }])->orderBy('id', 'desc');
 
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -30,7 +34,14 @@ class CourseController extends Controller
         }
 
         $courses = $query->paginate(15);
-        return response()->json($courses);
+        $response = $courses->toArray();
+        $response['stats'] = [
+            'total' => Course::count(),
+            'active' => Course::where('status', 'active')->count(),
+            'inactive' => Course::where('status', 'inactive')->count(),
+        ];
+        
+        return response()->json($response);
     }
 
     /**

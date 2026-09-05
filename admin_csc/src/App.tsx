@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import './App.css';
 
 // Services
@@ -40,6 +40,7 @@ import StudentAddEditPage from './components/StudentAddEditPage';
 import NotificationsTab from './components/NotificationsTab';
 import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
+import InstallPwaModal from './components/InstallPwaModal';
 
 // Types
 import type { ToastConfig, CourseItem, StaffMember, InstituteProfile } from './types';
@@ -138,6 +139,10 @@ function App() {
   const [studentsLoading, setStudentsLoading] = useState<boolean>(false);
   const [batchesLoading, setBatchesLoading] = useState<boolean>(false);
   
+  // Stats states
+  const [courseStats, setCourseStats] = useState({ total: 0, active: 0, inactive: 0 });
+  const [packageStats, setPackageStats] = useState({ total: 0, active: 0, inactive: 0 });
+  
   // Editing states
   const [editingCourse, setEditingCourse] = useState<any>(null);
   const [editingStaff, setEditingStaff] = useState<any>(null);
@@ -166,6 +171,47 @@ function App() {
   // Sidebar state
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
+  // PWA Install State
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+  const [showPwaModal, setShowPwaModal] = useState<boolean>(false);
+
+  // Capture the beforeinstallprompt event
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: any) => {
+      // Prevent the mini-infobar from appearing on mobile
+      e.preventDefault();
+      // Stash the event so it can be triggered later.
+      setDeferredPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    return () => window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+  }, []);
+
+  // Show PWA install modal if on dashboard and prompt is available
+  useEffect(() => {
+    if (isLoggedIn && activeTab === 'dashboard' && deferredPrompt) {
+      // Small delay so it doesn't pop up too aggressively
+      const timer = setTimeout(() => {
+        setShowPwaModal(true);
+      }, 2000);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoggedIn, activeTab, deferredPrompt]);
+
+  const handleInstallPwa = async () => {
+    if (!deferredPrompt) return;
+    setShowPwaModal(false);
+    // Show the install prompt
+    deferredPrompt.prompt();
+    // Wait for the user to respond to the prompt
+    const { outcome } = await deferredPrompt.userChoice;
+    // We've used the prompt, and can't use it again, throw it away
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
+
   // Update theme tag in HTML element
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -184,11 +230,25 @@ function App() {
     }
   }, [selectedStudentId]);
 
-  // Redirect restricted tabs for Staff
+  // Helper to check permission
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete' = 'view') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
+
+  // Redirect restricted tabs dynamically
   useEffect(() => {
-    if (isLoggedIn && currentUser?.role === 'Staff') {
-      if (['staff', 'fees', 'settings'].includes(activeTab)) {
-        setActiveTab('dashboard');
+    if (isLoggedIn && currentUser) {
+      const allowedModules = ['dashboard', 'students', 'attendance', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
+      const currentModule = activeTab === 'kiosk' ? 'kiosk' : activeTab; 
+
+      // If activeTab is a core module and the user lacks view permission
+      if (allowedModules.includes(currentModule) && !checkPermission(currentModule, 'view')) {
+        // Find the first module they DO have permission for
+        const fallback = allowedModules.find(m => checkPermission(m, 'view')) || 'dashboard';
+        setActiveTab(fallback);
       }
     }
   }, [activeTab, isLoggedIn, currentUser]);
@@ -210,28 +270,51 @@ function App() {
       setPackagesLoading(true);
       setBatchesLoading(true);
       
-      const [coursesRes, staffRes, packagesRes, batchesRes] = await Promise.all([
-        courseService.getCourses(1, searchQuery),
-        staffService.getStaff(1, searchQuery),
-        packageService.getPackages(1, searchQuery),
-        batchService.getBatches(1, searchQuery)
-      ]);
-      
-      setCourses(coursesRes.data);
-      setHasMoreCourses(coursesRes.current_page < coursesRes.last_page);
-      setCoursePage(coursesRes.current_page);
+      // Conditionally fetch data based on permissions to prevent 403 errors
+      const promises: Promise<any>[] = [];
+      const fetchKeys: string[] = [];
 
-      setStaff(staffRes.data);
-      setHasMoreStaff(staffRes.current_page < staffRes.last_page);
-      setStaffPage(staffRes.current_page);
+      if (checkPermission('courses', 'view')) {
+        promises.push(courseService.getCourses(1, searchQuery));
+        fetchKeys.push('courses');
+      }
+      if (checkPermission('staff', 'view')) {
+        promises.push(staffService.getStaff(1, searchQuery));
+        fetchKeys.push('staff');
+      }
+      if (checkPermission('packages', 'view')) {
+        promises.push(packageService.getPackages(1, searchQuery));
+        fetchKeys.push('packages');
+      }
+      if (checkPermission('batches', 'view')) {
+        promises.push(batchService.getBatches(1, searchQuery));
+        fetchKeys.push('batches');
+      }
 
-      setPackages(packagesRes.data);
-      setHasMorePackages(packagesRes.current_page < packagesRes.last_page);
-      setPackagePage(packagesRes.current_page);
+      const results = await Promise.all(promises);
 
-      setBatches(batchesRes.data);
-      setHasMoreBatches(batchesRes.current_page < batchesRes.last_page);
-      setBatchPage(batchesRes.current_page);
+      results.forEach((res, index) => {
+        const key = fetchKeys[index];
+        if (key === 'courses') {
+          setCourses(res.data || []);
+          if (res.stats) setCourseStats(res.stats);
+          setHasMoreCourses(res.current_page < res.last_page);
+          setCoursePage(res.current_page);
+        } else if (key === 'staff') {
+          setStaff(res.data || []);
+          setHasMoreStaff(res.current_page < res.last_page);
+          setStaffPage(res.current_page);
+        } else if (key === 'packages') {
+          setPackages(res.data || []);
+          if (res.stats) setPackageStats(res.stats);
+          setHasMorePackages(res.current_page < res.last_page);
+          setPackagePage(res.current_page);
+        } else if (key === 'batches') {
+          setBatches(res.data || []);
+          setHasMoreBatches(res.current_page < res.last_page);
+          setBatchPage(res.current_page);
+        }
+      });
 
       
     } catch (error) {
@@ -245,11 +328,30 @@ function App() {
     }
   };
 
+  const handleCourseSearch = useCallback(async (query: string) => {
+    try {
+      setCoursesLoading(true);
+      const res = await courseService.getCourses(1, query);
+      setCourses(res.data);
+      if (res.stats) setCourseStats(res.stats);
+      setHasMoreCourses(res.current_page < res.last_page);
+      setCoursePage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setCoursesLoading(false);
+    }
+  }, []);
+
   const loadMoreCourses = async (pageToLoad: number) => {
     try {
       setCoursesLoading(true);
       const res = await courseService.getCourses(pageToLoad, searchQuery);
-      setCourses(prev => [...prev, ...res.data]);
+      setCourses(prev => {
+        const newItems = res.data.filter((item: any) => !prev.some(p => p.id === item.id));
+        return [...prev, ...newItems];
+      });
+      if (res.stats) setCourseStats(res.stats);
       setHasMoreCourses(res.current_page < res.last_page);
       setCoursePage(res.current_page);
     } catch (error) {
@@ -263,7 +365,10 @@ function App() {
     try {
       setStaffLoading(true);
       const res = await staffService.getStaff(pageToLoad, searchQuery);
-      setStaff(prev => [...prev, ...res.data]);
+      setStaff(prev => {
+        const newItems = res.data.filter((item: any) => !prev.some(p => p.id === item.id));
+        return [...prev, ...newItems];
+      });
       setHasMoreStaff(res.current_page < res.last_page);
       setStaffPage(res.current_page);
     } catch (error) {
@@ -277,7 +382,11 @@ function App() {
     try {
       setPackagesLoading(true);
       const res = await packageService.getPackages(pageToLoad, searchQuery);
-      setPackages(prev => [...prev, ...res.data]);
+      setPackages(prev => {
+        const newItems = res.data.filter((item: any) => !prev.some(p => p.id === item.id));
+        return [...prev, ...newItems];
+      });
+      if (res.stats) setPackageStats(res.stats);
       setHasMorePackages(res.current_page < res.last_page);
       setPackagePage(res.current_page);
     } catch (error) {
@@ -291,7 +400,10 @@ function App() {
     try {
       setBatchesLoading(true);
       const res = await batchService.getBatches(pageToLoad, searchQuery);
-      setBatches(prev => [...prev, ...res.data]);
+      setBatches(prev => {
+        const newItems = res.data.filter((item: any) => !prev.some(p => p.id === item.id));
+        return [...prev, ...newItems];
+      });
       setHasMoreBatches(res.current_page < res.last_page);
       setBatchPage(res.current_page);
     } catch (error) {
@@ -463,7 +575,7 @@ function App() {
     } else {
       try {
         const newCourseObj = await courseService.createCourse(apiPayload);
-          setCourses(prev => [...prev, newCourseObj]);
+          setCourses(prev => [newCourseObj, ...prev]);
           triggerToast(`Course "${newCourseObj.name}" has been created!`, 'success');
       } catch (error: any) {
         console.error('Error saving course to backend:', error);
@@ -538,9 +650,9 @@ function App() {
       }
     } else {
       try {
-        const newPackage = await packageService.createPackage(payload);
-          setPackages(prev => [...prev, newPackage]);
-          triggerToast(`Package "${newPackage.package_name}" has been created!`, 'success');
+        const newPackageObj = await packageService.createPackage(payload);
+          setPackages(prev => [newPackageObj, ...prev]);
+          triggerToast(`Package "${newPackageObj.package_name}" has been created!`, 'success');
       } catch (error: any) {
         console.error('Error saving package to database:', error);
         triggerToast(error.message || 'Failed to create package.', 'info');
@@ -687,6 +799,8 @@ function App() {
                   currentUser={currentUser} 
                   onAddCourse={addCourse} 
                   onEditCourse={editCourse} 
+                  courseStats={courseStats}
+                  onSearch={handleCourseSearch}
                 />
               )}
 
@@ -702,6 +816,8 @@ function App() {
                   }}
                   onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                   onEditPackageTrigger={(pkg) => { setEditingPackage(pkg); setIsPackageModalOpen(true); }}
+                  currentUser={currentUser}
+                  packageStats={packageStats}
                 />
               )}
 
@@ -718,6 +834,7 @@ function App() {
                   onAddBatchTrigger={() => { setEditingBatch(null); setActiveTab('batch_add'); }}
                   onEditBatchTrigger={(batch) => { setEditingBatch(batch); setActiveTab('batch_edit'); }}
                   onViewBatchTrigger={(batch) => { setViewingBatch(batch); setActiveTab('batch_view'); }}
+                  currentUser={currentUser}
                 />
               )}
 
@@ -748,7 +865,7 @@ function App() {
               )}
 
               {activeTab === 'offers' && (
-                <OffersTab triggerToast={triggerToast} />
+                <OffersTab triggerToast={triggerToast} currentUser={currentUser} />
               )}
 
               {activeTab === 'fees' && (
@@ -782,7 +899,7 @@ function App() {
               )}
 
               {activeTab === 'profile' && (
-                <ProfileTab currentUser={currentUser} />
+                <ProfileTab currentUser={currentUser} triggerToast={triggerToast} />
               )}
 
               {activeTab === 'student_add' && (
@@ -851,10 +968,16 @@ function App() {
         <PackageModal 
           show={isPackageModalOpen}
           editingPackage={editingPackage}
-          courses={courses}
           onClose={() => setIsPackageModalOpen(false)} 
           onSubmit={handleCreateOrUpdatePackage}
           triggerToast={triggerToast}
+        />
+      )}
+
+      {showPwaModal && (
+        <InstallPwaModal 
+          onClose={() => setShowPwaModal(false)}
+          onInstall={handleInstallPwa}
         />
       )}
     </div>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { FolderGit2, Plus, Calendar, Clock, Users, Building, Search } from 'lucide-react';
 
+import type { User } from '../types';
+
 interface BatchesTabProps {
   batches: any[];
   batchesLoading: boolean;
@@ -9,6 +11,7 @@ interface BatchesTabProps {
   onAddBatchTrigger: () => void;
   onEditBatchTrigger: (batch: any) => void;
   onViewBatchTrigger: (batch: any) => void;
+  currentUser: User | null;
 }
 
 const BatchesTab: React.FC<BatchesTabProps> = ({ 
@@ -18,9 +21,17 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
   loadMore,
   onAddBatchTrigger, 
   onEditBatchTrigger,
-  onViewBatchTrigger
+  onViewBatchTrigger,
+  currentUser
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
 
   if (batchesLoading) {
     return (
@@ -91,9 +102,11 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
               style={{ background: 'transparent', border: 'none', color: 'var(--text-primary)', width: '100%', padding: '0 12px', outline: 'none' }}
             />
           </div>
-          <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0 }}>
-            <Plus size={16} /> New Batch
-          </button>
+          {checkPermission('batches', 'add') && (
+            <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0 }}>
+              <Plus size={16} /> New Batch
+            </button>
+          )}
         </div>
       </div>
 
@@ -104,9 +117,11 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             Create your first batch to start assigning students to courses and scheduling trainers.
           </p>
-          <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Plus size={16} /> Create First Batch
-          </button>
+          {checkPermission('batches', 'add') && (
+            <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <Plus size={16} /> Create First Batch
+            </button>
+          )}
         </div>
       ) : processedBatches.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>

@@ -1,5 +1,5 @@
 import type { PackageItem } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -7,7 +7,7 @@ export const packageService = {
   /**
    * Fetch all packages from the backend database.
    */
-  async getPackages(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: PackageItem[]; current_page: number; last_page: number; total: number }> {
+  async getPackages(page: number = 1, search: string = '', signal?: AbortSignal): Promise<{ data: PackageItem[]; current_page: number; last_page: number; total: number; stats?: { total: number, active: number, inactive: number } }> {
     const url = new URL(`${API_BASE_URL}/packages`, window.location.origin);
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
@@ -25,6 +25,7 @@ export const packageService = {
       current_page: res.current_page,
       last_page: res.last_page,
       total: res.total,
+      stats: res.stats,
       data: data.map((item: any) => ({
         id: item.id.toString(),
         package_name: item.package_name,
@@ -47,8 +48,10 @@ export const packageService = {
     };
   },
 
-  async getPackagesList(signal?: AbortSignal): Promise<{ id: string, name: string, final_amount: number, status: string }[]> {
-    const response = await apiFetch(`${API_BASE_URL}/packages/list`, { signal });
+  async getPackagesList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string, final_amount: number, status: string }[]> {
+    const url = new URL(`${API_BASE_URL}/packages/list`, window.location.origin);
+    if (search) url.searchParams.append('search', search);
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch package list');
     const data = await response.json();
     return data.map((item: any) => ({
@@ -82,8 +85,7 @@ export const packageService = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to create package.');
+      throw await handleApiError(response, 'Failed to create package.');
     }
 
     const item = await response.json();
@@ -130,8 +132,7 @@ export const packageService = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to update package.');
+      throw await handleApiError(response, 'Failed to update package.');
     }
 
     const item = await response.json();

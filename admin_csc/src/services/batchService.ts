@@ -1,4 +1,4 @@
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const batchService = {
@@ -17,8 +17,10 @@ export const batchService = {
     return await response.json();
   },
 
-  async getBatchesList(signal?: AbortSignal): Promise<any[]> {
-    const response = await apiFetch(`${API_BASE_URL}/batches/list`, { signal });
+  async getBatchesList(search: string = '', signal?: AbortSignal): Promise<any[]> {
+    const url = new URL(`${API_BASE_URL}/batches/list`, window.location.origin);
+    if (search) url.searchParams.append('search', search);
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch batch list');
     return await response.json();
   },
@@ -37,12 +39,7 @@ export const batchService = {
     });
 
     if (!response.ok) {
-      let errorMsg = `Failed to create batch: ${response.statusText}`;
-      try {
-        const errorData = await response.json();
-        if (errorData.message) errorMsg = errorData.message;
-      } catch (e) {}
-      throw new Error(errorMsg);
+      throw await handleApiError(response, 'Failed to create batch.');
     }
     return await response.json();
   },
@@ -61,12 +58,7 @@ export const batchService = {
     });
 
     if (!response.ok) {
-      let errorMsg = `Failed to update batch: ${response.statusText}`;
-      try {
-        const errorData = await response.json();
-        if (errorData.message) errorMsg = errorData.message;
-      } catch (e) {}
-      throw new Error(errorMsg);
+      throw await handleApiError(response, 'Failed to update batch.');
     }
     return await response.json();
   },

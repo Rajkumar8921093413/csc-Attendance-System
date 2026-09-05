@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Sparkles, Send, Bot, User, Minimize2, MapPin, Trash2, Copy, Check, Download, Menu, Edit2, Plus, X, MessageSquare } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { apiFetch } from '../utils/api';
 
 interface ChatMessage {
   id: string;
@@ -289,7 +290,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
 
     try {
       const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-      const response = await fetch(`${API_BASE}/api/chat`, {
+      const response = await apiFetch(`${API_BASE}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

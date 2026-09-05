@@ -85,6 +85,17 @@ const OfferModal: React.FC<OfferModalProps> = ({ show, editingOffer, onClose, on
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!formData.offer_name.trim() || !formData.from_date || !formData.to_date) {
+      triggerToast('Please fill all required fields.', 'info');
+      return;
+    }
+
+    if (!formData.is_merit_based && !formData.discount_percentage) {
+      triggerToast('Please provide a discount percentage.', 'info');
+      return;
+    }
+
     setSubmitting(true);
     
     const payload: any = { ...formData };
@@ -126,7 +137,7 @@ const OfferModal: React.FC<OfferModalProps> = ({ show, editingOffer, onClose, on
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} style={{ padding: '24px', overflowY: 'auto' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '24px', overflowY: 'auto' }} noValidate>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
             <div className="form-group" style={{ margin: 0 }}>

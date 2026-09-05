@@ -1,5 +1,5 @@
 import type { Student } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -96,7 +96,7 @@ export const studentService = {
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to update student: ${response.statusText}`);
+      throw await handleApiError(response, 'Failed to update student.');
     }
     return await response.json();
   },
@@ -123,8 +123,7 @@ export const studentService = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || `Failed to create student: ${response.statusText}`);
+      throw await handleApiError(response, 'Failed to create student.');
     }
     
     return await response.json();

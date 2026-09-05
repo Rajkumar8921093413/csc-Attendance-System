@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Package, Plus, Edit, IndianRupee, Layers, Search } from 'lucide-react';
-import type { PackageItem } from '../types';
+import { Package, Plus, Edit, IndianRupee, Layers, Search, LayoutGrid, List as ListIcon, CheckCircle, XCircle } from 'lucide-react';
+import type { PackageItem, User } from '../types';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -9,15 +9,43 @@ interface PackagesTabProps {
   loadMore?: () => void;
   onAddPackageTrigger: () => void;
   onEditPackageTrigger: (pkg: PackageItem) => void;
+  currentUser: User | null;
+  packageStats?: { total: number; active: number; inactive: number };
 }
 
-const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, hasMorePackages, loadMore, onAddPackageTrigger, onEditPackageTrigger }) => {
+const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, hasMorePackages, loadMore, onAddPackageTrigger, onEditPackageTrigger, currentUser, packageStats }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [sortBy, setSortBy] = useState('newest');
 
   const filteredPackages = packages.filter(pkg => 
     pkg.package_name.toLowerCase().includes(searchQuery.toLowerCase()) || 
     (pkg.description && pkg.description.toLowerCase().includes(searchQuery.toLowerCase()))
-  );
+  ).sort((a, b) => {
+    switch (sortBy) {
+      case 'name-asc':
+        return a.package_name.localeCompare(b.package_name);
+      case 'name-desc':
+        return b.package_name.localeCompare(a.package_name);
+      case 'price-desc':
+        return (b.final_amount || 0) - (a.final_amount || 0);
+      case 'price-asc':
+        return (a.final_amount || 0) - (b.final_amount || 0);
+      case 'newest':
+      default:
+        if (!isNaN(Number(a.id)) && !isNaN(Number(b.id))) {
+            return Number(b.id) - Number(a.id);
+        }
+        return b.id.localeCompare(a.id);
+    }
+  });
+
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
 
   if (packagesLoading) {
     return (
@@ -40,12 +68,49 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           </p>
         </div>
         
-        <button className="tab-button active" onClick={onAddPackageTrigger}>
-          <Plus size={16} /> Create Package
-        </button>
+        {checkPermission('packages', 'add') && (
+          <button className="tab-button active" onClick={onAddPackageTrigger}>
+            <Plus size={16} /> Create Package
+          </button>
+        )}
       </div>
 
-      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px' }}>
+      {/* Package Stats Cards */}
+      {packageStats && (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
+          <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'rgba(56, 189, 248, 0.1)', borderRadius: '12px', color: 'var(--primary)' }}>
+              <Package size={24} />
+            </div>
+            <div>
+              <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Total Packages</div>
+              <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{packageStats.total}</div>
+            </div>
+          </div>
+          
+          <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'rgba(52, 211, 153, 0.1)', borderRadius: '12px', color: 'var(--accent-green)' }}>
+              <CheckCircle size={24} />
+            </div>
+            <div>
+              <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Active Packages</div>
+              <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{packageStats.active}</div>
+            </div>
+          </div>
+          
+          <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
+            <div style={{ padding: '12px', background: 'rgba(248, 113, 113, 0.1)', borderRadius: '12px', color: 'var(--accent-red)' }}>
+              <XCircle size={24} />
+            </div>
+            <div>
+              <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Inactive Packages</div>
+              <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{packageStats.inactive}</div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
           <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
           <input 
@@ -57,6 +122,48 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
             onChange={(e) => setSearchQuery(e.target.value)}
           />
         </div>
+
+        <div style={{ position: 'relative' }}>
+          <select 
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value)}
+            className="glass-input"
+            style={{ appearance: 'none', paddingRight: '32px', minWidth: '160px', cursor: 'pointer' }}
+          >
+            <option value="newest">Newest Added</option>
+            <option value="name-asc">Package Name (A-Z)</option>
+            <option value="name-desc">Package Name (Z-A)</option>
+            <option value="price-desc">Highest Price</option>
+            <option value="price-asc">Lowest Price</option>
+          </select>
+          <div style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: '2px', color: 'var(--text-muted)' }}>
+             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+          </div>
+        </div>
+
+        {/* View Toggle */}
+        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '4px', borderRadius: '8px' }}>
+          <button
+            onClick={() => setViewMode('grid')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '500', transition: 'all 0.2s',
+              background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
+              color: viewMode === 'grid' ? '#fff' : 'var(--text-muted)'
+            }}
+          >
+            <LayoutGrid size={16} /> Grid
+          </button>
+          <button
+            onClick={() => setViewMode('list')}
+            style={{
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '500', transition: 'all 0.2s',
+              background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
+              color: viewMode === 'list' ? '#fff' : 'var(--text-muted)'
+            }}
+          >
+            <ListIcon size={16} /> List
+          </button>
+        </div>
       </div>
 
       {filteredPackages.length === 0 ? (
@@ -64,11 +171,13 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           <Package size={48} style={{ color: 'rgba(255,255,255,0.1)', margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Packages Created</h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Bundle courses together to create exciting learning paths for students.</p>
-          <button className="tab-button" onClick={onAddPackageTrigger} style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)' }}>
-            <Plus size={16} /> Create First Package
-          </button>
+          {checkPermission('packages', 'add') && (
+            <button className="tab-button" onClick={onAddPackageTrigger} style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)' }}>
+              <Plus size={16} /> Create First Package
+            </button>
+          )}
         </div>
-      ) : (
+      ) : viewMode === 'grid' ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '24px' }}>
           {filteredPackages.map((pkg) => (
             <div key={pkg.id} className="glass-panel stat-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
@@ -80,9 +189,11 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                   <h3 className="text-lg" style={{ fontWeight: '600', marginBottom: '4px' }}>{pkg.package_name}</h3>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{pkg.description || 'No description provided.'}</p>
                 </div>
-                <button onClick={() => onEditPackageTrigger(pkg)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
-                  <Edit size={16} />
-                </button>
+                {checkPermission('packages', 'edit') && (
+                  <button onClick={() => onEditPackageTrigger(pkg)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                    <Edit size={16} />
+                  </button>
+                )}
               </div>
 
               <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
@@ -131,6 +242,75 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
               </div>
             </div>
           ))}
+        </div>
+      ) : (
+        <div className="glass-panel" style={{ overflow: 'hidden' }}>
+          <table className="glass-table">
+            <thead>
+              <tr>
+                <th style={{ width: '50px' }}>S.No</th>
+                <th>Package Name</th>
+                <th>Duration & Hours</th>
+                <th>Included Courses</th>
+                <th>Original Price</th>
+                <th>Final Price (Inc. GST)</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPackages.map((pkg, index) => (
+                <tr key={pkg.id}>
+                  <td style={{ color: 'var(--text-muted)', fontWeight: '600' }}>{index + 1}</td>
+                  <td>
+                    <div style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{pkg.package_name}</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{pkg.description ? (pkg.description.length > 50 ? pkg.description.substring(0, 50) + '...' : pkg.description) : 'No description'}</div>
+                  </td>
+                  <td>
+                    <div>{pkg.duration_hours} Hrs</div>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{pkg.daily_hours} hrs/day</div>
+                  </td>
+                  <td>
+                    <div style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', maxWidth: '200px' }}>
+                      {pkg.courses && pkg.courses.length > 0 ? pkg.courses.slice(0, 3).map((c, i) => (
+                        <span key={i} style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-secondary)' }}>{c.name}</span>
+                      )) : <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>None</span>}
+                      {pkg.courses && pkg.courses.length > 3 && (
+                        <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: 'var(--border-glass)', color: 'var(--text-muted)' }}>+{pkg.courses.length - 3}</span>
+                      )}
+                    </div>
+                  </td>
+                  <td>
+                    {pkg.discount_amount > 0 ? (
+                      <span style={{ color: 'var(--text-muted)', textDecoration: 'line-through' }}>₹{pkg.original_amount.toLocaleString()}</span>
+                    ) : (
+                      <span>₹{pkg.original_amount.toLocaleString()}</span>
+                    )}
+                  </td>
+                  <td>
+                    <div style={{ fontWeight: '600', color: 'var(--primary)' }}>₹{pkg.final_amount.toLocaleString()}</div>
+                    {pkg.gst_percentage > 0 && <div style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Includes {pkg.gst_percentage}% GST</div>}
+                  </td>
+                  <td>
+                    <span style={{ 
+                      fontSize: '11px', padding: '4px 8px', borderRadius: '4px', fontWeight: '600',
+                      background: pkg.status === 'Active' ? 'rgba(52, 211, 153, 0.1)' : 'rgba(248, 113, 113, 0.1)', 
+                      color: pkg.status === 'Active' ? 'var(--accent-green)' : 'var(--accent-red)'
+                    }}>
+                      {pkg.status}
+                    </span>
+                  </td>
+                  <td>
+                    {checkPermission('packages', 'edit') && (
+                      <button onClick={() => onEditPackageTrigger(pkg)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
+                        <Edit size={16} />
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
 

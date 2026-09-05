@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Clock, Plus, Search } from 'lucide-react';
-import type { PackageItem, CourseItem } from '../types';
+import type { PackageItem } from '../types';
+import { courseService } from '../services/courseService';
 
 interface PackageModalProps {
   show: boolean;
   editingPackage?: PackageItem | null;
-  courses: CourseItem[];
   onClose: () => void;
   onSubmit: (payload: {
     package_name: string;
@@ -25,7 +25,6 @@ interface PackageModalProps {
 const PackageModal: React.FC<PackageModalProps> = ({
   show,
   editingPackage,
-  courses,
   onClose,
   onSubmit,
   triggerToast
@@ -39,7 +38,9 @@ const PackageModal: React.FC<PackageModalProps> = ({
   const [gstPercentage, setGstPercentage] = useState<number>(0);
   const [status, setStatus] = useState('Active');
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
+  const [selectedCourseObjs, setSelectedCourseObjs] = useState<{id: string, name: string}[]>([]);
   const [courseSearchTerm, setCourseSearchTerm] = useState('');
+  const [searchResults, setSearchResults] = useState<{id: string, name: string}[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Derived final amount
@@ -57,7 +58,10 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setDiscountAmount(editingPackage.discount_amount);
       setGstPercentage(editingPackage.gst_percentage || 0);
       setStatus(editingPackage.status);
-      setSelectedCourseIds(editingPackage.courses?.map(c => Number(c.id)) || []);
+      
+      const initialCourses = editingPackage.courses?.map((c: any) => ({ id: c.id.toString(), name: c.course_name || c.name })) || [];
+      setSelectedCourseObjs(initialCourses);
+      setSelectedCourseIds(initialCourses.map(c => Number(c.id)));
       setCourseSearchTerm('');
     } else if (show && !editingPackage) {
       setPackageName('');
@@ -69,9 +73,26 @@ const PackageModal: React.FC<PackageModalProps> = ({
       setGstPercentage(0);
       setStatus('Active');
       setSelectedCourseIds([]);
+      setSelectedCourseObjs([]);
       setCourseSearchTerm('');
     }
   }, [show, editingPackage]);
+
+  useEffect(() => {
+    if (!show) return;
+    const fetchCourses = async () => {
+      try {
+        const res = await courseService.getCoursesList(courseSearchTerm);
+        setSearchResults(res);
+      } catch (err) {
+        console.error(err);
+      }
+    };
+    const timer = setTimeout(() => {
+      fetchCourses();
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [courseSearchTerm, show]);
 
   if (!show) return null;
 
@@ -106,11 +127,20 @@ const PackageModal: React.FC<PackageModalProps> = ({
     }
   };
 
-  const toggleCourseSelection = (courseId: number) => {
+  const toggleCourseSelection = (courseObj: {id: string, name: string}) => {
+    const courseId = Number(courseObj.id);
     setSelectedCourseIds(prev => 
       prev.includes(courseId) ? prev.filter(id => id !== courseId) : [...prev, courseId]
     );
+    setSelectedCourseObjs(prev => 
+      prev.some(c => Number(c.id) === courseId) ? prev.filter(c => Number(c.id) !== courseId) : [...prev, courseObj]
+    );
   };
+
+  const displayedCourses = [
+    ...selectedCourseObjs,
+    ...searchResults.filter(sr => !selectedCourseObjs.some(sc => sc.id === sr.id))
+  ];
 
   return (
     <div className="forgot-overlay">
@@ -272,13 +302,13 @@ const PackageModal: React.FC<PackageModalProps> = ({
               borderRadius: '8px',
               border: '1px solid var(--border-glass)'
             }}>
-              {courses.filter(c => c.status === 'Active' && c.name.toLowerCase().includes(courseSearchTerm.toLowerCase())).length > 0 ? (
-                courses.filter(c => c.status === 'Active' && c.name.toLowerCase().includes(courseSearchTerm.toLowerCase())).map(course => (
+              {displayedCourses.length > 0 ? (
+                displayedCourses.map(course => (
                   <label key={course.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
                     <input 
                       type="checkbox" 
                       checked={selectedCourseIds.includes(Number(course.id))}
-                      onChange={() => toggleCourseSelection(Number(course.id))}
+                      onChange={() => toggleCourseSelection(course)}
                       style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
                     />
                     {course.name}
@@ -286,7 +316,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
                 ))
               ) : (
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '10px 0' }}>
-                  No active courses match your search.
+                  No courses match your search.
                 </div>
               )}
             </div>

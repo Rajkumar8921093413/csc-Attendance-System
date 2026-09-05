@@ -10,18 +10,22 @@ class PackageController extends Controller
     /**
      * Display a listing of packages with their bundled courses.
      */
-    public function list()
+    public function list(Request $request)
     {
-        $packages = Package::select('id', 'package_name', 'final_amount', 'status')
-            ->with('courses:id,course_name') // Load courses relationship
+        $query = Package::select('id', 'package_name', 'final_amount', 'status')->where('status', 'active');
+        if ($request->has('search')) {
+            $query->where('package_name', 'like', '%' . $request->input('search') . '%');
+        }
+        $packages = $query->with('courses:id,course_name')
             ->orderBy('package_name', 'asc')
+            ->limit(1000)
             ->get();
         return response()->json($packages);
     }
 
     public function index(Request $request)
     {
-        $query = Package::with('courses')->orderBy('id', 'asc');
+        $query = Package::with('courses')->orderBy('id', 'desc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -29,7 +33,14 @@ class PackageController extends Controller
         }
 
         $packages = $query->paginate(15);
-        return response()->json($packages);
+        $response = $packages->toArray();
+        $response['stats'] = [
+            'total' => Package::count(),
+            'active' => Package::where('status', 'active')->count(),
+            'inactive' => Package::where('status', 'inactive')->count(),
+        ];
+        
+        return response()->json($response);
     }
 
     /**

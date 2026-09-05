@@ -1,5 +1,5 @@
 import type { StaffMember } from '../types';
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -49,8 +49,10 @@ export const staffService = {
     };
   },
 
-  async getStaffList(signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string }[]> {
-    const response = await apiFetch(`${API_URL}/staff/list`, { 
+  async getStaffList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string }[]> {
+    const url = new URL(`${API_URL}/staff/list`, window.location.origin);
+    if (search) url.searchParams.append('search', search);
+    const response = await apiFetch(url.toString(), { 
       signal,
       headers: {
         'Cache-Control': 'no-cache',
@@ -132,8 +134,7 @@ export const staffService = {
       body: JSON.stringify(payload),
     });
     if (!response.ok) {
-      const errData = await response.json();
-      throw new Error(errData.message || 'Failed to create staff member.');
+      throw await handleApiError(response, 'Failed to create staff member.');
     }
     const createdItem = await response.json();
     return {
@@ -170,8 +171,7 @@ export const staffService = {
     });
 
     if (!response.ok) {
-      const errorData = await response.json().catch(() => ({}));
-      throw new Error(errorData.message || 'Failed to update staff member.');
+      throw await handleApiError(response, 'Failed to update staff member.');
     }
 
     const updatedItem = await response.json();
@@ -212,5 +212,24 @@ export const staffService = {
         resolve({ success: true, message: 'Permissions successfully mapped to user role.' });
       }, 800);
     });
+  },
+
+  /**
+   * Update the login credentials of a staff member.
+   */
+  async updateStaffCredentials(id: string, payload: { email: string; password?: string }): Promise<any> {
+    const response = await apiFetch(`${API_URL}/staff/${id}/credentials`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+    
+    const data = await response.json();
+    if (!response.ok) {
+      throw new Error(data.message || 'Failed to update credentials.');
+    }
+    return data;
   }
 };

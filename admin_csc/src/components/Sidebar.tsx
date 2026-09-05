@@ -76,15 +76,17 @@ const Sidebar: React.FC<SidebarProps> = ({
 
       <div className="sidebar-menu">
         <div className="menu-group-label">Core Dashboard</div>
-        <div 
-          className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-          onClick={() => setActiveTab('dashboard')}
-        >
-          <div className="menu-item-left">
-            <LayoutDashboard className="menu-item-icon" />
-            <span>Overview</span>
+        {hasPermission('dashboard') && (
+          <div 
+            className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
+            onClick={() => setActiveTab('dashboard')}
+          >
+            <div className="menu-item-left">
+              <LayoutDashboard className="menu-item-icon" />
+              <span>Overview</span>
+            </div>
           </div>
-        </div>
+        )}
 
         {hasPermission('kiosk') && (
           <div 

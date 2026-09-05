@@ -14,6 +14,8 @@ interface SearchableSelectProps {
   placeholder?: string;
   name?: string;
   disabled?: boolean;
+  isAsync?: boolean;
+  onSearchChange?: (term: string) => void;
 }
 
 const SearchableSelect: React.FC<SearchableSelectProps> = ({
@@ -22,7 +24,9 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   onChange,
   placeholder = 'Select an option...',
   name,
-  disabled = false
+  disabled = false,
+  isAsync = false,
+  onSearchChange
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -75,12 +79,15 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const filteredOptions = options.filter(opt =>
-    opt.label.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredOptions = isAsync 
+    ? options 
+    : options.filter(opt => opt.label.toLowerCase().includes(searchTerm.toLowerCase()));
 
   useEffect(() => {
     setFocusedIndex(-1);
+    if (onSearchChange) {
+      onSearchChange(searchTerm);
+    }
   }, [searchTerm]);
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
