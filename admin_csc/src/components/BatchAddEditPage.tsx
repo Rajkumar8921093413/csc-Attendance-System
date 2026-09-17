@@ -11,13 +11,15 @@ interface BatchAddEditPageProps {
   onBack: () => void;
   onSubmit: (batchData: any) => Promise<void>;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  onEditOtherBatch?: (batch: any) => void;
 }
 
 const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({ 
   editingBatch, 
   onBack, 
   onSubmit, 
-  triggerToast 
+  triggerToast,
+  onEditOtherBatch
 }) => {
   const [courses, setCourses] = useState<any[]>([]);
   const [staff, setStaff] = useState<any[]>([]);
@@ -98,20 +100,14 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
         setSelectedStudentIds(editingBatch.students.map((s: any) => s.id));
       }
     } else {
-      setFormData({
-        batch_name: '',
-        course_id: courses.length > 0 ? courses[0].id.toString() : '',
-        trainer_id: staff.length > 0 ? staff[0].id.toString() : '',
-        room_name: '',
-        start_date: '',
-        end_date: '',
-        start_time: '',
-        end_time: '',
-        max_students: 30,
-        status: 'Upcoming'
-      });
+      setFormData(prev => ({
+        ...prev,
+        // Only set defaults if they are empty
+        course_id: prev.course_id || (courses.length > 0 ? courses[0].id.toString() : ''),
+        trainer_id: prev.trainer_id || (staff.length > 0 ? staff[0].id.toString() : ''),
+      }));
     }
-  }, [editingBatch, courses, staff]);
+  }, [editingBatch, courses.length, staff.length]);
 
   // Fetch students whenever the course_id changes
   useEffect(() => {
@@ -142,33 +138,35 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
     );
   };
 
-  // Helper to check if two time ranges overlap
-  const checkConflict = (student: any) => {
-    if (!formData.start_date || !formData.start_time || !formData.end_time) return null;
+  const getConflictInfo = (student: any) => {
+    if (!formData.start_date || !formData.start_time || !formData.end_time) return { batches: student.batches || [], hasConflict: false, conflictBatchName: null };
 
     const newStart = new Date(`${formData.start_date}T${formData.start_time}`);
     const newEnd = new Date(`${formData.start_date}T${formData.end_time}`);
     const newStartDateObj = new Date(formData.start_date);
     const newEndDateObj = formData.end_date ? new Date(formData.end_date) : new Date('2099-12-31');
 
-    for (let existingBatch of student.batches) {
+    let conflictBatchName = null;
+    let hasConflict = false;
+    const existingBatches = student.batches || [];
+
+    for (let existingBatch of existingBatches) {
       if (editingBatch && existingBatch.id === editingBatch.id) continue;
 
       const exStartDateObj = new Date(existingBatch.start_date);
       const exEndDateObj = existingBatch.end_date ? new Date(existingBatch.end_date) : new Date('2099-12-31');
 
-      // Check date overlap
       if (newStartDateObj <= exEndDateObj && exStartDateObj <= newEndDateObj) {
-        // Check daily time overlap
         const exStart = new Date(`${formData.start_date}T${existingBatch.start_time}`);
         const exEnd = new Date(`${formData.start_date}T${existingBatch.end_time}`);
 
         if (newStart < exEnd && exStart < newEnd) {
-          return existingBatch.batch_name; // Conflict found
+          hasConflict = true;
+          conflictBatchName = existingBatch.batch_name;
         }
       }
     }
-    return null;
+    return { batches: existingBatches, hasConflict, conflictBatchName };
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -283,6 +281,18 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                 </select>
               </div>
             </div>
+
+            <div style={{ marginTop: '32px', paddingTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '16px', borderTop: '1px solid var(--border-glass)' }}>
+              <button type="button" onClick={onBack} className="tab-button" disabled={isSubmitting}>
+                Cancel
+              </button>
+              <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255, 255, 255, 0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
+                ) : <Save size={16} />}
+                {editingBatch ? 'Save Batch Changes' : 'Create & Assign Students'}
+              </button>
+            </div>
           </form>
         </div>
 
@@ -295,7 +305,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
             </span>
           </div>
 
-          <div style={{ flex: 1, overflowY: 'auto', paddingRight: '10px' }}>
+          <div className="student-assignment-scroll" style={{ flex: 1, overflowY: 'auto', paddingRight: '10px', maxHeight: 'calc(100vh - 280px)' }}>
             {isLoadingStudents ? (
               <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
                 <div className="pulse-indicator" style={{ width: '24px', height: '24px', margin: '0 auto 10px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
@@ -308,31 +318,87 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {students.map(student => {
-                  const conflictBatchName = checkConflict(student);
+                  const { batches, hasConflict, conflictBatchName } = getConflictInfo(student);
                   const isChecked = selectedStudentIds.includes(student.id);
-                  const isDisabled = !!conflictBatchName && !isChecked;
+                  const isDisabled = hasConflict && !isChecked;
+                  
+                  const displayBatches = batches.filter((b: any) => !(editingBatch && b.id === editingBatch.id));
 
                   return (
-                    <label key={student.id} style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', padding: '12px', background: isChecked ? 'rgba(56, 189, 248, 0.05)' : 'var(--bg-main)', border: isChecked ? '1px solid rgba(56, 189, 248, 0.2)' : '1px solid var(--border-glass)', borderRadius: '8px', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1, transition: 'all 0.2s ease' }}>
-                      <input 
-                        type="checkbox" 
-                        checked={isChecked}
-                        onChange={() => handleStudentToggle(student.id)}
-                        disabled={isDisabled}
-                        style={{ marginTop: '4px', width: '16px', height: '16px', accentColor: 'var(--primary)' }}
-                      />
-                      <div style={{ flex: 1 }}>
-                        <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)' }}>{student.first_name} {student.last_name}</div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '2px' }}>{student.student_code}</div>
-                        
-                        {conflictBatchName && !isChecked && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px', color: 'var(--danger)', fontSize: '11px', fontWeight: '600', background: 'rgba(239, 68, 68, 0.1)', padding: '4px 8px', borderRadius: '4px' }}>
-                            <AlertTriangle size={12} />
-                            Conflict: {conflictBatchName}
+                    <div key={student.id} style={{ marginBottom: '4px', display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px', background: isChecked ? 'rgba(56, 189, 248, 0.05)' : 'var(--bg-main)', border: isChecked ? '1px solid rgba(56, 189, 248, 0.2)' : '1px solid var(--border-glass)', borderRadius: '8px', transition: 'all 0.2s ease' }}>
+                      <label style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.6 : 1, margin: 0 }}>
+                        <input 
+                          type="checkbox" 
+                          checked={isChecked}
+                          onChange={() => handleStudentToggle(student.id)}
+                          disabled={isDisabled}
+                          style={{ marginTop: '4px', width: '16px', height: '16px', accentColor: 'var(--primary)' }}
+                        />
+                        <div style={{ flex: 1 }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                  {student.first_name} {student.last_name}
+                                  {student.status && (
+                                    <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: student.status === 'Active' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: student.status === 'Active' ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold', textTransform: 'uppercase' }}>
+                                      {student.status}
+                                    </span>
+                                  )}
+                                </div>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                                  <span>{student.student_code}</span>
+                                  {student.mobile && <span>📱 {student.mobile}</span>}
+                                </div>
+                                {student.package?.package_name && (
+                                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.03)', padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content', border: '1px solid var(--border-glass)' }}>
+                                    📦 {student.package.package_name}
+                                  </div>
+                                )}
+                             </div>
+                             {displayBatches.length > 0 && (
+                               <div style={{ fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>
+                                 {displayBatches.length} Existing Batch{displayBatches.length > 1 ? 'es' : ''}
+                               </div>
+                             )}
                           </div>
-                        )}
-                      </div>
-                    </label>
+                          
+                          {hasConflict && !isChecked && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '4px', marginTop: '6px', color: 'var(--danger)', fontSize: '11px', fontWeight: '600', background: 'rgba(239, 68, 68, 0.1)', padding: '4px 8px', borderRadius: '4px' }}>
+                              <AlertTriangle size={12} />
+                              Conflict: {conflictBatchName}
+                            </div>
+                          )}
+                        </div>
+                      </label>
+                      
+                      {displayBatches.length > 0 && (
+                        <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '28px' }}>
+                          {displayBatches.map((batch: any) => (
+                            <div key={batch.id} style={{ padding: '10px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '6px', fontSize: '12px' }}>
+                               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
+                                  <strong style={{ color: 'var(--text-primary)' }}>{batch.batch_name}</strong>
+                                  <span style={{ color: batch.status === 'Active' ? 'var(--success)' : 'var(--primary)', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }}>{batch.status}</span>
+                               </div>
+                               <div style={{ color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                                 <div>📅 {batch.start_date ? new Date(batch.start_date).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : ''} - {batch.end_date ? new Date(batch.end_date).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : 'Ongoing'}</div>
+                                 <div>⏰ {batch.start_time && batch.start_time.substring(0,5)} - {batch.end_time && batch.end_time.substring(0,5)}</div>
+                                 <div style={{ gridColumn: 'span 2' }}>👨‍🏫 Trainer: {batch.trainer?.name || 'Unassigned'}</div>
+                               </div>
+                               {onEditOtherBatch && (
+                                 <button type="button" onClick={(e) => { 
+                                     e.preventDefault(); 
+                                     if(window.confirm('You have unsaved changes. Leave this page to edit the other batch?')) {
+                                         onEditOtherBatch(batch);
+                                     }
+                                 }} style={{ marginTop: '8px', fontSize: '11px', padding: '4px 8px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-primary)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }} onMouseOver={e => e.currentTarget.style.background='rgba(255,255,255,0.1)'} onMouseOut={e => e.currentTarget.style.background='rgba(255,255,255,0.05)'}>
+                                   Edit Batch
+                                 </button>
+                               )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -342,18 +408,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
         </div>
       </div>
 
-      {/* Floating Save Bar */}
-      <div className="glass-panel" style={{ marginTop: '24px', padding: '16px 24px', display: 'flex', justifyContent: 'flex-end', gap: '16px', position: 'sticky', bottom: '24px', zIndex: 10 }}>
-        <button type="button" onClick={onBack} className="tab-button" disabled={isSubmitting}>
-          Cancel
-        </button>
-        <button type="submit" form="batch-form" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
-          {isSubmitting ? (
-            <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255, 255, 255, 0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
-          ) : <Save size={16} />}
-          {editingBatch ? 'Save Batch Changes' : 'Create & Assign Students'}
-        </button>
-      </div>
+
 
     </div>
   );

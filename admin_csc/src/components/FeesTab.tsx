@@ -71,12 +71,12 @@ const FeesTab: React.FC = () => {
     if (filters.year && feeDate.getFullYear().toString() !== filters.year) return false;
     if (filters.month !== undefined && filters.month !== '' && feeDate.getMonth().toString() !== filters.month) return false;
     
-    if (filters.enrollment_no && !fee.student?.enrollment_no?.toLowerCase().includes(filters.enrollment_no.toLowerCase())) return false;
-    if (filters.common_ent_no && !fee.student?.common_ent_no?.toLowerCase().includes(filters.common_ent_no.toLowerCase())) return false;
-    if (filters.total_amount && !fee.total_amount.includes(filters.total_amount)) return false;
-    if (filters.final_amount && !fee.final_amount.includes(filters.final_amount)) return false;
-    if (filters.paid_amount && !fee.paid_amount.includes(filters.paid_amount)) return false;
-    if (filters.pending_amount && !fee.pending_amount.includes(filters.pending_amount)) return false;
+    if (filters.enrollment_no && !String(fee.student?.enrollment_no || '').toLowerCase().includes(filters.enrollment_no.toLowerCase())) return false;
+    if (filters.common_ent_no && !String(fee.student?.common_ent_no || '').toLowerCase().includes(filters.common_ent_no.toLowerCase())) return false;
+    if (filters.total_amount && !String(fee.total_amount || '').includes(filters.total_amount)) return false;
+    if (filters.final_amount && !String(fee.final_amount || '').includes(filters.final_amount)) return false;
+    if (filters.paid_amount && !String(fee.paid_amount || '').includes(filters.paid_amount)) return false;
+    if (filters.pending_amount && !String(fee.pending_amount || '').includes(filters.pending_amount)) return false;
     if (filters.payment_status && fee.payment_status !== filters.payment_status) return false;
     return true;
   });

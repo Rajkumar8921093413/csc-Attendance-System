@@ -1,5 +1,6 @@
 import React from 'react';
 import type { InstituteProfile } from '../types';
+import { calculateCustomGST } from '../utils/gst';
 
 interface FeeReceiptPrintProps {
   feeData: any;
@@ -37,6 +38,10 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
   const gstPercentage = Number(feeData.package?.gst_percentage || 0);
   
   const totalAmount = Number(feeData.total_amount);
+  
+  // Reverse GST Calculations
+  const receiptAmount = paymentData ? Number(paymentData.amount) : Number(feeData.paid_amount);
+  const { baseFee: calcBaseFee, cgst: calcCgst, sgst: calcSgst } = calculateCustomGST(receiptAmount);
   
   return (
     <div className="print-container" style={{ padding: '40px', fontFamily: 'Arial, sans-serif', color: '#000', backgroundColor: '#fff', minHeight: '100vh' }}>
@@ -102,7 +107,7 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
           {gstPercentage > 0 && (
             <tr>
               <td style={{ padding: '12px', border: '1px solid #ddd', fontSize: '13px', color: '#555' }}>
-                Note: Above amount includes {gstPercentage}% GST.
+                Note: Above amount includes {gstPercentage}% GST. Please see the tax breakdown below.
               </td>
               <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right' }}></td>
             </tr>
@@ -124,12 +129,6 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
                   {Number(paymentData.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </td>
               </tr>
-              <tr style={{ backgroundColor: '#f5f5f5' }}>
-                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold' }}>Total Pending Balance</td>
-                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold', color: '#d32f2f' }}>
-                  {Number(feeData.pending_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </td>
-              </tr>
             </>
           ) : (
             // If printing overall fee summary
@@ -144,13 +143,41 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
                   {Number(feeData.paid_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
                 </td>
               </tr>
-              <tr style={{ backgroundColor: '#f5f5f5' }}>
-                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold' }}>Pending Balance</td>
-                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold', color: '#d32f2f' }}>
-                  {Number(feeData.pending_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
-                </td>
+            </>
+          )}
+
+          {/* Reverse GST Breakdown Table Rows */}
+          {receiptAmount > 0 && (
+            <>
+              <tr>
+                <td style={{ padding: '12px', border: '1px solid #ddd', fontSize: '13px', color: '#555', textAlign: 'right' }}>Tax Breakdown - Base Fee</td>
+                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontSize: '13px' }}>{calcBaseFee.toLocaleString('en-IN')}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '12px', border: '1px solid #ddd', fontSize: '13px', color: '#555', textAlign: 'right' }}>Add: CGST @ 9%</td>
+                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontSize: '13px' }}>{calcCgst.toLocaleString('en-IN')}</td>
+              </tr>
+              <tr>
+                <td style={{ padding: '12px', border: '1px solid #ddd', fontSize: '13px', color: '#555', textAlign: 'right' }}>Add: SGST @ 9%</td>
+                <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontSize: '13px' }}>{calcSgst.toLocaleString('en-IN')}</td>
               </tr>
             </>
+          )}
+
+          {paymentData ? (
+            <tr style={{ backgroundColor: '#f5f5f5' }}>
+              <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold' }}>Total Pending Balance</td>
+              <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold', color: '#d32f2f' }}>
+                {Number(feeData.pending_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
+          ) : (
+            <tr style={{ backgroundColor: '#f5f5f5' }}>
+              <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold' }}>Pending Balance</td>
+              <td style={{ padding: '12px', border: '1px solid #ddd', textAlign: 'right', fontWeight: 'bold', color: '#d32f2f' }}>
+                {Number(feeData.pending_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}
+              </td>
+            </tr>
           )}
         </tbody>
       </table>

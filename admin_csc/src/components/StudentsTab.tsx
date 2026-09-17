@@ -1,6 +1,5 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Search, Plus, Users, UploadCloud } from 'lucide-react';
-import ImportStudentsModal from './ImportStudentsModal';
+import React, { useEffect, useRef } from 'react';
+import { Search, Plus, Users } from 'lucide-react';
 import type { Student, User } from '../types';
 
 interface StudentsTabProps {
@@ -31,8 +30,6 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
   onAddStudent
 }) => {
   const observerTarget = useRef<HTMLTableRowElement>(null);
-  const [showImportModal, setShowImportModal] = useState(false);
-
   useEffect(() => {
     const observer = new IntersectionObserver(
       entries => {
@@ -78,13 +75,6 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
         </div>
         {checkPermission('students', 'add') && (
           <div style={{ display: 'flex', gap: '12px' }}>
-            <button 
-              className="tab-button" 
-              onClick={() => setShowImportModal(true)} 
-              style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)' }}
-            >
-              <UploadCloud size={16} /> Import Data
-            </button>
             <button 
               className="tab-button active" 
               onClick={onAddStudent} 
@@ -241,19 +231,6 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           </tbody>
         </table>
       </div>
-      )}
-      {showImportModal && (
-        <ImportStudentsModal 
-          onClose={() => setShowImportModal(false)}
-          onSuccess={() => {
-            setShowImportModal(false);
-            window.location.reload();
-          }}
-          triggerToast={(msg) => {
-             // Basic fallback toast, since triggerToast is not in StudentsTab props
-             alert(msg);
-          }}
-        />
       )}
     </div>
   );

@@ -1,12 +1,10 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer, Fingerprint, Camera, CheckCircle, AlertCircle } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
 import { createPortal } from 'react-dom';
 import FeeReceiptPrint from './FeeReceiptPrint';
-import FaceEnrollmentModal from './FaceEnrollmentModal';
-import { attendanceService, API_URL } from '../services/attendanceService';
 
 interface StudentProfilePageProps {
   studentId: string;
@@ -15,7 +13,7 @@ interface StudentProfilePageProps {
 }
 
 const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBack, triggerToast }) => {
-  const [activeTab, setActiveTab] = useState<'personal' | 'academics' | 'fees' | 'attendance' | 'biometric'>('personal');
+  const [activeTab, setActiveTab] = useState<'personal' | 'academics' | 'fees'>('personal');
   const [studentData, setStudentData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -24,66 +22,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   // Print functionality states
   const [printFee, setPrintFee] = useState<any>(null);
   const [printPayment, setPrintPayment] = useState<any>(null);
-
-  // Biometric states
-  const [isFaceModalOpen, setIsFaceModalOpen] = useState(false);
-  const [isScanningFingerprint, setIsScanningFingerprint] = useState(false);
-  const [scanStatus, setScanStatus] = useState<'idle' | 'scanning' | 'success' | 'info'>('idle');
-  const [scanMessage, setScanMessage] = useState('');
-  const [zkUserId, setZkUserId] = useState<string>('');
-
-  const [attendanceRecords, setAttendanceRecords] = useState<any[]>([]);
-  const [loadingAttendance, setLoadingAttendance] = useState(false);
-
-  useEffect(() => {
-    if (activeTab === 'attendance' && studentId) {
-      setLoadingAttendance(true);
-      
-      Promise.all([
-        attendanceService.getAttendance({ student_id: studentId }),
-        fetch(`${API_URL}/biometric/sessions?student_id=${studentId}&limit=500`, {
-           headers: { 'Accept': 'application/json' }
-        }).then(r => r.json()).catch(() => ({ data: [] }))
-      ])
-      .then(([batchRes, sessionRes]) => {
-         const batches = Array.isArray(batchRes) ? batchRes : ((batchRes as any)?.data || []);
-         const sessions = Array.isArray(sessionRes) ? sessionRes : ((sessionRes as any)?.data || []);
-         
-         const batchRecords = batches.map((r: any) => ({
-           id: `batch_${r.id}`,
-           date: r.attendance_date,
-           batchName: r.batch?.batch_name || 'N/A',
-           status: r.status,
-           checkIn: r.check_in,
-           checkOut: r.check_out,
-           type: 'Batch'
-         }));
-         
-         const sessionRecords = sessions.map((r: any) => {
-           const formatTimeStr = (isoString: string) => {
-             if (!isoString) return null;
-             const dateObj = new Date(isoString);
-             return `${String(dateObj.getHours()).padStart(2, '0')}:${String(dateObj.getMinutes()).padStart(2, '0')}`;
-           };
-           
-           return {
-             id: `session_${r.id}`,
-             date: r.session_date,
-             batchName: studentData?.batches?.[0]?.batch_name || 'Center Login (No Batch)',
-             status: r.status === 'Open' ? 'Present' : 'Present', // Basic mapping
-             checkIn: formatTimeStr(r.check_in),
-             checkOut: formatTimeStr(r.check_out),
-             type: 'Center'
-           };
-         });
-         
-         const combined = [...batchRecords, ...sessionRecords].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-         setAttendanceRecords(combined);
-      })
-      .catch(err => console.error(err))
-      .finally(() => setLoadingAttendance(false));
-    }
-  }, [activeTab, studentId, studentData]);
+  const [paymentToEdit, setPaymentToEdit] = useState<any>(null);
 
 
   const handlePrint = (fee: any, payment: any = null) => {
@@ -98,7 +37,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
     try {
       const data = await studentService.getStudentById(studentId);
       setStudentData(data);
-      setZkUserId(data?.device_user_id !== undefined && data?.device_user_id !== null ? String(data.device_user_id) : String(data?.id || ''));
+
     } catch (error) {
       console.error('Failed to fetch student details:', error);
       triggerToast('Failed to fetch student details from server.', 'info');
@@ -482,7 +421,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
                    <div>
                      <h5 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '600', color: 'var(--text-primary)' }}>{batch.batch_name}</h5>
-                     <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{batch.package?.package_name || 'No Package Selected'}</div>
+                     <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{batch.course?.course_name || 'No Course Selected'}</div>
                    </div>
                    <span style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '600', background: batch.status === 'Running' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)', color: batch.status === 'Running' ? 'var(--success)' : 'var(--text-secondary)' }}>
                      {batch.status || 'Scheduled'}
@@ -617,6 +556,15 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                       <td style={{ padding: '12px 16px', color: 'var(--text-muted)', fontSize: '14px' }}>{payment.reference_no || '-'}</td>
                       <td style={{ padding: '12px 16px', textAlign: 'right' }}>
                         <button 
+                          onClick={() => {
+                            setPaymentToEdit(payment);
+                            setSelectedFee(fee);
+                          }}
+                          style={{ background: 'transparent', border: 'none', color: 'var(--warning)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600', marginRight: '12px' }}
+                        >
+                          <Edit size={14} /> Edit
+                        </button>
+                        <button 
                           onClick={() => handlePrint(fee, payment)}
                           style={{ background: 'transparent', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600' }}
                         >
@@ -633,379 +581,6 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       )}
     </div>
   );
-
-  const formatTime = (timeStr?: string) => {
-    if (!timeStr) return '--:--';
-    try {
-      const parts = timeStr.split(':');
-      if (parts.length < 2) return timeStr;
-      const h = parseInt(parts[0], 10);
-      const ampm = h >= 12 ? 'PM' : 'AM';
-      const h12 = h % 12 || 12;
-      return `${String(h12).padStart(2, '0')}:${parts[1]} ${ampm}`;
-    } catch {
-      return timeStr;
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch(status) {
-      case 'Present': return <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)' }}>Present</span>;
-      case 'Absent': return <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Absent</span>;
-      case 'Late': return <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(245, 158, 11, 0.1)', color: 'var(--accent-orange)' }}>Late</span>;
-      case 'Half-day': return <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(59, 130, 246, 0.1)', color: '#3b82f6' }}>Half-day</span>;
-      default: return <span style={{ padding: '4px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: '700', backgroundColor: 'rgba(255, 255, 255, 0.1)', color: 'var(--text-muted)' }}>{status}</span>;
-    }
-  };
-
-  const renderAttendanceTab = () => (
-    <div className="fade-in glass-panel" style={{ padding: '24px' }}>
-      <h3 style={{ color: 'var(--text-primary)', fontWeight: '700', fontSize: '18px', marginBottom: '24px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <CalendarCheck size={20} color="var(--primary)" /> Attendance Records
-      </h3>
-      
-      {loadingAttendance ? (
-        <div style={{ padding: '60px', textAlign: 'center' }}>
-          <div className="loading-spinner"></div>
-        </div>
-      ) : attendanceRecords.length === 0 ? (
-        <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
-          <p>No attendance records found for this student.</p>
-        </div>
-      ) : (
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
-                <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Date</th>
-                <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Batch</th>
-                <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Status</th>
-                <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Login Time</th>
-                <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Logout Time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {attendanceRecords.map((record: any) => (
-                <tr key={record.id} className="hover-row" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td style={{ padding: '12px 16px', color: 'var(--text-primary)', fontSize: '14px', fontWeight: '500' }}>
-                    {new Date(record.date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-                    {record.batchName}
-                  </td>
-                  <td style={{ padding: '12px 16px' }}>
-                    {getStatusBadge(record.status)}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-                    {formatTime(record.checkIn)}
-                  </td>
-                  <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px' }}>
-                    {formatTime(record.checkOut)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-
-
-
-  const enrollFingerprint = async () => {
-     setIsScanningFingerprint(true);
-     setScanStatus('scanning');
-     setScanMessage('Initializing Precision PB510 Scanner...');
-     
-     try {
-        // Wait a brief moment so UI can render
-        await new Promise(resolve => setTimeout(resolve, 800));
-        setScanMessage('Scanner active. Please place your finger on the device.');
-        
-        // Aadhaar RD Service standard XML payload for capture
-        const captureXML = '<?xml version="1.0"?> <PidOptions ver="1.0"> <Opts fCount="1" fType="0" iCount="0" pCount="0" format="0" pidVer="2.0" timeout="10000" env="P" /> </PidOptions>';
-        
-        let activePort = null;
-        
-        let notReadyReason = '';
-        
-        // Scan ports 11100 to 11105 for active RD service
-        for (let port = 11100; port <= 11105; port++) {
-           try {
-              // Standard discovery is method: RDSERVICE on root (or /rd/info)
-              const res = await fetch(`http://127.0.0.1:${port}`, { method: 'RDSERVICE' });
-              if (res.ok) {
-                 const text = await res.text();
-                 if (text.includes('status="READY"')) {
-                    activePort = port;
-                    break;
-                 } else if (text.includes('status="NOTREADY"')) {
-                    // Extract info attribute if present
-                    const infoMatch = text.match(/info="([^"]*)"/);
-                    if (infoMatch && infoMatch[1]) {
-                       notReadyReason = infoMatch[1];
-                    } else {
-                       notReadyReason = "Device is connected but NOT READY.";
-                    }
-                 }
-              }
-           } catch (e) {
-              // Port not active, continue scanning
-           }
-        }
-
-        if (!activePort) {
-           throw new Error(notReadyReason ? `DEVICE_NOT_READY:${notReadyReason}` : 'RD_SERVICE_NOT_FOUND');
-        }
-
-        try {
-            const response = await fetch(`http://127.0.0.1:${activePort}/rd/capture`, {
-               method: 'CAPTURE',
-               headers: {
-                   'Content-Type': 'text/xml'
-               },
-               body: captureXML
-            });
-
-            if (!response.ok) {
-               throw new Error('Device not connected or RD service not running');
-            }
-
-            const textData = await response.text();
-            
-            // Strict XML Validation
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(textData, "text/xml");
-            const resp = xmlDoc.getElementsByTagName("Resp")[0];
-            const dataNode = xmlDoc.getElementsByTagName("Data")[0];
-            
-            const errCode = resp ? resp.getAttribute("errCode") : null;
-            const errInfo = resp ? resp.getAttribute("errInfo") : "Unknown Error";
-            const dataContent = dataNode ? dataNode.textContent : "";
-
-            if (errCode === "0" && dataContent && dataContent.trim() !== "") {
-               setScanStatus('success');
-               setScanMessage('Fingerprint captured successfully!');
-               
-               // Save the encrypted PID template to backend
-               await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/biometric/enroll`, {
-                   method: 'POST',
-                   headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                   body: JSON.stringify({
-                     student_id: studentId,
-                     fingerprint_template: btoa(textData) // Base64 encode the XML
-                   })
-               });
-               
-               setTimeout(() => {
-                 triggerToast('Fingerprint enrolled successfully!', 'success');
-                 setIsScanningFingerprint(false);
-                 setScanStatus('idle');
-                 fetchStudent();
-               }, 1500);
-            } else {
-               setScanStatus('info');
-               setScanMessage(errCode === "0" ? 'Fingerprint not detected. Please try again.' : `Capture failed: ${errInfo}`);
-               console.error("RD Service Error:", textData);
-               setTimeout(() => { setIsScanningFingerprint(false); setScanStatus('idle'); }, 4000);
-            }
-        } catch (networkError) {
-            console.error("RD Service Connection Error:", networkError);
-            setScanStatus('info');
-            setScanMessage('Connection failed. Make sure Precision RD service is running and device is connected.');
-            setTimeout(() => { setIsScanningFingerprint(false); setScanStatus('idle'); }, 4000);
-        }
-     } catch (error: any) {
-        setScanStatus('info');
-        if (error.message && error.message.startsWith('DEVICE_NOT_READY:')) {
-            const reason = error.message.split(':')[1];
-            setScanMessage(`Scanner is connected but NOT READY: ${reason}`);
-        } else if (error.message === 'RD_SERVICE_NOT_FOUND') {
-            setScanMessage('RD Service not found. Please check if the service is running.');
-        } else {
-            setScanMessage('An unexpected error occurred.');
-        }
-     }
-  };
-
-  const handleSaveZkId = async (customId?: string) => {
-    const idToSave = customId !== undefined ? customId : zkUserId;
-    try {
-      await fetch(`${import.meta.env.VITE_API_BASE ?? ''}/api/biometric/enroll`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-        body: JSON.stringify({
-          student_id: studentId,
-          device_user_id: idToSave
-        })
-      });
-      triggerToast('ZK Device User ID saved & linked successfully! ✅', 'success');
-      fetchStudent();
-    } catch (err) {
-      triggerToast('Failed to link ZK Device User ID.', 'info');
-    }
-  };
-
-  const handlePushToZkDevice = async () => {
-    const defaultId = zkUserId || String(studentData?.id || '');
-    if (!defaultId) {
-      triggerToast('Please enter a valid ZK Device User ID first.', 'info');
-      return;
-    }
-    await handleSaveZkId(defaultId);
-    triggerToast(`Command pushed to ZK Device for ID ${defaultId}! Please ask student to place finger 3 times on the machine screen. ⚡`, 'success');
-  };
-
-  const renderBiometricTab = () => (
-    <div className="fade-in" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '24px' }}>
-      
-      {/* Fingerprint Enrollment (USB Desktop Reader) */}
-      <div className="glass-panel" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
-         <div style={{ padding: '24px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '50%', marginBottom: '24px' }}>
-            <Fingerprint size={64} color="var(--success)" />
-         </div>
-         <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>Fingerprint Enrollment</h3>
-         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '32px', lineHeight: '1.6' }}>
-           Connect your Precision PB510 / Mantra MFS110 scanner via USB. Ensure RD service is running.
-         </p>
-         
-         {studentData.fingerprint_template ? (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center', width: '100%' }}>
-             <span style={{ padding: '8px 16px', background: 'rgba(16, 185, 129, 0.15)', color: 'var(--success)', borderRadius: '20px', fontWeight: '600', fontSize: '13px' }}>
-               ✓ Enrolled
-             </span>
-             <button onClick={enrollFingerprint} className="btn-secondary" style={{ width: '100%', maxWidth: '250px' }}>
-               Re-scan Fingerprint
-             </button>
-           </div>
-         ) : (
-           <button onClick={enrollFingerprint} className="btn-primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', maxWidth: '250px', padding: '12px' }}>
-             <Fingerprint size={18} /> Start Capture
-           </button>
-         )}
-      </div>
-
-      {/* ZKSoftware Device Enrollment & Mapping (Zero Breaking Additive Feature) */}
-      <div className="glass-panel" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
-         <div style={{ padding: '24px', background: 'rgba(6, 182, 212, 0.1)', borderRadius: '50%', marginBottom: '24px' }}>
-            <Fingerprint size={64} color="var(--accent-cyan)" />
-         </div>
-         <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>ZKSoftware Standalone Machine</h3>
-         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '20px', lineHeight: '1.6' }}>
-           Link & register student on your physical ZK Biometric Terminal (LAN / USB Sync).
-         </p>
-         
-         <div style={{ width: '100%', maxWidth: '250px', marginBottom: '16px', textAlign: 'left' }}>
-           <label style={{ fontSize: '12px', fontWeight: '600', color: 'var(--text-secondary)', display: 'block', marginBottom: '6px' }}>
-             ZK Device User ID / Mapping No:
-           </label>
-           <div style={{ display: 'flex', gap: '8px' }}>
-             <input
-               type="text"
-               className="glass-input"
-               style={{ width: '100%', padding: '8px 12px', fontSize: '14px', textAlign: 'center', fontWeight: '700', color: 'var(--accent-cyan)' }}
-               value={zkUserId}
-               onChange={(e) => setZkUserId(e.target.value)}
-               placeholder={`Default: ${studentData?.id || ''}`}
-             />
-           </div>
-         </div>
-
-         {studentData?.device_user_id ? (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'center', width: '100%', maxWidth: '250px' }}>
-             <span style={{ padding: '6px 14px', background: 'rgba(6, 182, 212, 0.15)', color: 'var(--accent-cyan)', borderRadius: '20px', fontWeight: '600', fontSize: '13px' }}>
-               ✓ Linked (ID: {studentData.device_user_id})
-             </span>
-             <div style={{ display: 'flex', gap: '8px', width: '100%' }}>
-               <button onClick={() => handleSaveZkId()} className="btn-secondary" style={{ flex: 1, padding: '10px 8px', fontSize: '12px' }}>
-                 Update ID
-               </button>
-               <button onClick={handlePushToZkDevice} className="btn-primary" style={{ flex: 1, padding: '10px 8px', fontSize: '12px', background: 'var(--accent-cyan)' }}>
-                 Re-Push Scan
-               </button>
-             </div>
-           </div>
-         ) : (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%', maxWidth: '250px' }}>
-             <button onClick={handlePushToZkDevice} className="btn-primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', padding: '12px', background: 'var(--accent-cyan)' }}>
-               <Fingerprint size={18} /> Push & Register in ZK
-             </button>
-             <button onClick={() => handleSaveZkId()} className="btn-secondary" style={{ width: '100%', padding: '8px', fontSize: '12px' }}>
-               Save Manual Device ID
-             </button>
-           </div>
-         )}
-      </div>
-
-      {/* Scanning Modal Overlay */}
-      {isScanningFingerprint && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(15, 23, 42, 0.85)', backdropFilter: 'blur(8px)', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <div className="glass-panel pulse-indicator" style={{ width: '400px', padding: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', background: 'var(--bg-card)', border: scanStatus === 'success' ? '2px solid var(--success)' : scanStatus === 'info' ? '2px solid var(--accent-pink)' : '2px solid var(--primary)', borderRadius: '24px', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)' }}>
-            
-            <div style={{ padding: '24px', borderRadius: '50%', marginBottom: '24px', backgroundColor: scanStatus === 'success' ? 'rgba(16, 185, 129, 0.1)' : scanStatus === 'info' ? 'rgba(239, 68, 68, 0.1)' : 'rgba(109, 40, 217, 0.1)', animation: scanStatus === 'scanning' ? 'pulse 2s infinite' : 'none' }}>
-              {scanStatus === 'success' ? (
-                 <CheckCircle size={80} color="var(--success)" />
-              ) : scanStatus === 'info' ? (
-                 <AlertCircle size={80} color="var(--accent-pink)" />
-              ) : (
-                 <Fingerprint size={80} color="var(--primary)" style={{ animation: 'bounce 2s infinite' }} />
-              )}
-            </div>
-            
-            <h2 style={{ fontSize: '24px', fontWeight: 'bold', color: 'var(--text-primary)', marginBottom: '12px' }}>
-               {scanStatus === 'scanning' ? 'Scanning...' : scanStatus === 'success' ? 'Success!' : 'Failed'}
-            </h2>
-            
-            <p style={{ fontSize: '15px', color: 'var(--text-secondary)', lineHeight: '1.6', marginBottom: '32px' }}>
-               {scanMessage}
-            </p>
-
-            {scanStatus === 'info' && (
-               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
-                 <button onClick={() => { setIsScanningFingerprint(false); setScanStatus('idle'); }} className="btn-secondary" style={{ width: '100%' }}>
-                    Close
-                 </button>
-               </div>
-            )}
-            {scanStatus === 'scanning' && (
-               <button onClick={() => { setIsScanningFingerprint(false); setScanStatus('idle'); }} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', fontSize: '13px', textDecoration: 'underline' }}>
-                  Cancel
-               </button>
-            )}
-          </div>
-        </div>
-      )}
-
-      {/* Face Enrollment */}
-      <div className="glass-panel" style={{ padding: '32px', display: 'flex', flexDirection: 'column', alignItems: 'center', background: 'rgba(255,255,255,0.02)', textAlign: 'center' }}>
-         <div style={{ padding: '24px', background: 'rgba(168, 85, 247, 0.1)', borderRadius: '50%', marginBottom: '24px' }}>
-            <Camera size={64} color="var(--accent-purple)" />
-         </div>
-         <h3 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>Face Recognition</h3>
-         <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '32px', lineHeight: '1.6' }}>
-           Use your device's webcam to capture the student's face for AI recognition check-ins.
-         </p>
-         
-         {studentData.face_encoding ? (
-           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center', width: '100%' }}>
-             <span style={{ padding: '8px 16px', background: 'rgba(168, 85, 247, 0.15)', color: 'var(--accent-purple)', borderRadius: '20px', fontWeight: '600', fontSize: '13px' }}>
-               ✓ AI Face Descriptor Enrolled
-             </span>
-             <button onClick={() => setIsFaceModalOpen(true)} className="btn-secondary" style={{ width: '100%', maxWidth: '250px' }}>
-               Retake Photo
-             </button>
-           </div>
-         ) : (
-           <button onClick={() => setIsFaceModalOpen(true)} className="btn-primary" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', width: '100%', maxWidth: '250px', padding: '12px', background: 'var(--accent-purple)' }}>
-             <Camera size={18} /> Open Webcam
-           </button>
-         )}
-      </div>
-      
-    </div>
-  );
-
   return (
     <div className="page-transition" style={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
       
@@ -1098,18 +673,6 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             >
               <DollarSign size={18} /> Fees & Payments
             </button>
-            <button 
-              onClick={() => setActiveTab('attendance')}
-              style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '10px', cursor: 'pointer', background: activeTab === 'attendance' ? 'var(--primary-muted)' : 'transparent', color: activeTab === 'attendance' ? 'var(--primary)' : 'var(--text-secondary)', border: activeTab === 'attendance' ? '1px solid rgba(109, 40, 217, 0.2)' : '1px solid transparent', width: '100%', textAlign: 'left', fontWeight: '600', transition: 'all 0.2s' }}
-            >
-              <CalendarCheck size={18} /> Attendance
-            </button>
-            <button 
-              onClick={() => setActiveTab('biometric')}
-              style={{ display: 'flex', alignItems: 'center', gap: '14px', padding: '14px 16px', borderRadius: '10px', cursor: 'pointer', background: activeTab === 'biometric' ? 'rgba(6, 182, 212, 0.1)' : 'transparent', color: activeTab === 'biometric' ? 'var(--accent-cyan)' : 'var(--text-secondary)', border: activeTab === 'biometric' ? '1px solid rgba(6, 182, 212, 0.2)' : '1px solid transparent', width: '100%', textAlign: 'left', fontWeight: '600', transition: 'all 0.2s' }}
-            >
-              <Fingerprint size={18} /> Biometric Setup
-            </button>
           </div>
         </div>
 
@@ -1118,9 +681,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           {activeTab === 'personal' && renderPersonalTab()}
           {activeTab === 'academics' && renderAcademicsTab()}
           {activeTab === 'fees' && renderFeesTab()}
-          {activeTab === 'attendance' && renderAttendanceTab()}
-          {activeTab === 'biometric' && renderBiometricTab()}
-        </div>
+                            </div>
       </div>
 
       <StudentEditModal
@@ -1136,11 +697,16 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           feeId={selectedFee.id}
           studentName={`${studentData.first_name} ${studentData.last_name}`}
           pendingAmount={Number(selectedFee.pending_amount)}
-          onClose={() => setSelectedFee(null)}
+          editPayment={paymentToEdit}
+          onClose={() => {
+            setSelectedFee(null);
+            setPaymentToEdit(null);
+          }}
           onSuccess={() => {
             setSelectedFee(null);
+            setPaymentToEdit(null);
             fetchStudent();
-            triggerToast('Payment successfully recorded!', 'success');
+            triggerToast(paymentToEdit ? 'Payment successfully updated!' : 'Payment successfully recorded!', 'success');
           }}
         />
       )}
@@ -1154,18 +720,6 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         />,
         document.body
       )}
-
-      <FaceEnrollmentModal
-        isOpen={isFaceModalOpen}
-        onClose={() => setIsFaceModalOpen(false)}
-        studentId={Number(studentId)}
-        onSuccess={(faceEncoding) => {
-          setStudentData((prev: any) => ({ ...prev, face_encoding: faceEncoding }));
-          setIsFaceModalOpen(false);
-          fetchStudent();
-        }}
-        triggerToast={triggerToast}
-      />
     </div>
   );
 };

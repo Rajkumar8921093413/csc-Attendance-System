@@ -183,9 +183,14 @@ class StudentController extends Controller
                 }
             }
 
-            $count = Student::count();
-            $sequentialCode = str_pad($count + 1, 4, '0', STR_PAD_LEFT);
-            $studentCode = $year . $month . $packageInitial . $sequentialCode;
+            $latestStudent = Student::latest('id')->first();
+            $nextId = $latestStudent ? $latestStudent->id + 1 : 1;
+            
+            do {
+                $sequentialCode = str_pad($nextId, 4, '0', STR_PAD_LEFT);
+                $studentCode = $year . $month . $packageInitial . $sequentialCode;
+                $nextId++;
+            } while (Student::where('student_code', $studentCode)->exists());
 
             // Handle photo upload
             $photoPath = null;

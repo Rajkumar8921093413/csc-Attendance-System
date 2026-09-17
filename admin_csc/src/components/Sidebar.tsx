@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { 
   LayoutDashboard, 
   Users, 
@@ -16,8 +16,8 @@ import {
   Tag,
   ChevronLeft,
   ChevronRight,
-  Receipt,
-  Camera
+  ChevronDown,
+  Receipt
 } from 'lucide-react';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
@@ -45,6 +45,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   setIsOpen,
   instituteProfile
 }) => {
+  const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(activeTab === 'staff' || activeTab === 'staff_attendance');
 
   const hasPermission = (moduleName: string) => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -88,18 +89,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {hasPermission('kiosk') && (
-          <div 
-            className={`menu-item ${activeTab === 'kiosk' ? 'active' : ''}`}
-            onClick={() => setActiveTab('kiosk')}
-          >
-            <div className="menu-item-left">
-              <Camera className="menu-item-icon" style={{ color: 'var(--primary)' }} />
-              <span style={{ color: 'var(--primary)', fontWeight: 'bold' }}>Live Face Kiosk</span>
-            </div>
-            <span className="menu-badge-green">Live</span>
-          </div>
-        )}
+
 
         <div className="menu-group-label">Academic Modules</div>
         {hasPermission('students') && (
@@ -127,16 +117,52 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {hasPermission('staff') && (
-          <div 
-            className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
-            onClick={() => setActiveTab('staff')}
-          >
-            <div className="menu-item-left">
-              <UserSquare2 className="menu-item-icon" />
-              <span>Staff Management</span>
+        {(hasPermission('staff') || hasPermission('attendance')) && (
+          <div className="menu-group">
+            <div 
+              className={`menu-item ${(activeTab === 'staff' || activeTab === 'staff_attendance') && !isStaffMenuOpen ? 'active' : ''}`}
+              onClick={() => setIsStaffMenuOpen(!isStaffMenuOpen)}
+              style={{ justifyContent: 'space-between' }}
+            >
+              <div className="menu-item-left">
+                <UserSquare2 className="menu-item-icon" />
+                <span>Staff Management</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span className="menu-badge">{staffCount}</span>
+                {isStaffMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+              </div>
             </div>
-            <span className="menu-badge">{staffCount}</span>
+            
+            {isStaffMenuOpen && (
+              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {hasPermission('staff') && (
+                  <div 
+                    className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('staff')}
+                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                  >
+                    <div className="menu-item-left">
+                      <Users className="menu-item-icon" style={{ width: '16px', height: '16px' }} />
+                      <span style={{ fontSize: '13px' }}>Staff List</span>
+                    </div>
+                  </div>
+                )}
+                
+                {hasPermission('attendance') && (
+                  <div 
+                    className={`menu-item ${activeTab === 'staff_attendance' ? 'active' : ''}`}
+                    onClick={() => setActiveTab('staff_attendance')}
+                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                  >
+                    <div className="menu-item-left">
+                      <Calendar className="menu-item-icon" style={{ width: '16px', height: '16px' }} />
+                      <span style={{ fontSize: '13px' }}>Staff Attendance</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -226,17 +252,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {hasPermission('analytics') && (
-          <div 
-            className={`menu-item ${activeTab === 'analytics' ? 'active' : ''}`}
-            onClick={() => setActiveTab('analytics')}
-          >
-            <div className="menu-item-left">
-              <TrendingUp className="menu-item-icon" />
-              <span>Analytics Dashboard</span>
-            </div>
-          </div>
-        )}
 
         {hasPermission('reports') && (
           <div 

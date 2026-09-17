@@ -6,7 +6,7 @@ fetch('http://192.168.1.10:8000/api/students?page=1')
       const students = rawData.map((item) => ({
         id: item.id.toString(),
         code: item.student_code,
-        name: \\ \\,
+        name: `${item.first_name} ${item.last_name}`,
         type: item.category,
         schoolCollegeCompany: item.category === 'School' || item.category === 'College' 
           ? item.school_college_name 

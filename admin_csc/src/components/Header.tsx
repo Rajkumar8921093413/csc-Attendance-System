@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Fingerprint, Eye, Sun, Moon, Bell, Sparkles } from 'lucide-react';
+import { Search, Fingerprint, Sun, Moon, Bell, Sparkles } from 'lucide-react';
 import type { User } from '../types';
 
 interface HeaderProps {
@@ -7,8 +7,7 @@ interface HeaderProps {
   setSearchQuery: (query: string) => void;
   biometricActive: boolean;
   setBiometricActive: (active: boolean) => void;
-  faceAiActive: boolean;
-  setFaceAiActive: (active: boolean) => void;
+
   geminiAiActive: boolean;
   setGeminiAiActive: (active: boolean) => void;
   theme: 'dark' | 'light';
@@ -23,8 +22,7 @@ const Header: React.FC<HeaderProps> = ({
   setSearchQuery,
   biometricActive,
   setBiometricActive,
-  faceAiActive,
-  setFaceAiActive,
+
   geminiAiActive,
   setGeminiAiActive,
   theme,
@@ -61,18 +59,7 @@ const Header: React.FC<HeaderProps> = ({
             <span>Biometric: {biometricActive ? 'Online' : 'Offline'}</span>
             <span className={`status-dot ${biometricActive ? 'active' : ''}`}></span>
           </div>
-          <div 
-            className={`status-badge ${faceAiActive ? 'active' : ''}`}
-            onClick={() => { 
-              setFaceAiActive(!faceAiActive); 
-              triggerToast(`Face Recognition AI is now ${!faceAiActive ? 'Enabled' : 'Disabled'}.`, 'info'); 
-            }}
-            style={{ cursor: 'pointer' }}
-          >
-            <Eye size={14} className={faceAiActive ? 'pulse-indicator' : ''} />
-            <span>Face AI: {faceAiActive ? 'Enabled' : 'Disabled'}</span>
-            <span className={`status-dot ${faceAiActive ? 'active' : ''}`}></span>
-          </div>
+
           <div 
             className={`status-badge ${geminiAiActive ? 'active' : ''}`}
             onClick={() => { 

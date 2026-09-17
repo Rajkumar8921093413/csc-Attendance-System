@@ -2,10 +2,11 @@ import React, { useState, useRef, useCallback, useEffect } from 'react';
 import { Fingerprint, Eye, X, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import type { Student, StaffMember } from '../types';
 import Webcam from 'react-webcam';
-import { API_URL } from '../services/attendanceService';
 import axios from 'axios';
 import { loadFaceModels } from '../utils/faceApiHelper';
 import * as faceapi from 'face-api.js';
+
+const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 interface HardwareSimulatorProps {
   students: Student[];

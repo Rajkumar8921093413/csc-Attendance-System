@@ -12,7 +12,8 @@ class BatchController extends Controller
      */
     public function list(Request $request)
     {
-        $query = Batch::select('id', 'batch_name', 'course_id', 'trainer_id', 'status', 'start_time', 'end_time', 'start_date', 'end_date', 'room_name')->where('status', 'active');
+        $query = Batch::select('id', 'batch_name', 'course_id', 'trainer_id', 'status', 'start_time', 'end_time', 'start_date', 'end_date', 'room_name')
+            ->whereIn('status', ['active', 'Active', 'upcoming', 'Upcoming']);
         if ($request->has('search')) {
             $query->where('batch_name', 'like', '%' . $request->input('search') . '%');
         }
@@ -174,7 +175,7 @@ class BatchController extends Controller
         })->pluck('id');
 
         // Get students who have enrolled in any of those packages
-        $students = \App\Models\Student::with(['package', 'batches'])
+        $students = \App\Models\Student::with(['package', 'batches.trainer'])
             ->whereIn('package_id', $packageIds)
             ->get();
 

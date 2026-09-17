@@ -105,7 +105,7 @@ export interface User {
 export interface ToastConfig {
   show: boolean;
   message: string;
-  type: 'success' | 'info';
+  type: 'success' | 'info' | 'warning';
 }
 
 export interface Offer {

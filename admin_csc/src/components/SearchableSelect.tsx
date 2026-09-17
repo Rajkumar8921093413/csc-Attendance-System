@@ -38,7 +38,15 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
   const optionsListRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
+  const [cachedLabel, setCachedLabel] = useState<string | null>(null);
+  
   const selectedOption = options.find(opt => opt.value === value);
+
+  useEffect(() => {
+    if (selectedOption) {
+      setCachedLabel(selectedOption.label);
+    }
+  }, [selectedOption]);
 
   const updatePosition = () => {
     if (wrapperRef.current) {
@@ -263,8 +271,8 @@ const SearchableSelect: React.FC<SearchableSelectProps> = ({
           if (!disabled) setIsOpen(!isOpen);
         }}
       >
-        <span style={{ color: selectedOption ? 'var(--text-primary)' : 'rgba(255, 255, 255, 0.4)' }}>
-          {selectedOption ? selectedOption.label : placeholder}
+        <span style={{ color: (selectedOption || (value && cachedLabel)) ? 'var(--text-primary)' : 'rgba(255, 255, 255, 0.4)' }}>
+          {selectedOption ? selectedOption.label : (value && cachedLabel ? cachedLabel : placeholder)}
         </span>
         <ChevronDown size={18} style={{ color: 'var(--text-muted)' }} />
       </div>

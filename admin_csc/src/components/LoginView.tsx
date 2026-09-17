@@ -5,17 +5,19 @@ import cscLogo from '../assets/csc-logo.png';
 interface LoginViewProps {
   onLogin: (email: string, password: string) => void;
   onForgotTrigger: () => void;
+  isLoading?: boolean;
 }
 
-const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger }) => {
+const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoading }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    onLogin(email, password);
+    if (!isLoading) {
+      onLogin(email, password);
+    }
   };
 
   return (
@@ -75,8 +77,8 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger }) => {
             </button>
           </div>
 
-          <button type="submit" className="login-submit-btn">
-            <span>Secure Authorization</span>
+          <button type="submit" className="login-submit-btn" disabled={isLoading} style={{ opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer' }}>
+            <span>{isLoading ? 'Authorizing...' : 'Secure Authorization'}</span>
           </button>
         </form>
 

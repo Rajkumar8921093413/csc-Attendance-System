@@ -11,12 +11,21 @@ interface PackagesTabProps {
   onEditPackageTrigger: (pkg: PackageItem) => void;
   currentUser: User | null;
   packageStats?: { total: number; active: number; inactive: number };
+  onSearch?: (query: string) => void;
 }
 
-const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, hasMorePackages, loadMore, onAddPackageTrigger, onEditPackageTrigger, currentUser, packageStats }) => {
+const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, hasMorePackages, loadMore, onAddPackageTrigger, onEditPackageTrigger, currentUser, packageStats, onSearch }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
+
+  React.useEffect(() => {
+    if (!onSearch) return;
+    const timeoutId = setTimeout(() => {
+      onSearch(searchQuery);
+    }, 400);
+    return () => clearTimeout(timeoutId);
+  }, [searchQuery, onSearch]);
 
   const filteredPackages = packages.filter(pkg => 
     pkg.package_name.toLowerCase().includes(searchQuery.toLowerCase()) || 

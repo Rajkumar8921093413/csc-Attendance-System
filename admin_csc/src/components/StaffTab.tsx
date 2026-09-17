@@ -427,7 +427,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
         stf.name?.toLowerCase().includes(q) ||
         stf.designation?.toLowerCase().includes(q) ||
         stf.code?.toLowerCase().includes(q) ||
-        stf.mobile?.includes(q)
+        String(stf.mobile || '').includes(q)
       );
     });
 

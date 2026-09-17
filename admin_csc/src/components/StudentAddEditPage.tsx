@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
+import { calculateCustomGST } from '../utils/gst';
 import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
@@ -573,6 +574,30 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
                   <input type="text" className="glass-input" name="reference_no" value={formData.reference_no} onChange={handleChange} placeholder="Transaction ID" />
                 </div>
               </div>
+
+              {/* Reverse GST Breakdown */}
+              {Number(formData.initial_payment_amount) > 0 && (() => {
+                const { baseFee, cgst, sgst } = calculateCustomGST(formData.initial_payment_amount);
+                return (
+                  <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px', fontWeight: '600' }}>TAX BREAKDOWN (Reverse calculated from ₹{formData.initial_payment_amount})</div>
+                    <div style={{ display: 'flex', gap: '24px' }}>
+                      <div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
+                        <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseFee.toLocaleString('en-IN')}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>CGST (9%)</div>
+                        <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{cgst.toLocaleString('en-IN')}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>SGST (9%)</div>
+                        <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{sgst.toLocaleString('en-IN')}</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

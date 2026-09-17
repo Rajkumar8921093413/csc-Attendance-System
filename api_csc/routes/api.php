@@ -3,6 +3,7 @@
 use App\Http\Controllers\BatchController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\StaffAttendanceController;
 use App\Http\Controllers\PackageController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\PackageStudentController;
@@ -77,6 +78,12 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/{id}', [StaffController::class, 'show'])->middleware('check.permission:staff,view');
     });
 
+    // Staff Attendance
+    Route::prefix('staff-attendance')->middleware('check.permission:attendance,view')->group(function() {
+        Route::get('/sheet', [StaffAttendanceController::class, 'sheet']);
+        Route::post('/mark', [StaffAttendanceController::class, 'mark'])->middleware('check.permission:attendance,add');
+    });
+
     // Packages
     Route::prefix('packages')->group(function() {
         Route::get('/list', [PackageController::class, 'list']);
@@ -96,7 +103,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Fees & Payments
     Route::apiResource('fees', \App\Http\Controllers\FeeController::class)->only(['index', 'show', 'update'])->middleware('check.permission:fees,view');
-    Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store'])->middleware('check.permission:fees,add');
+    Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('check.permission:fees,add');
 
     // Expenses
     Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics'])->middleware('check.permission:expenses,view');

@@ -14,13 +14,13 @@ import ForgotPasswordModal from './components/ForgotPasswordModal';
 import LoginView from './components/LoginView';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
-import HardwareSimulator from './components/HardwareSimulator';
-import FaceKiosk from './components/FaceKiosk';
+
 import OverviewTab from './components/OverviewTab';
 import StudentsTab from './components/StudentsTab';
 import StudentProfilePage from './components/StudentProfilePage';
 import StaffTab from './components/StaffTab';
 import StaffModal from './components/StaffModal';
+import StaffAttendancePage from './components/StaffAttendancePage';
 import CoursesTab from './components/CoursesTab';
 import CourseModal from './components/CourseModal';
 import PackagesTab from './components/PackagesTab';
@@ -32,10 +32,9 @@ import TimetableTab from './components/TimetableTab';
 import OffersTab from './components/OffersTab';
 import FeesTab from './components/FeesTab';
 import ExpensesTab from './components/ExpensesTab';
-import AttendanceTab from './components/AttendanceTab';
 import ProfileTab from './components/ProfileTab';
 import ReportsTab from './components/ReportsTab';
-import AnalyticsDashboard from './components/ReportsDashboard';
+
 import StudentAddEditPage from './components/StudentAddEditPage';
 import NotificationsTab from './components/NotificationsTab';
 import SettingsTab from './components/SettingsTab';
@@ -52,9 +51,9 @@ function App() {
     return sessionStorage.getItem('csc_active_tab') || 'dashboard';
   });
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
-  const [biometricActive, setBiometricActive] = useState<boolean>(true);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
   const [geminiAiActive, setGeminiAiActive] = useState<boolean>(true);
+  const [biometricActive, setBiometricActive] = useState<boolean>(false);
   
   // Authentication states
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
@@ -65,6 +64,7 @@ function App() {
     const savedAuth = sessionStorage.getItem('csc_current_user');
     return savedAuth ? JSON.parse(savedAuth) : null;
   });
+  const [isLoginLoading, setIsLoginLoading] = useState<boolean>(false);
 
   // Institute Profile
   const [instituteProfile, setInstituteProfile] = useState<InstituteProfile>(() => {
@@ -241,7 +241,7 @@ function App() {
   // Redirect restricted tabs dynamically
   useEffect(() => {
     if (isLoggedIn && currentUser) {
-      const allowedModules = ['dashboard', 'students', 'attendance', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
+      const allowedModules = ['dashboard', 'students', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
       const currentModule = activeTab === 'kiosk' ? 'kiosk' : activeTab; 
 
       // If activeTab is a core module and the user lacks view permission
@@ -378,6 +378,21 @@ function App() {
     }
   };
 
+  const handlePackageSearch = useCallback(async (query: string) => {
+    try {
+      setPackagesLoading(true);
+      const res = await packageService.getPackages(1, query);
+      setPackages(res.data);
+      if (res.stats) setPackageStats(res.stats);
+      setHasMorePackages(res.current_page < res.last_page);
+      setPackagePage(res.current_page);
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setPackagesLoading(false);
+    }
+  }, []);
+
   const loadMorePackages = async (pageToLoad: number) => {
     try {
       setPackagesLoading(true);
@@ -453,7 +468,7 @@ function App() {
   }, [isLoggedIn]);
 
   // Function to show toast
-  const triggerToast = (message: string, type: 'success' | 'info' = 'success') => {
+  const triggerToast = (message: string, type: 'success' | 'info' | 'warning' = 'success') => {
     setToast({ show: true, message, type });
   };
 
@@ -464,6 +479,7 @@ function App() {
     }
 
     try {
+      setIsLoginLoading(true);
       const API_BASE = import.meta.env.VITE_API_BASE ?? '';
       const res = await fetch(`${API_BASE}/api/login`, {
         method: 'POST',
@@ -484,6 +500,8 @@ function App() {
     } catch (err) {
       console.error(err);
       triggerToast('Network error during login.', 'info');
+    } finally {
+      setIsLoginLoading(false);
     }
   };
 
@@ -514,14 +532,6 @@ function App() {
     setActiveTab('student_profile');
   };
 
-  const handleSuccessfulCheckIn = (
-    _code: string, 
-    _type: 'Student' | 'Staff', 
-    method: 'Face AI' | 'Fingerprint', 
-    name: string
-  ) => {
-    triggerToast(`${method} match verified! Welcome, ${name}.`, 'success');
-  };
 
   const addCourse = () => {
     if (currentUser?.role !== 'Admin') {
@@ -713,11 +723,10 @@ function App() {
           <main className="main-panel">
             <Header 
               searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
               biometricActive={biometricActive}
               setBiometricActive={setBiometricActive}
-              faceAiActive={faceAiActive}
-              setFaceAiActive={setFaceAiActive}
+              setSearchQuery={setSearchQuery}
+
               geminiAiActive={geminiAiActive}
               setGeminiAiActive={setGeminiAiActive}
               theme={theme}
@@ -735,8 +744,12 @@ function App() {
                 />
               )}
 
-              {activeTab === 'attendance' && (
+              {/* {activeTab === 'attendance' && (
                 <AttendanceTab triggerToast={triggerToast} />
+              )} */}
+
+              {activeTab === 'staff_attendance' && (
+                <StaffAttendancePage triggerToast={triggerToast} />
               )}
 
               {activeTab === 'students' && (
@@ -818,6 +831,7 @@ function App() {
                   onEditPackageTrigger={(pkg) => { setEditingPackage(pkg); setIsPackageModalOpen(true); }}
                   currentUser={currentUser}
                   packageStats={packageStats}
+                  onSearch={handlePackageSearch}
                 />
               )}
 
@@ -843,6 +857,7 @@ function App() {
                   editingBatch={editingBatch}
                   onBack={() => setActiveTab('batches')}
                   onSubmit={handleCreateOrUpdateBatch}
+                  onEditOtherBatch={(batch) => { setEditingBatch(batch); setActiveTab('batch_edit'); }}
                   triggerToast={triggerToast}
                 />
               )}
@@ -872,9 +887,6 @@ function App() {
                 <FeesTab />
               )}
 
-              {activeTab === 'analytics' && (
-                <AnalyticsDashboard />
-              )}
 
               {activeTab === 'reports' && (
                 <ReportsTab />
@@ -886,10 +898,10 @@ function App() {
 
               {activeTab === 'settings' && (
                 <SettingsTab 
-                  theme={theme}
-                  setTheme={setTheme}
                   biometricActive={biometricActive}
                   setBiometricActive={setBiometricActive}
+                  theme={theme}
+                  setTheme={setTheme}
                   faceAiActive={faceAiActive}
                   setFaceAiActive={setFaceAiActive}
                   triggerToast={triggerToast}
@@ -912,7 +924,7 @@ function App() {
                 />
               )}
 
-              {activeTab === 'kiosk' && (
+              {/* {activeTab === 'kiosk' && (
                 <FaceKiosk
                   isOpen={true}
                   onClose={() => setActiveTab('dashboard')}
@@ -921,24 +933,15 @@ function App() {
                   onSuccessfulCheckIn={handleSuccessfulCheckIn}
                   triggerToast={triggerToast}
                 />
-              )}
+              )} */}
             </div>
           </main>
-
-          <HardwareSimulator 
-            students={students}
-            staff={staff}
-            biometricActive={biometricActive}
-            faceAiActive={faceAiActive}
-            onSuccessfulCheckIn={handleSuccessfulCheckIn}
-            triggerToast={triggerToast}
-            onStartKiosk={() => setActiveTab('kiosk')}
-          />
         </>
       ) : (
         <LoginView 
           onLogin={handleLoginSubmit} 
           onForgotTrigger={() => setShowForgotModal(true)} 
+          isLoading={isLoginLoading}
         />
       )}
 

@@ -1,3 +1,5 @@
+import { apiFetch } from '../utils/api';
+
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export const feeService = {
@@ -6,13 +8,13 @@ export const feeService = {
     url.searchParams.append('page', page.toString());
     if (search) url.searchParams.append('search', search);
     
-    const response = await fetch(url.toString(), { signal });
+    const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch fees');
     return await response.json();
   },
 
   async updateFeeDiscount(feeId: number | string, discount: number) {
-    const response = await fetch(`${API_BASE_URL}/fees/${feeId}`, {
+    const response = await apiFetch(`${API_BASE_URL}/fees/${feeId}`, {
       method: 'PUT',
       headers: {
         'Content-Type': 'application/json',
@@ -25,7 +27,7 @@ export const feeService = {
   },
 
   async collectPayment(payload: { fee_id: number | string, amount: number, payment_date: string, payment_mode: string, reference_no?: string }) {
-    const response = await fetch(`${API_BASE_URL}/payments`, {
+    const response = await apiFetch(`${API_BASE_URL}/payments`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -35,5 +37,30 @@ export const feeService = {
     });
     if (!response.ok) throw new Error('Failed to collect payment');
     return await response.json();
+  },
+
+  async updatePayment(paymentId: number | string, payload: { amount: number, payment_date: string, payment_mode: string, reference_no?: string }) {
+    const response = await apiFetch(`${API_BASE_URL}/payments/${paymentId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+    if (!response.ok) throw new Error('Failed to update payment');
+    return await response.json();
+  },
+
+  async deletePayment(paymentId: number | string) {
+    const response = await apiFetch(`${API_BASE_URL}/payments/${paymentId}`, {
+      method: 'DELETE',
+      headers: {
+        'Accept': 'application/json'
+      }
+    });
+    if (!response.ok) throw new Error('Failed to delete payment');
+    // 204 No Content typically doesn't return JSON
+    return true;
   }
 };

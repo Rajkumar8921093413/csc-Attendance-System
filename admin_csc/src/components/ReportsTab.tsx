@@ -1,41 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, BarChart, Bar, PieChart, Pie, Cell, Legend } from 'recharts';
-import { IndianRupee, Users, Layers, TrendingUp, FileText, Download, PieChart as PieChartIcon } from 'lucide-react';
-
-interface AnalyticsData {
-  core_metrics: {
-    total_students: number;
-    active_students: number;
-    total_packages: number;
-    total_revenue: number;
-    total_outstanding_dues: number;
-    total_discounts_given: number;
-  };
-  status_distribution: { status: string; count: number }[];
-  gender_distribution: { gender: string; count: number }[];
-  category_distribution: { category: string; count: number }[];
-  
-  trends: any[];
-  
-  package_distribution: { package: string; count: number }[];
-  course_distribution: { course: string; count: number }[];
-  offer_distribution: { offer: string; count: number }[];
-  
-  package_financials: { package: string; student_count: number; total_generated: number; total_paid: number; total_pending: number; }[];
-  offer_financials: { offer: string; student_count: number; total_generated: number; total_paid: number; total_pending: number; total_discount: number; }[];
-  
-  package_names: string[];
-  offer_names: string[];
-}
-
-const COLORS = ['#06b6d4', '#a855f7', '#f59e0b', '#10b981', '#ef4444', '#3b82f6'];
+import { Download, TrendingUp, Users } from 'lucide-react';
+import { apiFetch } from '../utils/api';
 
 const ReportsTab: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'reports'>('dashboard');
-  const [data, setData] = useState<AnalyticsData | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [timeFrame, setTimeFrame] = useState<'today' | 'week' | 'month' | 'year' | 'all'>('all');
-  
   // Custom Data Grid State
   const [reportRows, setReportRows] = useState<any[]>([]);
   const [reportLoading, setReportLoading] = useState(false);
@@ -45,20 +12,15 @@ const ReportsTab: React.FC = () => {
   const observerTarget = useRef(null);
 
   useEffect(() => {
-    fetchAnalytics(timeFrame);
-  }, [timeFrame]);
-
-  useEffect(() => {
-    if (activeTab === 'reports' && reportRows.length === 0) {
+    if (reportRows.length === 0) {
       fetchReportRows(1, filters);
     }
-  }, [activeTab]);
+  }, []);
 
   const initialRender = useRef(true);
 
   // Debounced Filter Effect
   useEffect(() => {
-    if (activeTab !== 'reports') return;
     
     // Skip the very first render to prevent double fetch
     if (initialRender.current) {
@@ -98,22 +60,6 @@ const ReportsTab: React.FC = () => {
     };
   }, [hasMore, reportLoading, currentPage, filters]);
 
-  const fetchAnalytics = async (filter: string = 'all') => {
-    try {
-      setLoading(true);
-      const API_URL = import.meta.env.VITE_API_URL ?? '/api';
-      const res = await fetch(`${API_URL}/analytics?filter=${filter}`);
-      if (res.ok) {
-        const json = await res.json();
-        setData(json);
-      }
-    } catch (err) {
-      console.error("Failed to fetch analytics", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const fetchReportRows = async (page: number, currentFilters: Record<string, string> = filters) => {
     try {
       setReportLoading(true);
@@ -127,7 +73,7 @@ const ReportsTab: React.FC = () => {
       });
       
       const API_URL = import.meta.env.VITE_API_URL ?? '/api';
-      const res = await fetch(`${API_URL}/students?${params.toString()}`);
+      const res = await apiFetch(`${API_URL}/students?${params.toString()}`);
       if (res.ok) {
         const json = await res.json();
         const newRows = json.data || json;
@@ -216,351 +162,14 @@ const ReportsTab: React.FC = () => {
 
   // Base Columns removed as they were for AG Grid
 
-  const renderDashboard = () => {
-    if (loading || !data) {
-      return (
-        <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
-          {[1,2,3,4].map(i => (
-            <div key={i} className="glass-panel" style={{ width: 'calc(25% - 18px)', height: '120px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <div className="pulse-indicator" style={{ width: '24px', height: '24px', borderTopColor: 'var(--primary)' }}></div>
-            </div>
-          ))}
-        </div>
-      );
-    }
-
-    return (
-      <>
-        {/* Global Time Filter */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: '24px' }}>
-          <div style={{ display: 'flex', background: 'rgba(255,255,255,0.05)', borderRadius: '8px', padding: '4px' }}>
-            {['today', 'week', 'month', 'year', 'all'].map((tf) => (
-              <button
-                key={tf}
-                onClick={() => setTimeFrame(tf as any)}
-                style={{
-                  padding: '6px 16px',
-                  borderRadius: '6px',
-                  border: 'none',
-                  background: timeFrame === tf ? 'var(--primary)' : 'transparent',
-                  color: timeFrame === tf ? '#fff' : 'var(--text-muted)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  textTransform: 'capitalize',
-                  transition: 'all 0.3s ease'
-                }}
-              >
-                {tf === 'all' ? 'All Time' : tf === 'today' ? 'Today' : `This ${tf}`}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Hero Metrics */}
-        <div style={{ display: 'flex', gap: '24px', marginBottom: '32px', flexWrap: 'wrap' }}>
-          
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(6, 182, 212, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(6, 182, 212, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <IndianRupee size={24} color="#06b6d4" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Revenue</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{data.core_metrics.total_revenue.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(239, 68, 68, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <TrendingUp size={24} color="#ef4444" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Outstanding Dues</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#ef4444' }}>₹{data.core_metrics.total_outstanding_dues.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <IndianRupee size={24} color="#10b981" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Discounts Given</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: '#10b981' }}>₹{data.core_metrics.total_discounts_given.toLocaleString()}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(168, 85, 247, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(168, 85, 247, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#a855f7" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Students</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_students}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(16, 185, 129, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Users size={24} color="#10b981" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Active Students</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.active_students}</div>
-              </div>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', minWidth: '240px', padding: '24px', position: 'relative', overflow: 'hidden' }}>
-            <div style={{ position: 'absolute', top: '-10px', right: '-10px', width: '60px', height: '60px', borderRadius: '50%', background: 'rgba(245, 158, 11, 0.1)', filter: 'blur(10px)' }}></div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>
-              <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(245, 158, 11, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <Layers size={24} color="#f59e0b" />
-              </div>
-              <div>
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Packages</div>
-                <div style={{ fontSize: '24px', fontWeight: '700', color: 'var(--text-primary)' }}>{data.core_metrics.total_packages}</div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Charts Row 1: Time Trends */}
-        <div style={{ display: 'flex', gap: '24px', marginBottom: '24px', flexWrap: 'wrap' }}>
-          
-          <div className="glass-panel" style={{ flex: '2 1 60%', padding: '24px', minWidth: '300px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Revenue Growth</h3>
-            <div style={{ height: '300px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.trends}>
-                  <defs>
-                    <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#06b6d4" stopOpacity={0.3}/>
-                      <stop offset="95%" stopColor="#06b6d4" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                  <XAxis dataKey="name" stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <YAxis stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} tickFormatter={(val) => `₹${val/1000}k`} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }}
-                    itemStyle={{ color: '#fff', fontWeight: 600 }}
-                    formatter={(value: any) => [`₹${Number(value).toLocaleString()}`, 'Revenue']}
-                  />
-                  <Area type="monotone" dataKey="revenue" stroke="#06b6d4" strokeWidth={4} fillOpacity={1} fill="url(#colorRevenue)" />
-                </AreaChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 35%', padding: '24px', minWidth: '300px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Package-wise Admissions</h3>
-            <div style={{ height: '300px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={data.trends}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.05)" vertical={false} />
-                  <XAxis dataKey="name" stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <YAxis stroke="var(--text-muted)" tick={{fill: 'var(--text-muted)', fontSize: 12}} axisLine={false} tickLine={false} />
-                  <RechartsTooltip 
-                    contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }}
-                    itemStyle={{ color: '#fff', fontWeight: 600 }}
-                    cursor={{ fill: 'rgba(255,255,255,0.05)' }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  {data.package_names?.map((pkg, idx) => (
-                    <Bar key={pkg} dataKey={pkg} stackId="a" fill={COLORS[idx % COLORS.length]} name={pkg} />
-                  ))}
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Charts Row 2: Distributions */}
-        <div style={{ display: 'flex', gap: '24px', marginBottom: '24px', flexWrap: 'wrap' }}>
-          
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Package Wise</h3>
-            <div style={{ height: '340px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.package_distribution}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={100}
-                    paddingAngle={6}
-                    dataKey="count"
-                    nameKey="package"
-                  >
-                    {data.package_distribution.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Course Wise</h3>
-            <div style={{ height: '340px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.course_distribution}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={100}
-                    paddingAngle={6}
-                    dataKey="count"
-                    nameKey="course"
-                  >
-                    {data.course_distribution.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[(index + 1) % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          <div className="glass-panel" style={{ flex: '1 1 calc(33.33% - 16px)', padding: '24px', minWidth: '280px' }}>
-            <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '24px' }}>Offers Wise</h3>
-            <div style={{ height: '340px', width: '100%' }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={data.offer_distribution}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={70}
-                    outerRadius={100}
-                    paddingAngle={6}
-                    dataKey="count"
-                    nameKey="offer"
-                  >
-                    {data.offer_distribution.map((_, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[(index + 2) % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip contentStyle={{ backgroundColor: 'rgba(15, 23, 42, 0.9)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff' }} />
-                  <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: '20px', maxHeight: '120px', overflowY: 'auto' }} iconType="circle" />
-                </PieChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Financial Breakdowns */}
-        <div style={{ marginBottom: '32px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Layers size={20} color="var(--primary)" /> Package Financials
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-            {data.package_financials?.map((pkg) => (
-              <div key={pkg.package || 'none'} className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)' }}>{pkg.package || 'Other'}</div>
-                  <div style={{ background: 'rgba(6, 182, 212, 0.1)', color: '#06b6d4', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
-                    {pkg.student_count} Students
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Amount:</span>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>₹{pkg.total_generated.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Paid:</span>
-                    <span style={{ color: '#10b981', fontWeight: 600 }}>₹{pkg.total_paid.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Pending:</span>
-                    <span style={{ color: '#ef4444', fontWeight: 600 }}>₹{pkg.total_pending.toLocaleString()}</span>
-                  </div>
-                </div>
-                
-                {/* Progress bar for Paid vs Total */}
-                <div style={{ height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden', display: 'flex' }}>
-                  <div style={{ width: `${(pkg.total_paid / Math.max(pkg.total_generated, 1)) * 100}%`, background: '#10b981' }}></div>
-                  <div style={{ width: `${(pkg.total_pending / Math.max(pkg.total_generated, 1)) * 100}%`, background: '#ef4444' }}></div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div style={{ marginBottom: '32px' }}>
-          <h2 style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <FileText size={20} color="#a855f7" /> Offer Financials
-          </h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '20px' }}>
-            {data.offer_financials?.map((offer) => (
-              <div key={offer.offer || 'none'} className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                  <div style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)' }}>{offer.offer || 'Other'}</div>
-                  <div style={{ background: 'rgba(168, 85, 247, 0.1)', color: '#a855f7', padding: '4px 8px', borderRadius: '4px', fontSize: '12px', fontWeight: 600 }}>
-                    {offer.student_count} Students
-                  </div>
-                </div>
-                
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Amount:</span>
-                    <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>₹{offer.total_generated.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Paid:</span>
-                    <span style={{ color: '#10b981', fontWeight: 600 }}>₹{offer.total_paid.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Total Pending:</span>
-                    <span style={{ color: '#ef4444', fontWeight: 600 }}>₹{offer.total_pending.toLocaleString()}</span>
-                  </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', borderTop: '1px solid rgba(255,255,255,0.05)', paddingTop: '8px' }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Discount Given:</span>
-                    <span style={{ color: '#f59e0b', fontWeight: 600 }}>₹{offer.total_discount.toLocaleString()}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </>
-    );
-  };
+  // Dashboard removed for AI Data Grid only
 
   const renderDetailedReports = () => {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, paddingBottom: '20px' }}>
         
-        <div className="glass-panel" style={{ overflow: 'hidden' }}>
-          <div style={{ overflowX: 'auto' }}>
+        <div className="glass-panel" style={{ overflow: 'hidden', width: '100%', maxWidth: '100%' }}>
+          <div style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', paddingBottom: '8px' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '3500px' }}>
                 <thead>
                   <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
@@ -909,44 +518,17 @@ const ReportsTab: React.FC = () => {
 
         {/* Sub-Tabs Navigation */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ display: 'flex', backgroundColor: 'var(--bg-panel)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
-            <button 
-              onClick={() => setActiveTab('dashboard')}
-              style={{ 
-                padding: '8px 16px', borderRadius: '6px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px',
-                backgroundColor: activeTab === 'dashboard' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'dashboard' ? '#000' : 'var(--text-secondary)',
-                fontWeight: activeTab === 'dashboard' ? 'bold' : 'normal'
-              }}
-            >
-              <PieChartIcon size={16} /> Analytics Dashboard
-            </button>
-            <button 
-              onClick={() => setActiveTab('reports')}
-              style={{ 
-                padding: '8px 16px', borderRadius: '6px', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '8px',
-                backgroundColor: activeTab === 'reports' ? 'var(--primary)' : 'transparent',
-                color: activeTab === 'reports' ? '#000' : 'var(--text-secondary)',
-                fontWeight: activeTab === 'reports' ? 'bold' : 'normal'
-              }}
-            >
-              <FileText size={16} /> AI Data Grid
-            </button>
-          </div>
-          
-          {activeTab === 'reports' && (
-            <button 
-              className="btn btn-secondary" 
-              onClick={handleDownloadExcel} 
-              style={{ height: '36px', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
-            >
-              <Download size={16} /> Export Excel
-            </button>
-          )}
+          <button 
+            className="btn btn-secondary" 
+            onClick={handleDownloadExcel} 
+            style={{ height: '36px', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Download size={16} /> Export Excel
+          </button>
         </div>
       </div>
 
-      {activeTab === 'dashboard' ? renderDashboard() : renderDetailedReports()}
+      {renderDetailedReports()}
       
       {/* Print Styles & Keyframes */}
       <style>{`

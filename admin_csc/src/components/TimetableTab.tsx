@@ -99,7 +99,9 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
 
     // Otherwise standard AM/PM (10:00 AM)
     const [time, period] = timeStr.split(' ');
-    let [h, m] = (time || '0:0').split(':').map(Number);
+    const parts = (time || '0:0').split(':').map(Number);
+    let h = parts[0];
+    const m = parts[1];
     if (period === 'PM' && h !== 12) h += 12;
     if (period === 'AM' && h === 12) h = 0;
     return h + (m || 0) / 60;
@@ -149,14 +151,12 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
 
   const staffAvailability = useMemo(() => {
     return staff.map(stf => {
-      let shiftStart = 0;
-      let shiftEnd = 0;
       let totalShiftHours = 0;
       let hasShift = false;
 
       if (stf.shift_time_from && stf.shift_time_to) {
-        shiftStart = parseTimeStrToDecimal(stf.shift_time_from);
-        shiftEnd = parseTimeStrToDecimal(stf.shift_time_to);
+        const shiftStart = parseTimeStrToDecimal(stf.shift_time_from);
+        let shiftEnd = parseTimeStrToDecimal(stf.shift_time_to);
         if (shiftEnd < shiftStart) shiftEnd += 24; // Handle overnight shift if any
         totalShiftHours = shiftEnd - shiftStart;
         hasShift = true;
@@ -176,7 +176,7 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
       });
 
       let freeTime = 0;
-      let status = '';
+      let status;
 
       if (hasShift) {
         freeTime = totalShiftHours - assignedClassHours - 1; // 1 hour lunch break

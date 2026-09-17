@@ -22,3 +22,4 @@ export const handleApiError = async (response: Response, defaultMessage: string 
     return new Error(defaultMessage);
   }
 };
+
