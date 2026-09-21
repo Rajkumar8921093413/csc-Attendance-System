@@ -81,7 +81,11 @@ class ExpenseController extends Controller
             ->select('category', DB::raw('SUM(amount) as total'))
             ->groupBy('category')
             ->orderByDesc('total')
-            ->get();
+            ->get()
+            ->map(function ($item) {
+                $item->total = (float) $item->total;
+                return $item;
+            });
             
         $highestCategory = $categoryBreakdown->first();
 

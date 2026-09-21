@@ -1,3 +1,4 @@
+import { apiFetch, handleApiError } from '../utils/api';
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
 
 export interface ExpenseRecord {
@@ -27,8 +28,8 @@ export const expenseService = {
     params.append('limit', '15');
     params.append('page', page.toString());
     
-    const response = await fetch(`${API_URL}/expenses?${params.toString()}`);
-    if (!response.ok) throw new Error('Failed to fetch expenses');
+    const response = await apiFetch(`${API_URL}/expenses?${params.toString()}`);
+    if (!response.ok) throw await handleApiError(response, 'Failed to fetch expenses');
     return await response.json();
   },
 
@@ -37,33 +38,33 @@ export const expenseService = {
     if (month) params.append('month', month);
     if (year) params.append('year', year);
 
-    const response = await fetch(`${API_URL}/expenses/analytics?${params.toString()}`);
-    if (!response.ok) throw new Error('Failed to fetch analytics');
+    const response = await apiFetch(`${API_URL}/expenses/analytics?${params.toString()}`);
+    if (!response.ok) throw await handleApiError(response, 'Failed to fetch analytics');
     return await response.json();
   },
 
   createExpense: async (data: Partial<ExpenseRecord>): Promise<ExpenseRecord> => {
-    const response = await fetch(`${API_URL}/expenses`, {
+    const response = await apiFetch(`${API_URL}/expenses`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!response.ok) throw new Error('Failed to create expense');
+    if (!response.ok) throw await handleApiError(response, 'Failed to create expense');
     return await response.json();
   },
 
   updateExpense: async (id: number, data: Partial<ExpenseRecord>): Promise<ExpenseRecord> => {
-    const response = await fetch(`${API_URL}/expenses/${id}`, {
+    const response = await apiFetch(`${API_URL}/expenses/${id}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(data)
     });
-    if (!response.ok) throw new Error('Failed to update expense');
+    if (!response.ok) throw await handleApiError(response, 'Failed to update expense');
     return await response.json();
   },
 
   deleteExpense: async (id: number): Promise<void> => {
-    const response = await fetch(`${API_URL}/expenses/${id}`, { method: 'DELETE' });
-    if (!response.ok) throw new Error('Failed to delete expense');
+    const response = await apiFetch(`${API_URL}/expenses/${id}`, { method: 'DELETE' });
+    if (!response.ok) throw await handleApiError(response, 'Failed to delete expense');
   }
 };

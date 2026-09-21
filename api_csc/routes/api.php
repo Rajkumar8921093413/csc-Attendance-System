@@ -106,8 +106,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('check.permission:fees,add');
 
     // Expenses
-    Route::get('/expenses/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics'])->middleware('check.permission:expenses,view');
-    Route::apiResource('expenses', \App\Http\Controllers\ExpenseController::class)->middleware('check.permission:expenses,view');
+    Route::prefix('expenses')->group(function() {
+        Route::get('/analytics', [\App\Http\Controllers\ExpenseController::class, 'analytics'])->middleware('check.permission:expenses,view');
+        Route::get('/', [\App\Http\Controllers\ExpenseController::class, 'index'])->middleware('check.permission:expenses,view');
+        Route::post('/', [\App\Http\Controllers\ExpenseController::class, 'store'])->middleware('check.permission:expenses,add');
+        Route::get('/{expense}', [\App\Http\Controllers\ExpenseController::class, 'show'])->middleware('check.permission:expenses,view');
+        Route::put('/{expense}', [\App\Http\Controllers\ExpenseController::class, 'update'])->middleware('check.permission:expenses,edit');
+        Route::delete('/{expense}', [\App\Http\Controllers\ExpenseController::class, 'destroy'])->middleware('check.permission:expenses,delete');
+    });
 
     // Settings & Roles
     Route::prefix('settings')->middleware('check.permission:settings,view')->group(function () {
