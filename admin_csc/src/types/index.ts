@@ -130,5 +130,5 @@ export interface InstituteProfile {
   gstin: string;
   address: string;
   logoUrl: string | null;
+  unlocked_attendance_dates?: string[] | null;
 }
-

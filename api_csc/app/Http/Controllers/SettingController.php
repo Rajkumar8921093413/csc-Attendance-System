@@ -38,6 +38,7 @@ class SettingController extends Controller
                 'address' => $setting->address,
                 'logoUrl' => $logoUrl,
                 'gstin' => '33AAAAA0000A1Z5', // Keep static if not in DB
+                'unlocked_attendance_dates' => $setting->unlocked_attendance_dates ?? [],
             ]
         ]);
     }
@@ -53,6 +54,11 @@ class SettingController extends Controller
         if ($request->has('email')) $setting->email = $request->input('email');
         if ($request->has('phone')) $setting->phone = $request->input('phone');
         if ($request->has('address')) $setting->address = $request->input('address');
+        if ($request->has('unlocked_attendance_dates')) {
+            $setting->unlocked_attendance_dates = is_string($request->input('unlocked_attendance_dates')) 
+                ? json_decode($request->input('unlocked_attendance_dates'), true) 
+                : $request->input('unlocked_attendance_dates');
+        }
 
         // Handle File Upload specifically for Hostinger Shared Hosting
         // The user explicitly requested to store directly in public/storage
@@ -91,6 +97,7 @@ class SettingController extends Controller
                 'address' => $setting->address,
                 'logoUrl' => $logoUrl,
                 'gstin' => '33AAAAA0000A1Z5',
+                'unlocked_attendance_dates' => $setting->unlocked_attendance_dates ?? [],
             ]
         ]);
     }

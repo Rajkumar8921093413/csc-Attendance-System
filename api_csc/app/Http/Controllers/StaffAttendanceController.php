@@ -72,6 +72,21 @@ class StaffAttendanceController extends Controller
             'method' => 'nullable|string'
         ]);
 
+        $settings = \App\Models\Setting::first();
+        $unlockedDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        
+        $today = \Carbon\Carbon::now()->startOfDay();
+        $attDate = \Carbon\Carbon::parse($validated['attendance_date'])->startOfDay();
+        $dateStr = $attDate->format('Y-m-d');
+        
+        // Auto-lock past dates unless specifically unlocked
+        if ($attDate->lt($today) && !in_array($dateStr, $unlockedDates)) {
+            $user = auth()->user();
+            if (!$user || !in_array($user->role->name, ['Owner', 'Admin'])) {
+                return response()->json(['message' => 'Attendance is locked for this past date. Contact Admin to unlock.'], 403);
+            }
+        }
+
         $attendance = StaffAttendance::updateOrCreate(
             [
                 'staff_id' => $validated['staff_id'],

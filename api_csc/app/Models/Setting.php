@@ -17,6 +17,7 @@ class Setting extends Model
         'logo',
         'biometric_status',
         'face_ai_status',
+        'unlocked_attendance_dates',
         'gemini_api_key',
         'gemini_model',
         'gemini_max_tokens',
@@ -26,5 +27,6 @@ class Setting extends Model
     protected $casts = [
         'biometric_status' => 'boolean',
         'face_ai_status' => 'boolean',
+        'unlocked_attendance_dates' => 'array',
     ];
 }

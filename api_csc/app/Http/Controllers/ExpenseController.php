@@ -89,6 +89,19 @@ class ExpenseController extends Controller
             
         $highestCategory = $categoryBreakdown->first();
 
+        // Daily breakdown for the chart
+        $dailyBreakdown = (clone $baseQuery)
+            ->select(DB::raw('DATE(expense_date) as date'), DB::raw('SUM(amount) as total'))
+            ->groupBy(DB::raw('DATE(expense_date)'))
+            ->orderBy('date')
+            ->get()
+            ->map(function ($item) {
+                return [
+                    'date' => $item->date,
+                    'total' => (float) $item->total
+                ];
+            });
+
         // Days in month calculation for average
         $daysInMonth = cal_days_in_month(CAL_GREGORIAN, $month, $year);
         // If current month, only divide by days passed to be accurate, else total days
@@ -101,7 +114,8 @@ class ExpenseController extends Controller
             'highest_category' => $highestCategory ? $highestCategory->category : 'N/A',
             'highest_category_amount' => $highestCategory ? $highestCategory->total : 0,
             'average_daily' => $avgDaily,
-            'category_breakdown' => $categoryBreakdown
+            'category_breakdown' => $categoryBreakdown,
+            'daily_breakdown' => $dailyBreakdown
         ]);
     }
 }

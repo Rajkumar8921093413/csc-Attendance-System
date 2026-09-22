@@ -59,6 +59,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   
   const [localProfile, setLocalProfile] = useState<InstituteProfile>(instituteProfile);
   const [logoFile, setLogoFile] = useState<File | null>(null);
+  
+  const [unlockDateInput, setUnlockDateInput] = useState('');
 
   useEffect(() => {
     setLocalProfile(instituteProfile);
@@ -136,6 +138,9 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
       formData.append('address', localProfile.address);
       if (logoFile) {
         formData.append('logo', logoFile);
+      }
+      if (localProfile.unlocked_attendance_dates) {
+        formData.append('unlocked_attendance_dates', JSON.stringify(localProfile.unlocked_attendance_dates));
       }
       const res = await apiFetch(`${API_BASE}/api/settings/profile`, {
         method: 'POST',
@@ -619,6 +624,62 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                       <span>0 mins</span>
                       <span>60 mins</span>
                     </div>
+                  </div>
+
+                  <div style={{ marginBottom: '32px' }}>
+                    <label style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>
+                      <span>Attendance Date Lock (Automatic for Past Dates)</span>
+                    </label>
+                    <p style={{ margin: '0 0 16px', fontSize: '12px', color: 'var(--text-muted)' }}>
+                      All past dates are locked automatically. Select a date below to explicitly unlock it for staff editing.
+                    </p>
+                    
+                    <div style={{ display: 'flex', gap: '12px', marginBottom: '16px' }}>
+                      <input 
+                        type="date" 
+                        className="glass-input"
+                        value={unlockDateInput}
+                        onChange={(e) => setUnlockDateInput(e.target.value)}
+                        style={{ flex: 1, color: 'var(--text-primary)' }}
+                      />
+                      <button 
+                        onClick={() => {
+                          if (unlockDateInput) {
+                            const dates = localProfile.unlocked_attendance_dates || [];
+                            if (!dates.includes(unlockDateInput)) {
+                              setLocalProfile({ ...localProfile, unlocked_attendance_dates: [...dates, unlockDateInput] });
+                            }
+                            setUnlockDateInput('');
+                          }
+                        }}
+                        style={{
+                          background: 'var(--success)', color: 'white', border: 'none', padding: '0 20px', borderRadius: '10px',
+                          fontWeight: '600', cursor: 'pointer'
+                        }}
+                      >
+                        Unlock Date
+                      </button>
+                    </div>
+
+                    {localProfile.unlocked_attendance_dates && localProfile.unlocked_attendance_dates.length > 0 && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                        <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Currently Unlocked Past Dates:</label>
+                        {localProfile.unlocked_attendance_dates.map(date => (
+                          <div key={date} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)', padding: '10px 16px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                            <span style={{ color: 'var(--text-primary)', fontSize: '14px', fontWeight: '500' }}>{date}</span>
+                            <button 
+                              onClick={() => {
+                                const filtered = (localProfile.unlocked_attendance_dates || []).filter(d => d !== date);
+                                setLocalProfile({ ...localProfile, unlocked_attendance_dates: filtered });
+                              }}
+                              style={{ background: 'transparent', border: 'none', cursor: 'pointer', color: 'var(--danger)', fontSize: '13px', fontWeight: 'bold' }}
+                            >
+                              Lock Now
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   <h5 style={{ fontSize: '14px', color: 'var(--text-primary)', marginBottom: '16px', fontWeight: '600', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Weekly Schedule</h5>
