@@ -3,7 +3,8 @@ import * as SecureStore from 'expo-secure-store';
 
 // Replace with your machine's local IP address when running on a physical device.
 // Use 'http://10.0.2.2:8000/api' for Android Emulator.
-export const BASE_URL = 'http://192.168.1.5:8000/api'; 
+// In production, set EXPO_PUBLIC_API_URL in your .env file
+export const BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://api-admin-csc.ramsenterprises.com/api'; 
 
 const apiClient = axios.create({
   baseURL: BASE_URL,

@@ -336,48 +336,6 @@ select.glass-input option {
   display: none;
 }
 
-/* --- Print Styles --- */
-@media print {
-  @page {
-    size: auto;
-    margin: 0mm;
-  }
-
-  body {
-    background-color: white !important;
-    color: black !important;
-    margin: 0;
-    padding: 0;
-  }
-  
-  /* Hide the entire React app root */
-  #root {
-    display: none !important;
-  }
-
-  /* Show our portal container naturally */
-  .print-container {
-    display: block !important;
-    position: static !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    margin: 0 !important;
-    padding: 40px !important;
-    background: white !important;
-    box-sizing: border-box !important;
-  }
-
-  /* Reset some general styles for print readability */
-  * {
-    box-shadow: none !important;
-    text-shadow: none !important;
-  }
-
-  /* Print specific utilities */
-  .print-table th, .print-table td {
-    border: 1px solid #ddd !important;
-  }
-}
 
 /* --- 3D Command Center Aesthetics --- */
 
@@ -546,4 +504,42 @@ select.glass-input option {
 }
 .student-assignment-scroll::-webkit-scrollbar-thumb:hover {
   background: rgba(56, 189, 248, 0.4);
+}
+
+/* Print Styles */
+@media print {
+  .no-print, .sidebar, .header, .chat-widget-fab, .chat-widget-panel { display: none !important; }
+  .print-only { display: block !important; }
+  @page { size: A4 landscape; margin: 5mm; }
+  html, body, #root, .app-container, main { height: auto !important; overflow: visible !important; background: white !important; color: black !important; position: static !important; display: block !important; width: 100% !important; max-width: 100% !important; }
+  .glass-panel { background: none !important; border: none !important; box-shadow: none !important; padding: 0 !important; overflow: visible !important; width: 100% !important; }
+  .table-container { overflow: visible !important; max-height: none !important; width: 100% !important; }
+  
+  /* Force table to fit */
+  table { width: 100% !important; max-width: 100% !important; border-collapse: collapse !important; table-layout: fixed !important; page-break-inside: auto !important; }
+  
+  th, td { 
+    border: 1px solid #444 !important; 
+    padding: 2px 1px !important; 
+    color: black !important; 
+    font-size: 7px !important; 
+    background: none !important; 
+    text-align: center !important; 
+    overflow: hidden !important;
+    word-break: break-all !important;
+    min-width: 0 !important;
+  }
+  
+  /* First column (Staff Name) needs more space */
+  th:first-child, td:first-child { 
+    text-align: left !important; 
+    width: 120px !important; 
+    padding-left: 4px !important; 
+    word-break: normal !important; 
+    white-space: normal !important;
+  }
+  
+  tr { page-break-inside: avoid !important; page-break-after: auto !important; }
+  thead { display: table-header-group !important; }
+  tfoot { display: table-footer-group !important; }
 }

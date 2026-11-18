@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, ChevronLeft, ChevronRight, UserCheck, AlertCircle } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, UserCheck, AlertCircle, Lock, Unlock, X, Printer } from 'lucide-react';
 import { staffAttendanceService, type StaffAttendance } from '../services/staffAttendanceService';
 
 const STATUS_COLORS: Record<string, { bg: string, text: string, code: string }> = {
@@ -19,6 +19,9 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
   const [loading, setLoading] = useState(false);
   const [staffList, setStaffList] = useState<any[]>([]);
   const [attendanceData, setAttendanceData] = useState<Record<number, Record<string, StaffAttendance>>>({});
+  const [unlockedDates, setUnlockedDates] = useState<string[]>([]);
+  const [userRole, setUserRole] = useState<string>('');
+  const [showLockModal, setShowLockModal] = useState(false);
   
   // Cell interaction state
   const [activeCell, setActiveCell] = useState<{staffId: number, dateStr: string} | null>(null);
@@ -31,6 +34,8 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
       const res = await staffAttendanceService.getStaffAttendanceSheet(monthStr, search);
       setStaffList(res.staff);
       setAttendanceData(res.attendance);
+      setUnlockedDates(res.unlocked_dates || []);
+      setUserRole(res.user_role || '');
     } catch (err) {
       triggerToast('Failed to load staff attendance sheet', 'warning');
     } finally {
@@ -101,9 +106,19 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
     setActiveCell(null);
   };
 
+  const handleToggleLock = async (dateStr: string) => {
+    try {
+      const res = await staffAttendanceService.toggleDateLock(dateStr);
+      setUnlockedDates(res.unlocked_dates);
+      triggerToast(res.message, 'success');
+    } catch (err: any) {
+      triggerToast(err.message || 'Failed to toggle lock', 'warning');
+    }
+  };
+
   return (
     <div className="page-transition" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
           <h1 style={{ fontSize: '24px', fontWeight: '700', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <UserCheck size={28} color="var(--primary)" />
@@ -111,10 +126,17 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
           </h1>
           <p style={{ margin: 0, color: 'var(--text-muted)' }}>Manual attendance tracking & monitoring</p>
         </div>
+        <button 
+          className="btn-primary" 
+          onClick={() => window.print()}
+          style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+        >
+          <Printer size={18} /> Print Sheet
+        </button>
       </div>
 
       {/* Controls */}
-      <div className="glass-panel" style={{ padding: '16px', display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div className="glass-panel no-print" style={{ padding: '16px', display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.05)', padding: '6px', borderRadius: '12px' }}>
             <button className="icon-btn" onClick={handlePrevMonth}>
@@ -127,6 +149,20 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
               <ChevronRight size={20} />
             </button>
           </div>
+          
+          {['owner', 'admin', 'super admin'].includes((userRole || '').toLowerCase()) && (
+            <button 
+              style={{
+                display: 'flex', alignItems: 'center', gap: '8px',
+                background: 'var(--bg-card-hover)', color: 'var(--text-primary)',
+                border: '1px solid var(--border-glass)', padding: '8px 16px',
+                borderRadius: '8px', cursor: 'pointer', fontWeight: '600', fontSize: '14px'
+              }}
+              onClick={() => setShowLockModal(true)}
+            >
+              <Unlock size={16} color="var(--primary)" /> Manage Date Locks
+            </button>
+          )}
         </div>
 
         <div style={{ position: 'relative', width: '300px' }}>
@@ -169,21 +205,52 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
                 <th style={{ padding: '16px', textAlign: 'left', fontWeight: '600', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border-glass)', position: 'sticky', left: 0, background: 'var(--bg-main)', zIndex: 11, minWidth: '200px' }}>
                   Staff Member
                 </th>
-                {daysInMonth.map(day => (
-                  <th key={day.dateStr} style={{ 
-                    padding: '12px 4px', 
-                    textAlign: 'center', 
-                    borderBottom: '1px solid var(--border-glass)',
-                    background: day.isWeekend ? 'var(--bg-main)' : 'transparent',
-                    minWidth: '40px',
-                    borderRight: '1px solid var(--border-glass)'
-                  }}>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>{day.dayName.charAt(0)}</div>
-                    <div style={{ fontSize: '14px', fontWeight: '600', color: day.isWeekend ? 'var(--accent-pink)' : 'var(--text-primary)' }}>
-                      {day.dayNum}
-                    </div>
-                  </th>
-                ))}
+                {daysInMonth.map(day => {
+                  const d = new Date();
+                  const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                  const isPast = day.dateStr < todayStr;
+                  const isLocked = isPast && !unlockedDates.includes(day.dateStr);
+                  const isAdmin = ['owner', 'admin', 'super admin'].includes((userRole || '').toLowerCase());
+
+                  return (
+                    <th key={day.dateStr} style={{ 
+                      padding: '12px 4px', 
+                      textAlign: 'center', 
+                      borderBottom: '1px solid var(--border-glass)',
+                      background: day.isWeekend ? 'var(--bg-main)' : 'transparent',
+                      minWidth: '40px',
+                      borderRight: '1px solid var(--border-glass)',
+                      position: 'relative'
+                    }}>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>
+                        {day.dayName.charAt(0)}
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: '600', color: day.isWeekend ? 'var(--accent-pink)' : 'var(--text-primary)' }}>
+                        {day.dayNum}
+                      </div>
+                      {isPast && isAdmin && (
+                        <div 
+                          className="no-print"
+                          onClick={() => handleToggleLock(day.dateStr)}
+                          style={{
+                            cursor: 'pointer',
+                            marginTop: '6px',
+                            display: 'flex',
+                            justifyContent: 'center',
+                            alignItems: 'center',
+                            background: 'rgba(255, 255, 255, 0.05)',
+                            borderRadius: '4px',
+                            padding: '4px 0',
+                            opacity: isLocked ? 1 : 0.6
+                          }}
+                          title={isLocked ? "Unlock Date" : "Lock Date"}
+                        >
+                          {isLocked ? <Lock size={16} color="var(--accent-pink)" /> : <Unlock size={16} color="var(--success)" />}
+                        </div>
+                      )}
+                    </th>
+                  );
+                })}
                 {/* Summary Columns Headers */}
                 <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: '700', color: 'var(--success)', borderBottom: '1px solid var(--border-glass)', minWidth: '60px' }}>P</th>
                 <th style={{ padding: '12px 16px', textAlign: 'center', fontWeight: '700', color: 'var(--danger)', borderBottom: '1px solid var(--border-glass)', minWidth: '60px' }}>A</th>
@@ -373,6 +440,64 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
           </div>
         ))}
       </div>
+      {showLockModal && (
+        <div style={{
+          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
+          background: 'rgba(0,0,0,0.5)', backdropFilter: 'blur(4px)',
+          display: 'flex', justifyContent: 'center', alignItems: 'center', zIndex: 1000
+        }}>
+          <div className="glass-panel" style={{ width: '400px', maxWidth: '90vw', padding: '24px', display: 'flex', flexDirection: 'column', gap: '16px', maxHeight: '80vh' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <h3 style={{ margin: 0, fontSize: '18px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Lock size={20} color="var(--primary)" /> Manage Past Dates
+              </h3>
+              <button className="icon-btn" onClick={() => setShowLockModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            
+            <p style={{ margin: 0, fontSize: '14px', color: 'var(--text-muted)' }}>
+              Click to unlock a past date for 1 hour, or manually lock it again.
+            </p>
+
+            <div className="custom-scrollbar" style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', paddingRight: '8px' }}>
+              {daysInMonth.map(day => {
+                const d = new Date();
+                const todayStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                const isPast = day.dateStr < todayStr;
+                if (!isPast) return null;
+
+                const isLocked = !unlockedDates.includes(day.dateStr);
+
+                return (
+                  <div key={day.dateStr} style={{
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    background: 'var(--bg-card)', padding: '12px', borderRadius: '8px',
+                    border: '1px solid var(--border-glass)'
+                  }}>
+                    <div>
+                      <div style={{ fontWeight: '600', fontSize: '14px', color: 'var(--text-primary)' }}>{day.dateStr}</div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{day.dayName}</div>
+                    </div>
+                    <button 
+                      onClick={() => handleToggleLock(day.dateStr)}
+                      style={{
+                        background: isLocked ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
+                        border: '1px solid transparent',
+                        padding: '8px', borderRadius: '8px',
+                        cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center'
+                      }}
+                      title={isLocked ? "Unlock Date" : "Lock Date"}
+                    >
+                      {isLocked ? <Lock size={16} color="var(--accent-pink)" /> : <Unlock size={16} color="var(--success)" />}
+                    </button>
+                  </div>
+                );
+              }).reverse()}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

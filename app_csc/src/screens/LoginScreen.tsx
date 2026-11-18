@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, SafeAreaView, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TextInput, TouchableOpacity, ActivityIndicator, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import apiClient from '../api/apiClient';
 import { globalStyles, COLORS } from '../styles/theme';
@@ -46,7 +47,17 @@ export default function LoginScreen({ route }: any) {
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
         <View style={{ marginBottom: 40 }}>
-          <Text style={[globalStyles.headerText, { color: COLORS.primary, fontSize: 36 }]}>CSC</Text>
+          <Text style={[
+            globalStyles.headerText, 
+            { 
+              color: '#FDE047', // Yellow
+              fontSize: 42, 
+              fontWeight: '900',
+              textShadowColor: '#2563EB', // Blue outline/shadow
+              textShadowOffset: { width: 0, height: 0 },
+              textShadowRadius: 8
+            }
+          ]}>CSC</Text>
           <Text style={globalStyles.headerText}>Owner Portal</Text>
           <Text style={globalStyles.subHeaderText}>Sign in to view your business dashboard.</Text>
         </View>

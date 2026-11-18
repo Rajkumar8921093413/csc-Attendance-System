@@ -17,9 +17,10 @@ export const batchService = {
     return await response.json();
   },
 
-  async getBatchesList(search: string = '', signal?: AbortSignal): Promise<any[]> {
+  async getBatchesList(search: string = '', trainerId?: string | number, signal?: AbortSignal): Promise<any[]> {
     const url = new URL(`${API_BASE_URL}/batches/list`, window.location.origin);
     if (search) url.searchParams.append('search', search);
+    if (trainerId) url.searchParams.append('trainer_id', trainerId.toString());
     const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch batch list');
     return await response.json();

@@ -50,7 +50,18 @@ class AttendanceController extends Controller
         ]);
 
         $settings = \App\Models\Setting::first();
-        $unlockedDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        $rawDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        $unlockedDates = [];
+        $now = \Carbon\Carbon::now();
+        foreach ($rawDates as $item) {
+            if (is_string($item)) {
+                $unlockedDates[] = $item;
+            } else if (is_array($item) && isset($item['date'])) {
+                if (!isset($item['expires_at']) || \Carbon\Carbon::parse($item['expires_at'])->isFuture()) {
+                    $unlockedDates[] = $item['date'];
+                }
+            }
+        }
         
         $today = \Carbon\Carbon::now()->startOfDay();
         $attDate = \Carbon\Carbon::parse($validated['attendance_date'])->startOfDay();
@@ -58,10 +69,7 @@ class AttendanceController extends Controller
         
         // Auto-lock past dates unless specifically unlocked
         if ($attDate->lt($today) && !in_array($dateStr, $unlockedDates)) {
-            $user = auth()->user();
-            if (!$user || !in_array($user->role->name, ['Owner', 'Admin'])) {
-                return response()->json(['message' => 'Attendance is locked for this past date. Contact Admin to unlock.'], 403);
-            }
+            return response()->json(['message' => 'Attendance is locked for this past date. Please unlock the date first.'], 403);
         }
 
         $attendance = StudentAttendance::updateOrCreate(

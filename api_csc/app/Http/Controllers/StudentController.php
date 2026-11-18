@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Models\Student;
-use App\Models\Batch;
 use App\Models\StudentSibling;
 use App\Models\StudentDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
 
 class StudentController extends Controller
 {
@@ -117,7 +115,7 @@ class StudentController extends Controller
     /**
      * Display the specified student with all related data.
      */
-    public function show($id)
+    public function show(string $id)
     {
         $student = Student::with([
             'package', 
@@ -327,7 +325,7 @@ class StudentController extends Controller
     /**
      * Update the specified student in storage.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, string $id)
     {
         try {
             DB::beginTransaction();

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, RefreshControl, SafeAreaView, ActivityIndicator, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, TextInput, TouchableOpacity, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { Calendar } from 'react-native-calendars';
 import apiClient from '../api/apiClient';
 import { globalStyles, COLORS } from '../styles/theme';
 
@@ -8,8 +10,9 @@ export default function OperationsScreen() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [settings, setSettings] = useState<any>(null);
-  const [lockDateInput, setLockDateInput] = useState('');
+  const [selectedDates, setSelectedDates] = useState<{[key: string]: any}>({});
   const [savingLock, setSavingLock] = useState(false);
 
   const fetchOperations = async () => {
@@ -22,14 +25,15 @@ export default function OperationsScreen() {
         const settingsRes = await apiClient.get('/settings/profile');
         if (settingsRes.data?.profile) {
           setSettings(settingsRes.data.profile);
-          setLockDateInput('');
+          setSelectedDates({});
         }
       } catch (settingsError) {
         // Ignore, user just doesn't have permission to view settings
       }
 
-    } catch (error) {
-      console.error('Error fetching operations', error);
+    } catch (err: any) {
+      console.error('Error fetching operations', err);
+      setError(err?.response?.data?.message || 'Failed to load operations data. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -45,23 +49,37 @@ export default function OperationsScreen() {
     fetchOperations();
   };
 
+  const onDayPress = (day: any) => {
+    const dateString = day.dateString;
+    const newSelected = { ...selectedDates };
+    if (newSelected[dateString]) {
+      delete newSelected[dateString];
+    } else {
+      newSelected[dateString] = { selected: true, selectedColor: COLORS.primary };
+    }
+    setSelectedDates(newSelected);
+  };
+
   const saveLockDate = async () => {
     setSavingLock(true);
     try {
-      if (lockDateInput && !/^\d{4}-\d{2}-\d{2}$/.test(lockDateInput)) {
-        Alert.alert('Invalid Format', 'Please enter date as YYYY-MM-DD');
+      const selectedKeys = Object.keys(selectedDates);
+      if (selectedKeys.length === 0) {
+        Alert.alert('Empty', 'Please select at least one date from the calendar');
         setSavingLock(false);
         return;
       }
 
       const currentDates = settings?.unlocked_attendance_dates || [];
-      if (currentDates.includes(lockDateInput)) {
-        Alert.alert('Already Unlocked', 'This date is already unlocked.');
+      const newDates = selectedKeys.filter(d => !currentDates.includes(d));
+      
+      if (newDates.length === 0) {
+        Alert.alert('Already Unlocked', 'All selected dates are already unlocked.');
         setSavingLock(false);
         return;
       }
 
-      const updatedDates = [...currentDates, lockDateInput];
+      const updatedDates = [...currentDates, ...newDates];
 
       await apiClient.post('/settings/profile', {
         unlocked_attendance_dates: JSON.stringify(updatedDates)
@@ -70,11 +88,11 @@ export default function OperationsScreen() {
       const settingsRes = await apiClient.get('/settings/profile');
       if (settingsRes.data?.profile) {
         setSettings(settingsRes.data.profile);
-        setLockDateInput('');
+        setSelectedDates({});
       }
     } catch (error: any) {
       console.error('Error saving lock date', error);
-      Alert.alert('Error', error?.response?.data?.message || 'Failed to unlock date');
+      Alert.alert('Error', error?.response?.data?.message || 'Failed to unlock dates');
     } finally {
       setSavingLock(false);
     }
@@ -103,6 +121,19 @@ export default function OperationsScreen() {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background, padding: 20 }}>
+        <Ionicons name="cloud-offline-outline" size={64} color={COLORS.danger} style={{ marginBottom: 16 }} />
+        <Text style={[globalStyles.titleText, { textAlign: 'center', color: COLORS.danger, marginBottom: 8 }]}>Connection Error</Text>
+        <Text style={{ textAlign: 'center', color: COLORS.textMuted, marginBottom: 24 }}>{error || 'Unable to connect to the server.'}</Text>
+        <TouchableOpacity style={globalStyles.buttonPrimary} onPress={fetchOperations}>
+          <Text style={globalStyles.buttonText}>Retry Connection</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -187,30 +218,39 @@ export default function OperationsScreen() {
             </View>
             
             <Text style={{ color: COLORS.textMuted, fontSize: 13, marginBottom: 12, lineHeight: 18 }}>
-              Past dates are locked automatically. Select a date below to explicitly unlock it for staff editing.
+              Tap multiple dates on the calendar below to explicitly unlock them for staff editing.
             </Text>
 
-            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-              <TextInput 
-                style={[globalStyles.input, { flex: 1, marginRight: 12, marginBottom: 0 }]}
-                value={lockDateInput}
-                onChangeText={setLockDateInput}
-                placeholder="YYYY-MM-DD"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="numbers-and-punctuation"
+            <View style={{ marginBottom: 16 }}>
+              <Calendar
+                onDayPress={onDayPress}
+                markedDates={selectedDates}
+                theme={{
+                  calendarBackground: 'rgba(255,255,255,0.02)',
+                  textSectionTitleColor: COLORS.textMuted,
+                  selectedDayBackgroundColor: COLORS.primary,
+                  selectedDayTextColor: '#ffffff',
+                  todayTextColor: COLORS.primary,
+                  dayTextColor: COLORS.text,
+                  textDisabledColor: 'rgba(255,255,255,0.2)',
+                  monthTextColor: COLORS.text,
+                  arrowColor: COLORS.primary,
+                }}
+                style={{ borderRadius: 12, borderWidth: 1, borderColor: COLORS.borderGlass }}
               />
-              <TouchableOpacity 
-                onPress={saveLockDate} 
-                disabled={savingLock}
-                style={[globalStyles.buttonPrimary, { paddingVertical: 12, paddingHorizontal: 20, marginBottom: 0, opacity: savingLock ? 0.7 : 1, backgroundColor: COLORS.success }]}
-              >
-                {savingLock ? (
-                  <ActivityIndicator size="small" color="#FFF" />
-                ) : (
-                  <Text style={globalStyles.buttonText}>Unlock Date</Text>
-                )}
-              </TouchableOpacity>
             </View>
+
+            <TouchableOpacity 
+              onPress={saveLockDate} 
+              disabled={savingLock}
+              style={[globalStyles.buttonPrimary, { paddingVertical: 12, paddingHorizontal: 20, marginBottom: 16, opacity: savingLock ? 0.7 : 1, backgroundColor: COLORS.success }]}
+            >
+              {savingLock ? (
+                <ActivityIndicator size="small" color="#FFF" />
+              ) : (
+                <Text style={globalStyles.buttonText}>Unlock Selected Dates</Text>
+              )}
+            </TouchableOpacity>
 
             {settings.unlocked_attendance_dates && settings.unlocked_attendance_dates.length > 0 && (
               <View>

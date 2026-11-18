@@ -18,6 +18,8 @@ export interface StaffAttendanceSheetResponse {
   staff: any[];
   attendance: Record<number, Record<string, StaffAttendance>>;
   month: string;
+  unlocked_dates: string[];
+  user_role: string;
 }
 
 export const staffAttendanceService = {
@@ -48,6 +50,18 @@ export const staffAttendanceService = {
     });
     if (!response.ok) {
       throw await handleApiError(response, 'Failed to mark attendance');
+    }
+    return response.json();
+  },
+
+  toggleDateLock: async (dateStr: string): Promise<{message: string, is_locked: boolean, unlocked_dates: string[]}> => {
+    const response = await apiFetch(`${API_BASE_URL}/staff-attendance/toggle-lock`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: dateStr })
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to toggle date lock');
     }
     return response.json();
   },

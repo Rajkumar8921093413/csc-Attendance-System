@@ -42,6 +42,9 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
+  
+  const [trainerActiveBatches, setTrainerActiveBatches] = useState<any[]>([]);
+  const [isLoadingTrainerBatches, setIsLoadingTrainerBatches] = useState(false);
 
   useEffect(() => {
     const fetchCourses = async () => {
@@ -126,6 +129,29 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
     };
     fetchStudents();
   }, [formData.course_id]);
+
+  useEffect(() => {
+    const fetchTrainerBatches = async () => {
+      if (!formData.trainer_id) {
+        setTrainerActiveBatches([]);
+        return;
+      }
+      setIsLoadingTrainerBatches(true);
+      try {
+        const res = await batchService.getBatchesList('', formData.trainer_id);
+        const filteredBatches = res.filter((b: any) => 
+          (!editingBatch || b.id.toString() !== editingBatch.id.toString()) && 
+          ['Active', 'Upcoming', 'active', 'upcoming'].includes(b.status)
+        );
+        setTrainerActiveBatches(filteredBatches);
+      } catch (err) {
+        console.error("Failed to fetch trainer batches", err);
+      } finally {
+        setIsLoadingTrainerBatches(false);
+      }
+    };
+    fetchTrainerBatches();
+  }, [formData.trainer_id, editingBatch]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -237,6 +263,39 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                   isAsync={true}
                   onSearchChange={setStaffSearchTerm}
                 />
+                
+                {formData.trainer_id && (
+                  <div style={{ marginTop: '12px' }}>
+                    {isLoadingTrainerBatches ? (
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Checking trainer availability...</div>
+                    ) : trainerActiveBatches.length > 0 ? (
+                      <div style={{ background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', padding: '10px', borderRadius: '8px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: '600', color: 'var(--primary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                           <span>👨‍🏫 Trainer's Active/Upcoming Batches ({trainerActiveBatches.length})</span>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '120px', overflowY: 'auto' }} className="custom-scrollbar">
+                          {trainerActiveBatches.map(tb => (
+                            <div key={tb.id} style={{ fontSize: '11px', background: 'rgba(255,255,255,0.05)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
+                               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+                                 <strong style={{ color: 'var(--text-primary)' }}>{tb.batch_name}</strong>
+                                 <span style={{ color: tb.status?.toLowerCase() === 'active' ? 'var(--success)' : 'var(--primary)', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase' }}>{tb.status}</span>
+                               </div>
+                               <div style={{ color: 'var(--text-muted)' }}>
+                                 {tb.start_time && tb.start_time.substring(0,5)} - {tb.end_time && tb.end_time.substring(0,5)}
+                                 {tb.start_date && ` | ${new Date(tb.start_date).toLocaleDateString(undefined, {month:'short', day:'numeric'})}`}
+                               </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                       <div style={{ fontSize: '12px', color: 'var(--success)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '4px' }}>
+                         <span style={{ display: 'inline-block', width: '6px', height: '6px', borderRadius: '50%', background: 'var(--success)' }}></span>
+                         Trainer has no active/upcoming batches
+                       </div>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
 

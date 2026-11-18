@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, RefreshControl, SafeAreaView, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, TouchableOpacity, StyleSheet } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import apiClient from '../api/apiClient';
@@ -192,10 +193,15 @@ export default function ExpensesScreen() {
                     borderBottomWidth: index === expenses.length - 1 ? 0 : 1,
                     borderBottomColor: COLORS.borderGlass
                   }}>
-                    <View style={{ flex: 1 }}>
+                    <View style={{ flex: 1, paddingRight: 12 }}>
                       <Text style={{ color: COLORS.text, fontSize: 16, fontWeight: '600' }} numberOfLines={1}>
                         {expense.category}
                       </Text>
+                      {expense.description ? (
+                        <Text style={{ color: COLORS.textMuted, fontSize: 13, marginTop: 2, fontStyle: 'italic' }} numberOfLines={2}>
+                          {expense.description}
+                        </Text>
+                      ) : null}
                       <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
                         <Text style={{ color: COLORS.textMuted, fontSize: 12, marginRight: 8 }}>
                           {dateStr}

@@ -14,9 +14,15 @@ class BatchController extends Controller
     {
         $query = Batch::select('id', 'batch_name', 'course_id', 'trainer_id', 'status', 'start_time', 'end_time', 'start_date', 'end_date', 'room_name')
             ->whereIn('status', ['active', 'Active', 'upcoming', 'Upcoming']);
+            
         if ($request->has('search')) {
             $query->where('batch_name', 'like', '%' . $request->input('search') . '%');
         }
+        
+        if ($request->has('trainer_id')) {
+            $query->where('trainer_id', $request->input('trainer_id'));
+        }
+        
         $batches = $query->with('trainer:id,name')->orderBy('id', 'desc')->limit(1000)->get();
         return response()->json($batches);
     }

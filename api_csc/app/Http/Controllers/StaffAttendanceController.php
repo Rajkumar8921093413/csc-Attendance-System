@@ -51,10 +51,29 @@ class StaffAttendanceController extends Controller
             $groupedAttendance[$att->staff_id][$dateKey] = $att;
         }
 
+        $settings = \App\Models\Setting::first();
+        $rawDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        $unlockedDates = [];
+        $now = \Carbon\Carbon::now();
+        foreach ($rawDates as $item) {
+            if (is_string($item)) {
+                $unlockedDates[] = $item;
+            } else if (is_array($item) && isset($item['date'])) {
+                if (!isset($item['expires_at']) || \Carbon\Carbon::parse($item['expires_at'])->isFuture()) {
+                    $unlockedDates[] = $item['date'];
+                }
+            }
+        }
+
+        $user = auth()->user();
+        $userRole = $user && $user->role ? ($user->role->role_name ?? $user->role->name) : '';
+
         return response()->json([
             'staff' => $staffMembers,
             'attendance' => $groupedAttendance,
-            'month' => $month
+            'month' => $month,
+            'unlocked_dates' => $unlockedDates,
+            'user_role' => $userRole
         ]);
     }
 
@@ -73,7 +92,18 @@ class StaffAttendanceController extends Controller
         ]);
 
         $settings = \App\Models\Setting::first();
-        $unlockedDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        $rawDates = $settings && $settings->unlocked_attendance_dates ? $settings->unlocked_attendance_dates : [];
+        $unlockedDates = [];
+        $now = \Carbon\Carbon::now();
+        foreach ($rawDates as $item) {
+            if (is_string($item)) {
+                $unlockedDates[] = $item;
+            } else if (is_array($item) && isset($item['date'])) {
+                if (!isset($item['expires_at']) || \Carbon\Carbon::parse($item['expires_at'])->isFuture()) {
+                    $unlockedDates[] = $item['date'];
+                }
+            }
+        }
         
         $today = \Carbon\Carbon::now()->startOfDay();
         $attDate = \Carbon\Carbon::parse($validated['attendance_date'])->startOfDay();
@@ -81,10 +111,7 @@ class StaffAttendanceController extends Controller
         
         // Auto-lock past dates unless specifically unlocked
         if ($attDate->lt($today) && !in_array($dateStr, $unlockedDates)) {
-            $user = auth()->user();
-            if (!$user || !in_array($user->role->name, ['Owner', 'Admin'])) {
-                return response()->json(['message' => 'Attendance is locked for this past date. Contact Admin to unlock.'], 403);
-            }
+            return response()->json(['message' => 'Attendance is locked for this past date. Please unlock the date first.'], 403);
         }
 
         $attendance = StaffAttendance::updateOrCreate(
@@ -96,5 +123,80 @@ class StaffAttendanceController extends Controller
         );
 
         return response()->json($attendance, 201);
+    }
+
+    /**
+     * Toggle the lock status of a specific date.
+     */
+    public function unlockDate(Request $request)
+    {
+        $validated = $request->validate([
+            'date' => 'required|date_format:Y-m-d'
+        ]);
+
+        $user = auth()->user();
+        if (!$user || !in_array($user->role->role_name ?? $user->role->name, ['Owner', 'Admin', 'Super Admin'])) {
+            return response()->json(['message' => 'Unauthorized. Only Admins can unlock dates.'], 403);
+        }
+
+        $settings = \App\Models\Setting::first();
+        if (!$settings) {
+            $settings = new \App\Models\Setting();
+        }
+
+        $rawDates = $settings->unlocked_attendance_dates ?: [];
+        $dateStr = $validated['date'];
+        $now = \Carbon\Carbon::now();
+
+        $isActive = false;
+        $newDates = [];
+        
+        foreach ($rawDates as $item) {
+            if (is_string($item)) {
+                if ($item === $dateStr) {
+                    $isActive = true;
+                } else {
+                    $newDates[] = $item;
+                }
+            } else if (is_array($item) && isset($item['date'])) {
+                if ($item['date'] === $dateStr) {
+                    if (!isset($item['expires_at']) || \Carbon\Carbon::parse($item['expires_at'])->isFuture()) {
+                        $isActive = true;
+                    }
+                } else {
+                    // Only keep it if it hasn't expired yet
+                    if (!isset($item['expires_at']) || \Carbon\Carbon::parse($item['expires_at'])->isFuture()) {
+                        $newDates[] = $item;
+                    }
+                }
+            }
+        }
+
+        if ($isActive) {
+            $message = 'Date locked successfully';
+            $isLocked = true;
+        } else {
+            $newDates[] = [
+                'date' => $dateStr,
+                'expires_at' => $now->addHour()->toIso8601String()
+            ];
+            $message = 'Date unlocked for 1 hour';
+            $isLocked = false;
+        }
+
+        $settings->unlocked_attendance_dates = $newDates;
+        $settings->save();
+
+        $activeArray = [];
+        foreach ($newDates as $item) {
+            if (is_string($item)) $activeArray[] = $item;
+            else if (is_array($item)) $activeArray[] = $item['date'];
+        }
+
+        return response()->json([
+            'message' => $message,
+            'is_locked' => $isLocked,
+            'unlocked_dates' => $activeArray
+        ]);
     }
 }

@@ -510,9 +510,10 @@ class AnalyticsController extends Controller
             ->get();
 
         // ----------------------------------------------------
-        // Quick Stats / Dashboard Extras
+        // Base Stats
         // ----------------------------------------------------
         $totalActiveStudents = Student::where('status', 'Active')->count();
+        $totalAdmissions = Student::count();
         $totalActiveBatches = DB::table('batches')->where('status', 'Active')->count();
         $totalStaff = DB::table('staff')->where('status', 'Active')->count();
         
@@ -521,6 +522,48 @@ class AnalyticsController extends Controller
             ->orderBy('students.created_at', 'desc')
             ->limit(5)
             ->get();
+
+        // ----------------------------------------------------
+        // Month-Wise Performance (Current Year)
+        // ----------------------------------------------------
+        $monthWisePerformance = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $monthWisePerformance[$i] = [
+                'month' => Carbon::create()->month($i)->shortMonthName, 
+                'adm' => 0, 
+                'generated' => 0, 
+                'collected' => 0
+            ];
+        }
+
+        // Admissions by month
+        $admMonthWise = Student::where('created_at', '>=', $startOfYear)
+            ->select(DB::raw('MONTH(created_at) as month'), DB::raw('COUNT(id) as count'))
+            ->groupBy(DB::raw('MONTH(created_at)'))
+            ->get();
+        foreach ($admMonthWise as $item) {
+            if(isset($monthWisePerformance[$item->month])) {
+                $monthWisePerformance[$item->month]['adm'] = $item->count;
+            }
+        }
+
+        // Fees by month
+        $feesMonthWise = DB::table('fees')
+            ->where('created_at', '>=', $startOfYear)
+            ->select(
+                DB::raw('MONTH(created_at) as month'),
+                DB::raw('COALESCE(SUM(final_amount), 0) as generated'),
+                DB::raw('COALESCE(SUM(paid_amount), 0) as collected')
+            )
+            ->groupBy(DB::raw('MONTH(created_at)'))
+            ->get();
+        foreach ($feesMonthWise as $item) {
+            if(isset($monthWisePerformance[$item->month])) {
+                $monthWisePerformance[$item->month]['generated'] = (float)$item->generated;
+                $monthWisePerformance[$item->month]['collected'] = (float)$item->collected;
+            }
+        }
+        $monthWisePerformance = array_values($monthWisePerformance);
 
         $topDefaulters = Student::join('fees', 'students.id', '=', 'fees.student_id')
             ->where('fees.pending_amount', '>', 0)
@@ -571,12 +614,14 @@ class AnalyticsController extends Controller
                 'recent_admissions' => $todayRecentAdmissions,
             ],
             'quick_stats' => [
+                'total_admissions' => $totalAdmissions,
                 'active_students' => $totalActiveStudents,
                 'active_batches' => $totalActiveBatches,
                 'active_staff' => $totalStaff,
             ],
             'recent_admissions' => $recentAdmissions,
-            'top_defaulters' => $topDefaulters
+            'top_defaulters' => $topDefaulters,
+            'month_wise_performance' => $monthWisePerformance
         ]);
     }
 }

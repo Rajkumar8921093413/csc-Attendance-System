@@ -82,6 +82,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::prefix('staff-attendance')->middleware('check.permission:attendance,view')->group(function() {
         Route::get('/sheet', [StaffAttendanceController::class, 'sheet']);
         Route::post('/mark', [StaffAttendanceController::class, 'mark'])->middleware('check.permission:attendance,add');
+        Route::post('/toggle-lock', [StaffAttendanceController::class, 'unlockDate'])->middleware('check.permission:attendance,add');
     });
 
     // Packages

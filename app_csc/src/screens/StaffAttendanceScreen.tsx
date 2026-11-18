@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { View, Text, ScrollView, RefreshControl, SafeAreaView, ActivityIndicator, TouchableOpacity, StyleSheet, TextInput, Modal, Alert } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, TouchableOpacity, StyleSheet, TextInput, Modal, Alert } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import apiClient from '../api/apiClient';
 import { globalStyles, COLORS } from '../styles/theme';
@@ -86,6 +87,20 @@ export default function StaffAttendanceScreen() {
     });
   }, [currentDate]);
 
+  const todayTotals = useMemo(() => {
+    let p = 0, a = 0, l = 0, hd = 0;
+    staffList.forEach(staff => {
+      const att = attendanceData[staff.id]?.[todayStr];
+      if (att) {
+        if (att.status === 'Present') p++;
+        else if (att.status === 'Absent') a++;
+        else if (att.status === 'Late') l++;
+        else if (att.status === 'Half-day') hd++;
+      }
+    });
+    return { p, a, l, hd };
+  }, [staffList, attendanceData, todayStr]);
+
   const handlePrevMonth = () => {
     setCurrentDate(prev => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
   };
@@ -97,9 +112,16 @@ export default function StaffAttendanceScreen() {
   const markAttendance = async (staffId: number, dateStr: string, status: string) => {
     // Optimistic UI update
     setAttendanceData(prev => {
-      const newData = { ...prev };
-      newData[staffId] = { ...newData[staffId] };
-      newData[staffId][dateStr] = { ...newData[staffId][dateStr], staff_id: staffId, attendance_date: dateStr, status };
+      const newData = JSON.parse(JSON.stringify(prev)); // Deep clone to guarantee re-render
+      if (!newData[staffId]) {
+        newData[staffId] = {};
+      }
+      newData[staffId][dateStr] = { 
+        ...newData[staffId][dateStr], 
+        staff_id: staffId, 
+        attendance_date: dateStr, 
+        status 
+      };
       return newData;
     });
 
@@ -123,6 +145,26 @@ export default function StaffAttendanceScreen() {
       <View style={{ paddingHorizontal: 16, paddingTop: 16, paddingBottom: 8 }}>
         <Text style={[globalStyles.headerText, { fontSize: 24 }]}>Staff Attendance</Text>
         <Text style={globalStyles.subHeaderText}>Monitor and manage staff presence</Text>
+      </View>
+
+      {/* Today's Overall Summary */}
+      <View style={{ flexDirection: 'row', paddingHorizontal: 16, marginBottom: 16, justifyContent: 'space-between' }}>
+        <View style={[globalStyles.glassCard, { flex: 1, marginRight: 4, padding: 8, alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', marginBottom: 0, minHeight: 60 }]}>
+          <Text style={{ color: COLORS.success, fontSize: 18, fontWeight: 'bold' }}>{todayTotals.p}</Text>
+          <Text style={{ color: COLORS.success, fontSize: 10, fontWeight: '600' }}>Present</Text>
+        </View>
+        <View style={[globalStyles.glassCard, { flex: 1, marginHorizontal: 4, padding: 8, alignItems: 'center', backgroundColor: 'rgba(239, 68, 68, 0.1)', marginBottom: 0, minHeight: 60 }]}>
+          <Text style={{ color: COLORS.danger, fontSize: 18, fontWeight: 'bold' }}>{todayTotals.a}</Text>
+          <Text style={{ color: COLORS.danger, fontSize: 10, fontWeight: '600' }}>Absent</Text>
+        </View>
+        <View style={[globalStyles.glassCard, { flex: 1, marginHorizontal: 4, padding: 8, alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.1)', marginBottom: 0, minHeight: 60 }]}>
+          <Text style={{ color: COLORS.warning, fontSize: 18, fontWeight: 'bold' }}>{todayTotals.l}</Text>
+          <Text style={{ color: COLORS.warning, fontSize: 10, fontWeight: '600' }}>Late</Text>
+        </View>
+        <View style={[globalStyles.glassCard, { flex: 1, marginLeft: 4, padding: 8, alignItems: 'center', backgroundColor: 'rgba(56, 189, 248, 0.1)', marginBottom: 0, minHeight: 60 }]}>
+          <Text style={{ color: COLORS.primary, fontSize: 18, fontWeight: 'bold' }}>{todayTotals.hd}</Text>
+          <Text style={{ color: COLORS.primary, fontSize: 10, fontWeight: '600' }}>Half-Day</Text>
+        </View>
       </View>
 
       {/* Controls */}

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, RefreshControl, SafeAreaView, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, RefreshControl, ActivityIndicator, TouchableOpacity } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import apiClient from '../api/apiClient';
 import { globalStyles, COLORS } from '../styles/theme';
@@ -134,13 +135,16 @@ export default function HomeScreen() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const fetchDashboardData = async () => {
     try {
       const response = await apiClient.get('/overview-dashboard');
       setData(response.data);
-    } catch (error) {
-      console.error('Error fetching dashboard', error);
+      setError(null);
+    } catch (err: any) {
+      console.error('Error fetching dashboard', err);
+      setError(err?.response?.data?.message || 'Failed to load dashboard. Please try again.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -156,10 +160,23 @@ export default function HomeScreen() {
     fetchDashboardData();
   };
 
-  if (loading || !data) {
+  if (loading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background }}>
         <ActivityIndicator size="large" color={COLORS.primary} />
+      </View>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', backgroundColor: COLORS.background, padding: 20 }}>
+        <Ionicons name="cloud-offline-outline" size={64} color={COLORS.danger} style={{ marginBottom: 16 }} />
+        <Text style={[globalStyles.titleText, { textAlign: 'center', color: COLORS.danger, marginBottom: 8 }]}>Connection Error</Text>
+        <Text style={{ textAlign: 'center', color: COLORS.textMuted, marginBottom: 24 }}>{error || 'Unable to connect to the server.'}</Text>
+        <TouchableOpacity style={globalStyles.buttonPrimary} onPress={fetchDashboardData}>
+          <Text style={globalStyles.buttonText}>Retry Connection</Text>
+        </TouchableOpacity>
       </View>
     );
   }
@@ -178,17 +195,21 @@ export default function HomeScreen() {
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={COLORS.primary} />}
       >
         
-        {/* Quick Stats - Top Row */}
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 32 }}>
-          <View style={[globalStyles.glassCard, { flex: 1, marginRight: 8, padding: 12, alignItems: 'center', backgroundColor: 'rgba(6, 182, 212, 0.1)', marginBottom: 0 }]}>
-            <Text style={[globalStyles.valueText, { color: COLORS.primary, fontSize: 24 }]}>{stats.active_students || 0}</Text>
+        {/* Quick Stats - Top Grid */}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', marginBottom: 32 }}>
+          <View style={[globalStyles.glassCard, { width: '48%', padding: 12, alignItems: 'center', backgroundColor: 'rgba(6, 182, 212, 0.1)', marginBottom: 12 }]}>
+            <Text style={[globalStyles.valueText, { color: COLORS.primary, fontSize: 24 }]}>{stats.total_admissions || 0}</Text>
+            <Text style={[globalStyles.label, { fontSize: 11 }]}>Total Admissions</Text>
+          </View>
+          <View style={[globalStyles.glassCard, { width: '48%', padding: 12, alignItems: 'center', backgroundColor: 'rgba(16, 185, 129, 0.1)', marginBottom: 12 }]}>
+            <Text style={[globalStyles.valueText, { color: COLORS.success, fontSize: 24 }]}>{stats.active_students || 0}</Text>
             <Text style={[globalStyles.label, { fontSize: 11 }]}>Active Students</Text>
           </View>
-          <View style={[globalStyles.glassCard, { flex: 1, marginHorizontal: 4, padding: 12, alignItems: 'center', backgroundColor: 'rgba(139, 92, 246, 0.1)', marginBottom: 0 }]}>
+          <View style={[globalStyles.glassCard, { width: '48%', padding: 12, alignItems: 'center', backgroundColor: 'rgba(139, 92, 246, 0.1)', marginBottom: 0 }]}>
             <Text style={[globalStyles.valueText, { color: COLORS.secondary, fontSize: 24 }]}>{stats.active_batches || 0}</Text>
             <Text style={[globalStyles.label, { fontSize: 11 }]}>Active Batches</Text>
           </View>
-          <View style={[globalStyles.glassCard, { flex: 1, marginLeft: 8, padding: 12, alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.1)', marginBottom: 0 }]}>
+          <View style={[globalStyles.glassCard, { width: '48%', padding: 12, alignItems: 'center', backgroundColor: 'rgba(245, 158, 11, 0.1)', marginBottom: 0 }]}>
             <Text style={[globalStyles.valueText, { color: COLORS.warning, fontSize: 24 }]}>{stats.active_staff || 0}</Text>
             <Text style={[globalStyles.label, { fontSize: 11 }]}>Active Staff</Text>
           </View>
@@ -200,6 +221,52 @@ export default function HomeScreen() {
         <TimeframeBlock title="This Month" data={data?.current_month} />
         <TimeframeBlock title="This Year" data={data?.current_year} />
         <TimeframeBlock title="All-Time Overall" data={data?.overall} />
+
+        {/* Month-Wise Performance */}
+        {data?.month_wise_performance && data.month_wise_performance.length > 0 && (
+          <View style={{ marginBottom: 40 }}>
+            <View style={{ borderBottomWidth: 2, borderBottomColor: COLORS.primary, alignSelf: 'flex-start', marginBottom: 16 }}>
+              <Text style={[globalStyles.titleText, { fontSize: 22, color: COLORS.primary, marginBottom: 4 }]}>Month-Wise Performance</Text>
+            </View>
+            
+            <View style={[globalStyles.glassCard, { padding: 12 }]}>
+              <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: COLORS.borderGlass, paddingBottom: 8, marginBottom: 8 }}>
+                <Text style={{ flex: 1.5, color: COLORS.textMuted, fontSize: 11, fontWeight: 'bold' }}>MONTH</Text>
+                <Text style={{ flex: 1, color: COLORS.textMuted, fontSize: 11, fontWeight: 'bold', textAlign: 'center' }}>ADM</Text>
+                <Text style={{ flex: 1.5, color: COLORS.textMuted, fontSize: 11, fontWeight: 'bold', textAlign: 'right' }}>GENERATED</Text>
+                <Text style={{ flex: 1.5, color: COLORS.textMuted, fontSize: 11, fontWeight: 'bold', textAlign: 'right' }}>COLLECTED</Text>
+              </View>
+
+              {data.month_wise_performance.map((item: any, index: number) => {
+                // only show months that have had some activity or up to current month
+                if (item.adm === 0 && item.generated === 0 && item.collected === 0 && index > new Date().getMonth()) {
+                  return null; 
+                }
+                
+                return (
+                  <View key={index} style={{ 
+                    flexDirection: 'row', 
+                    alignItems: 'center', 
+                    paddingVertical: 12,
+                    borderBottomWidth: index === data.month_wise_performance.length - 1 ? 0 : 1,
+                    borderBottomColor: 'rgba(255,255,255,0.05)'
+                  }}>
+                    <Text style={{ flex: 1.5, color: COLORS.text, fontSize: 13, fontWeight: '600' }}>
+                      {item.month}
+                    </Text>
+                    <View style={{ flex: 1, alignItems: 'center' }}>
+                      <View style={{ backgroundColor: 'rgba(139, 92, 246, 0.2)', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10 }}>
+                        <Text style={{ color: COLORS.secondary, fontSize: 12, fontWeight: 'bold' }}>{item.adm}</Text>
+                      </View>
+                    </View>
+                    <Text style={{ flex: 1.5, color: COLORS.text, fontSize: 12, textAlign: 'right', fontWeight: 'bold' }}>₹{item.generated}</Text>
+                    <Text style={{ flex: 1.5, color: COLORS.success, fontSize: 12, textAlign: 'right', fontWeight: 'bold' }}>₹{item.collected}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
       </ScrollView>
     </SafeAreaView>
