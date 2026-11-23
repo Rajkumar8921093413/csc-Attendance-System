@@ -36,13 +36,14 @@ import ProfileTab from './components/ProfileTab';
 import ReportsTab from './components/ReportsTab';
 
 import StudentAddEditPage from './components/StudentAddEditPage';
+import StudentLeadsTab from './components/StudentLeadsTab';
 import NotificationsTab from './components/NotificationsTab';
 import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 import InstallPwaModal from './components/InstallPwaModal';
 
 // Types
-import type { ToastConfig, CourseItem, StaffMember, InstituteProfile } from './types';
+import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead } from './types';
 import { apiFetch } from './utils/api';
 
 function App() {
@@ -51,6 +52,8 @@ function App() {
     return sessionStorage.getItem('csc_active_tab') || 'dashboard';
   });
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
+  const [selectedLeadForAdmission, setSelectedLeadForAdmission] = useState<StudentLead | null>(null);
+  const [leadsCount, setLeadsCount] = useState<number>(0);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
   const [geminiAiActive, setGeminiAiActive] = useState<boolean>(true);
   const [biometricActive, setBiometricActive] = useState<boolean>(false);
@@ -103,6 +106,24 @@ function App() {
     };
     fetchProfile();
   }, []);
+
+  useEffect(() => {
+    if (isLoggedIn) {
+      const fetchLeadsCount = async () => {
+        try {
+          const API_BASE = import.meta.env.VITE_API_BASE ?? '';
+          const res = await apiFetch(`${API_BASE}/api/student-leads?per_page=1`);
+          const data = await res.json();
+          if (data.success && data.stats) {
+            setLeadsCount(data.stats.total - (data.stats.admitted || 0));
+          }
+        } catch (err) {
+          // ignore background count fetch failure
+        }
+      };
+      fetchLeadsCount();
+    }
+  }, [isLoggedIn, activeTab]);
   
   // Core state
   const [courses, setCourses] = useState<CourseItem[]>([]);
@@ -712,6 +733,7 @@ function App() {
             activeTab={activeTab} 
             setActiveTab={setActiveTab} 
             studentsCount={students.length} 
+            leadsCount={leadsCount}
             staffCount={staff.length} 
             currentUser={currentUser} 
             onLogout={handleLogout} 
@@ -750,6 +772,17 @@ function App() {
 
               {activeTab === 'staff_attendance' && (
                 <StaffAttendancePage triggerToast={triggerToast} />
+              )}
+
+              {activeTab === 'student_leads' && (
+                <StudentLeadsTab 
+                  currentUser={currentUser}
+                  onConvertToAdmission={(lead) => {
+                    setSelectedLeadForAdmission(lead);
+                    setActiveTab('student_add');
+                  }}
+                  showToast={(msg, type) => triggerToast(msg, type || 'success')}
+                />
               )}
 
               {activeTab === 'students' && (
@@ -917,9 +950,12 @@ function App() {
               {activeTab === 'student_add' && (
                 <StudentAddEditPage 
                   onBack={() => {
-                    setActiveTab('students');
+                    const fromLead = !!selectedLeadForAdmission;
+                    setSelectedLeadForAdmission(null);
+                    setActiveTab(fromLead ? 'student_leads' : 'students');
                     loadStudents(1, true); // Refresh list
                   }}
+                  initialLeadData={selectedLeadForAdmission}
                   onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                 />
               )}

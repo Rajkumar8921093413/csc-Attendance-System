@@ -17,7 +17,8 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Receipt
+  Receipt,
+  School
 } from 'lucide-react';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
@@ -26,6 +27,7 @@ interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
   studentsCount: number;
+  leadsCount?: number;
   staffCount: number;
   currentUser: User | null;
   onLogout: () => void;
@@ -38,6 +40,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
   studentsCount,
+  leadsCount = 0,
   staffCount,
   currentUser,
   onLogout,
@@ -92,6 +95,21 @@ const Sidebar: React.FC<SidebarProps> = ({
 
 
         <div className="menu-group-label">Academic Modules</div>
+        {hasPermission('students') && (
+          <div 
+            className={`menu-item ${activeTab === 'student_leads' ? 'active' : ''}`}
+            onClick={() => setActiveTab('student_leads')}
+          >
+            <div className="menu-item-left">
+              <School className="menu-item-icon" />
+              <span>School Leads</span>
+            </div>
+            {leadsCount > 0 && (
+              <span className="menu-badge" style={{ backgroundColor: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8' }}>{leadsCount}</span>
+            )}
+          </div>
+        )}
+
         {hasPermission('students') && (
           <div 
             className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}

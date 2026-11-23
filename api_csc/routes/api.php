@@ -59,6 +59,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
     });
 
+    // Student Leads (Pre-admission & School Database)
+    Route::prefix('student-leads')->group(function() {
+        Route::get('/schools', [\App\Http\Controllers\StudentLeadController::class, 'schools'])->middleware('check.permission:students,view');
+        Route::post('/import-csv', [\App\Http\Controllers\StudentLeadController::class, 'importCsv'])->middleware('check.permission:students,add');
+        Route::get('/', [\App\Http\Controllers\StudentLeadController::class, 'index'])->middleware('check.permission:students,view');
+        Route::post('/', [\App\Http\Controllers\StudentLeadController::class, 'store'])->middleware('check.permission:students,add');
+        Route::get('/{id}', [\App\Http\Controllers\StudentLeadController::class, 'show'])->middleware('check.permission:students,view');
+        Route::put('/{id}', [\App\Http\Controllers\StudentLeadController::class, 'update'])->middleware('check.permission:students,edit');
+        Route::delete('/{id}', [\App\Http\Controllers\StudentLeadController::class, 'destroy'])->middleware('check.permission:students,delete');
+    });
+
     // Courses
     Route::prefix('courses')->group(function() {
         Route::get('/list', [CourseController::class, 'list']); // General lookup might be needed anywhere

@@ -114,4 +114,12 @@ class Student extends Model
     {
         return $this->belongsToMany(Batch::class, 'batch_students');
     }
+
+    /**
+     * Get the pre-admission lead associated with this student (if converted from lead).
+     */
+    public function lead()
+    {
+        return $this->hasOne(StudentLead::class, 'converted_student_id');
+    }
 }

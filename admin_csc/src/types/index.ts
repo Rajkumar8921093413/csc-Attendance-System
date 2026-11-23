@@ -132,3 +132,47 @@ export interface InstituteProfile {
   logoUrl: string | null;
   unlocked_attendance_dates?: string[] | null;
 }
+
+export interface StudentLeadSibling {
+  id?: number;
+  student_lead_id?: number;
+  sibling_name: string;
+  age?: number | string;
+  sex?: 'Male' | 'Female' | 'Other' | string;
+  education_details?: string;
+}
+
+export interface StudentLead {
+  id: number;
+  name: string;
+  dob?: string | null;
+  gender?: 'Male' | 'Female' | 'Other';
+  school_name?: string | null;
+  standard?: string | null;
+  section?: string | null;
+  father_guardian_name?: string | null;
+  father_guardian_mobile?: string | null;
+  residential_address?: string | null;
+  pincode?: string | null;
+  student_mobile_number?: string | null;
+  instagram_id?: string | null;
+  lead_status: 'New' | 'Follow_up' | 'Interested' | 'Admitted' | 'Dropped';
+  notes?: string | null;
+  converted_student_id?: number | null;
+  converted_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  siblings?: StudentLeadSibling[];
+  converted_student?: any;
+}
+
+export interface LeadStats {
+  total: number;
+  new: number;
+  follow_up: number;
+  interested: number;
+  admitted: number;
+  dropped: number;
+  schools_count: number;
+}
+

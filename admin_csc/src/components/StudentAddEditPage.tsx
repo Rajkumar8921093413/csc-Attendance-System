@@ -3,7 +3,7 @@ import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, F
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import { calculateCustomGST } from '../utils/gst';
-import type { Offer } from '../types';
+import type { Offer, StudentLead } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
 
@@ -13,9 +13,10 @@ import { packageService } from '../services/packageService';
 interface StudentAddEditPageProps {
   onBack: () => void;
   onAddPackageTrigger?: () => void;
+  initialLeadData?: StudentLead | null;
 }
 
-const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPackageTrigger }) => {
+const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPackageTrigger, initialLeadData }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -58,7 +59,8 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
     manual_discount: '',
     merit_mark: '',
     status_reason: '',
-    transfer_to: ''
+    transfer_to: '',
+    lead_id: ''
   });
 
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -90,6 +92,49 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
 
     loadInitialData();
   }, []);
+
+  useEffect(() => {
+    if (initialLeadData) {
+      const nameParts = (initialLeadData.name || '').trim().split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '.';
+      
+      setFormData(prev => ({
+        ...prev,
+        first_name: firstName,
+        last_name: lastName,
+        gender: (initialLeadData.gender as any) || 'Male',
+        dob: initialLeadData.dob ? initialLeadData.dob.split('T')[0] : '',
+        category: 'School',
+        school_college_name: initialLeadData.school_name || '',
+        standard: initialLeadData.standard ? `${initialLeadData.standard}${initialLeadData.section ? ` - Sec ${initialLeadData.section}` : ''}` : '',
+        father_name: initialLeadData.father_guardian_name || '',
+        father_mobile: initialLeadData.father_guardian_mobile || '',
+        guardian_name: initialLeadData.father_guardian_name || '',
+        guardian_mobile: initialLeadData.father_guardian_mobile || '',
+        mobile: initialLeadData.student_mobile_number || initialLeadData.father_guardian_mobile || '',
+        perm_address: [initialLeadData.residential_address, initialLeadData.pincode ? `PIN: ${initialLeadData.pincode}` : ''].filter(Boolean).join(', '),
+        temp_address: initialLeadData.residential_address || '',
+        remarks: initialLeadData.instagram_id ? `Instagram: ${initialLeadData.instagram_id}` : '',
+        lead_id: initialLeadData.id ? initialLeadData.id.toString() : '',
+      }));
+
+      if (initialLeadData.siblings && initialLeadData.siblings.length > 0) {
+        setSiblings(initialLeadData.siblings.map(s => ({
+          sibling_name: s.sibling_name || '',
+          relationship: s.sex === 'Female' ? 'Sister' : 'Brother',
+          dob: '',
+          category: 'School',
+          school_company: initialLeadData.school_name || '',
+          standard: s.education_details || (s.age ? `Age: ${s.age}` : ''),
+          manager_name: '',
+          mobile: ''
+        })));
+      }
+
+      showToast(`Pre-filled details from school lead: ${initialLeadData.name}`, 'info');
+    }
+  }, [initialLeadData]);
 
   useEffect(() => {
     const fetchPackages = async () => {
@@ -258,10 +303,26 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
           <ArrowLeft size={20} />
         </button>
         <div>
-          <h2 className="page-title">Add New Student</h2>
-          <p className="page-subtitle">Register a new student and enroll them in a batch.</p>
+          <h2 className="page-title">{initialLeadData ? 'Convert Lead to Admission' : 'Add New Student'}</h2>
+          <p className="page-subtitle">{initialLeadData ? 'Review pre-filled candidate details and assign package / batch to finalize admission.' : 'Register a new student and enroll them in a batch.'}</p>
         </div>
       </div>
+
+      {initialLeadData && (
+        <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.15))', border: '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '12px', padding: '14px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <span style={{ fontSize: '14px', fontWeight: 600, color: '#34d399', display: 'block' }}>
+              🎓 Converting School Lead to Regular Admission
+            </span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              Candidate: <strong>{initialLeadData.name}</strong> • School: <strong>{initialLeadData.school_name || 'N/A'}</strong> (All student & sibling information has been automatically loaded).
+            </span>
+          </div>
+          <span style={{ fontSize: '12px', background: 'rgba(52, 211, 153, 0.2)', color: '#34d399', padding: '4px 10px', borderRadius: '12px', fontWeight: 600 }}>
+            Lead #{initialLeadData.id}
+          </span>
+        </div>
+      )}
 
       {error && (
         <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', marginBottom: '24px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>

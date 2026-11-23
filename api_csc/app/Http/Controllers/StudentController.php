@@ -167,6 +167,7 @@ class StudentController extends Controller
                 'batch_ids' => 'nullable|string', // JSON string array of batch IDs
                 'status' => 'nullable|string',
                 'device_user_id' => 'nullable|string',
+                'lead_id' => 'nullable|integer',
             ]);
 
             // Auto-generate student code [YY][MM][P][XXXX]
@@ -202,8 +203,8 @@ class StudentController extends Controller
                 'photo' => $photoPath,
             ]);
             
-            // Remove batch_ids from studentData since it's not a column in students table
-            unset($studentData['batch_ids']);
+            // Remove batch_ids and lead_id from studentData since they are not columns in students table
+            unset($studentData['batch_ids'], $studentData['lead_id']);
             
             $student = Student::create($studentData);
 
@@ -309,6 +310,18 @@ class StudentController extends Controller
                         'student_id' => $student->id,
                         'document_name' => $docName,
                         'file_path' => $path
+                    ]);
+                }
+            }
+
+            // If this student was converted from a student lead, mark the lead as Admitted
+            if ($request->filled('lead_id')) {
+                $lead = \App\Models\StudentLead::find($request->lead_id);
+                if ($lead) {
+                    $lead->update([
+                        'lead_status' => 'Admitted',
+                        'converted_student_id' => $student->id,
+                        'converted_at' => now(),
                     ]);
                 }
             }
