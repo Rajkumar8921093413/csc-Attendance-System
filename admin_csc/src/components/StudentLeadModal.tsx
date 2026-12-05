@@ -1,6 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, User, School, Phone, Users, Plus, Trash2 } from 'lucide-react';
+import { X, Save, User, School, Phone, Users, Plus, Trash2, Hash } from 'lucide-react';
 import type { StudentLead, StudentLeadSibling } from '../types';
+import {
+  STUDENT_LEAD_CLASS_OPTIONS,
+  STUDENT_LEAD_STANDARD_LABELS,
+  getClassPrefixFromStandard,
+} from '../constants/studentLeadClasses';
 
 interface StudentLeadModalProps {
   isOpen: boolean;
@@ -17,7 +22,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
   lead,
   onSave,
   existingSchools = [],
-  existingStandards = [],
+  existingStandards: _existingStandards = [],
 }) => {
   const [formData, setFormData] = useState({
     name: '',
@@ -152,7 +157,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
         alignItems: 'center', 
         justifyContent: 'center', 
         backdropFilter: 'blur(8px)', 
-        backgroundColor: 'rgba(10, 11, 16, 0.75)' 
+        backgroundColor: 'var(--bg-modal-overlay)' 
       }}
     >
       <div 
@@ -165,12 +170,12 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
           padding: '28px', 
           position: 'relative',
           borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.5)'
+          border: '1px solid var(--border-glass)',
+          boxShadow: 'var(--shadow-lg)'
         }}
       >
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'linear-gradient(135deg, #0284c7, #38bdf8)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
               <School size={22} />
@@ -336,21 +341,66 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>
                   Standard / Class
                 </label>
-                <input
-                  type="text"
+                <select
                   name="standard"
-                  list="standard-suggestions"
                   value={formData.standard}
                   onChange={handleChange}
-                  placeholder="e.g. 10th Std / 12th Std"
                   className="glass-input"
                   style={{ width: '100%', marginTop: '4px' }}
-                />
-                <datalist id="standard-suggestions">
-                  {existingStandards.map((st, idx) => (
-                    <option key={idx} value={st} />
+                >
+                  <option value="">-- Select Standard / Class --</option>
+                  {STUDENT_LEAD_CLASS_OPTIONS.map(opt => (
+                    <option key={opt.code} value={opt.label}>
+                      {opt.label}
+                    </option>
                   ))}
-                </datalist>
+                  {formData.standard && !STUDENT_LEAD_STANDARD_LABELS.includes(formData.standard) && (
+                    <option value={formData.standard}>{formData.standard} (Existing)</option>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label className="form-label" style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary)' }}>
+                  Admit Card Number (Auto-Generated)
+                </label>
+                {(() => {
+                  const selectedPrefix = getClassPrefixFromStandard(formData.standard);
+                  const existingPrefix = getClassPrefixFromStandard(lead?.standard);
+                  let displayText = 'Select Standard / Class to auto-generate';
+                  let badgeColor = 'var(--text-muted)';
+
+                  if (lead?.admit_card_number && selectedPrefix && selectedPrefix === existingPrefix) {
+                    displayText = lead.admit_card_number;
+                    badgeColor = '#34d399';
+                  } else if (selectedPrefix) {
+                    displayText = lead?.admit_card_number && selectedPrefix !== existingPrefix
+                      ? `New ${selectedPrefix}xxxx on save (was ${lead.admit_card_number})`
+                      : `Auto-generated on save (e.g. ${selectedPrefix}0001)`;
+                    badgeColor = '#38bdf8';
+                  }
+
+                  return (
+                    <div
+                      className="glass-input"
+                      style={{
+                        width: '100%',
+                        marginTop: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        color: badgeColor,
+                        fontWeight: 600,
+                        backgroundColor: 'var(--bg-main)',
+                        cursor: 'default',
+                        minHeight: '40px',
+                      }}
+                    >
+                      <Hash size={14} style={{ flexShrink: 0 }} />
+                      <span style={{ fontSize: '13px' }}>{displayText}</span>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div>
@@ -470,7 +520,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
             </div>
 
             {siblings.length === 0 ? (
-              <div style={{ padding: '16px', borderRadius: '8px', border: '1px dashed rgba(255,255,255,0.15)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13px' }}>
+              <div style={{ padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)', textAlign: 'center', color: 'var(--text-secondary)', fontSize: '13px' }}>
                 No siblings added. Click "Add Sibling" if this student has brothers or sisters.
               </div>
             ) : (
@@ -484,9 +534,9 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
                       gap: '12px',
                       alignItems: 'center',
                       padding: '12px',
-                      background: 'rgba(255,255,255,0.03)',
+                      background: 'var(--bg-main)',
                       borderRadius: '8px',
-                      border: '1px solid rgba(255,255,255,0.06)',
+                      border: '1px solid var(--border-glass)',
                     }}
                   >
                     <div>
@@ -555,7 +605,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
           </div>
 
           {/* Action Buttons */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '20px' }}>
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', borderTop: '1px solid var(--border-glass)', paddingTop: '20px' }}>
             <button
               type="button"
               onClick={onClose}

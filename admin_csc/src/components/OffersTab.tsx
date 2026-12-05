@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Calendar, Award, Search } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface OffersTabProps {
   triggerToast: (message: string, type?: 'success' | 'info') => void;
@@ -12,6 +13,7 @@ interface OffersTabProps {
 const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
   const [offers, setOffers] = useState<Offer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -28,17 +30,29 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
 
   const fetchOffers = async (pageToLoad: number = 1, isNew: boolean = true) => {
     if (isNew) setLoading(true);
+    else setLoadingMore(true);
     try {
       const res = await offerService.getOffers(pageToLoad, searchQuery);
-      setOffers(prev => isNew ? res.data : [...prev, ...res.data]);
+      setOffers(prev => {
+        if (isNew) return res.data;
+        const existingIds = new Set(prev.map(x => x.id));
+        return [...prev, ...res.data.filter((x: Offer) => !existingIds.has(x.id))];
+      });
       setHasMore(res.current_page < res.last_page);
       setPage(res.current_page);
     } catch (err: any) {
       triggerToast(err.message, 'info'); 
     } finally {
       if (isNew) setLoading(false);
+      else setLoadingMore(false);
     }
   };
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore,
+    isLoading: loading || loadingMore,
+    onLoadMore: () => fetchOffers(page + 1, false),
+  });
 
   useEffect(() => {
     fetchOffers(1, true);
@@ -203,16 +217,17 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
         </div>
       )}
 
-      {/* Load More Button */}
-      {!loading && hasMore && (
-        <div style={{ textAlign: 'center', marginTop: '32px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={() => fetchOffers(page + 1, false)}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Offers
-          </button>
+      {/* Infinite Scroll Sentinel */}
+      {hasMore && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
+          {loadingMore ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 8px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more offers...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more offers...</span>
+          )}
         </div>
       )}
 

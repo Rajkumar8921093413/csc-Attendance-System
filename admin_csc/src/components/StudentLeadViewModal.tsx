@@ -53,7 +53,7 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         alignItems: 'center', 
         justifyContent: 'center', 
         backdropFilter: 'blur(8px)', 
-        backgroundColor: 'rgba(10, 11, 16, 0.75)',
+        backgroundColor: 'var(--bg-modal-overlay)',
         padding: '20px'
       }}
     >
@@ -66,23 +66,28 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           overflowY: 'auto', 
           padding: '28px', 
           borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
+          border: '1px solid var(--border-glass)',
+          boxShadow: 'var(--shadow-lg)',
           position: 'relative'
         }}
       >
         {/* Header */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', borderBottom: '1px solid rgba(255,255,255,0.08)', paddingBottom: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '20px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '16px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
             <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'linear-gradient(135deg, #0284c7, #38bdf8)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: '20px', fontWeight: 700 }}>
               {lead.name.charAt(0).toUpperCase()}
             </div>
             <div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <h2 style={{ fontSize: '22px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
                   {lead.name}
                 </h2>
                 {getStatusBadge(lead.lead_status)}
+                {lead.admit_card_number && (
+                  <span style={{ fontSize: '12px', fontWeight: 700, background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8', border: '1px solid rgba(56, 189, 248, 0.35)', padding: '2px 10px', borderRadius: '10px', letterSpacing: '0.5px' }}>
+                    Admit Card: {lead.admit_card_number}
+                  </span>
+                )}
                 <span style={{ fontSize: '11px', background: 'rgba(255,255,255,0.08)', color: 'var(--text-secondary)', padding: '2px 8px', borderRadius: '10px' }}>
                   ID #{lead.id}
                 </span>
@@ -100,8 +105,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         {/* Content Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px', marginBottom: '20px' }}>
           {/* Card 1: Student Details */}
-          <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '16px' }}>
-            <h4 style={{ fontSize: '13px', color: '#38bdf8', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+            <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <User size={14} /> Student Profile
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
@@ -125,8 +130,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
 
           {/* Card 2: Academic & School Details */}
-          <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '16px' }}>
-            <h4 style={{ fontSize: '13px', color: '#38bdf8', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+            <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <School size={14} /> Academic Details
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
@@ -135,6 +140,10 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
                 <span style={{ color: 'var(--text-primary)', fontWeight: 500, textAlign: 'right', maxWidth: '200px' }}>
                   {lead.school_name || '—'}
                 </span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                <span style={{ color: 'var(--text-secondary)' }}>Admit Card No:</span>
+                <span style={{ color: lead.admit_card_number ? '#38bdf8' : 'var(--text-muted)', fontWeight: 700 }}>{lead.admit_card_number || '—'}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Standard / Class:</span>
@@ -154,8 +163,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
 
           {/* Card 3: Parent & Contact Details */}
-          <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '16px' }}>
-            <h4 style={{ fontSize: '13px', color: '#38bdf8', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+            <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Phone size={14} /> Parent / Guardian & Address
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
@@ -181,15 +190,15 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
 
           {/* Card 4: Notes & Conversion Info */}
-          <div style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '16px' }}>
-            <h4 style={{ fontSize: '13px', color: '#38bdf8', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+            <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <FileText size={14} /> Notes & Follow-up
             </h4>
             <div style={{ fontSize: '13px', color: 'var(--text-primary)', minHeight: '60px' }}>
               {lead.notes || <span style={{ color: 'var(--text-muted)' }}>No follow-up notes recorded.</span>}
             </div>
             {isAdmitted && (
-              <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', background: 'rgba(52, 211, 153, 0.1)', border: '1px solid rgba(52, 211, 153, 0.25)', display: 'flex', alignItems: 'center', gap: '8px', color: '#34d399', fontSize: '12px' }}>
+              <div style={{ marginTop: '10px', padding: '8px 12px', borderRadius: '8px', background: 'var(--success-badge-bg)', border: '1px solid var(--success-badge-border)', display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--success)', fontSize: '12px' }}>
                 <CheckCircle size={14} /> Converted to enrolled student (ID #{lead.converted_student_id})
               </div>
             )}
@@ -197,8 +206,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         </div>
 
         {/* SECTION: Siblings Details */}
-        <div style={{ marginBottom: '24px', background: 'rgba(255,255,255,0.02)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: '12px', padding: '18px' }}>
-          <h4 style={{ fontSize: '14px', fontWeight: 600, color: '#38bdf8', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div style={{ marginBottom: '24px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '18px' }}>
+          <h4 style={{ fontSize: '14px', fontWeight: 600, color: 'var(--primary)', margin: '0 0 12px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Users size={16} /> Brothers / Sisters ({siblings.length})
           </h4>
           {siblings.length === 0 ? (
@@ -209,7 +218,7 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
                 <thead>
-                  <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)', color: 'var(--text-secondary)' }}>
+                  <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-secondary)' }}>
                     <th style={{ padding: '8px' }}>Sibling Name</th>
                     <th style={{ padding: '8px' }}>Gender</th>
                     <th style={{ padding: '8px' }}>Age</th>
@@ -218,7 +227,7 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
                 </thead>
                 <tbody>
                   {siblings.map((sib, i) => (
-                    <tr key={i} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                    <tr key={i} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                       <td style={{ padding: '8px', fontWeight: 500, color: 'var(--text-primary)' }}>{sib.sibling_name}</td>
                       <td style={{ padding: '8px', color: 'var(--text-secondary)' }}>{sib.sex || '—'}</td>
                       <td style={{ padding: '8px', color: 'var(--text-secondary)' }}>{sib.age ? `${sib.age} years` : '—'}</td>
@@ -232,7 +241,7 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-glass)', paddingTop: '16px' }}>
           <button type="button" onClick={onClose} className="tab-button">
             Close
           </button>

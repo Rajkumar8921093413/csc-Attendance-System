@@ -4,6 +4,7 @@ import { DollarSign, Printer } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface FeeRecord {
   id: number;
@@ -30,6 +31,7 @@ interface FeeRecord {
 const FeesTab: React.FC = () => {
   const [fees, setFees] = useState<FeeRecord[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [selectedFee, setSelectedFee] = useState<FeeRecord | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [isPrinting, setIsPrinting] = useState(false);
@@ -43,17 +45,29 @@ const FeesTab: React.FC = () => {
 
   const fetchFees = async (pageToLoad: number = 1, isNew: boolean = true) => {
     try {
-      setLoading(isNew);
+      if (isNew) setLoading(true);
+      else setLoadingMore(true);
       const res = await feeService.getFees(pageToLoad);
-      setFees(prev => isNew ? res.data : [...prev, ...res.data]);
+      setFees(prev => {
+        if (isNew) return res.data;
+        const existingIds = new Set(prev.map(x => x.id));
+        return [...prev, ...res.data.filter((x: FeeRecord) => !existingIds.has(x.id))];
+      });
       setHasMore(res.current_page < res.last_page);
       setPage(res.current_page);
     } catch (err) {
       console.error('Failed to fetch fees', err);
     } finally {
       setLoading(false);
+      setLoadingMore(false);
     }
   };
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore,
+    isLoading: loading || loadingMore,
+    onLoadMore: () => fetchFees(page + 1, false),
+  });
 
   useEffect(() => {
     fetchFees(1, true);
@@ -314,16 +328,17 @@ const FeesTab: React.FC = () => {
         />
       )}
 
-      {/* Load More Button */}
-      {!loading && hasMore && (
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={() => fetchFees(page + 1, false)}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Fees
-          </button>
+      {/* Infinite Scroll Sentinel */}
+      {hasMore && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '20px', padding: '16px', color: 'var(--text-muted)' }}>
+          {loadingMore ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 8px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more fees...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more fee records...</span>
+          )}
         </div>
       )}
 

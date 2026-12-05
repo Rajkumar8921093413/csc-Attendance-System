@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Package, Plus, Edit, IndianRupee, Layers, Search, LayoutGrid, List as ListIcon, CheckCircle, XCircle } from 'lucide-react';
 import type { PackageItem, User } from '../types';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -18,6 +19,13 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore: Boolean(hasMorePackages),
+    isLoading: packagesLoading,
+    onLoadMore: loadMore,
+    enabled: !searchQuery,
+  });
 
   React.useEffect(() => {
     if (!onSearch) return;
@@ -56,7 +64,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
     return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
   };
 
-  if (packagesLoading) {
+  if (packagesLoading && packages.length === 0) {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
         <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
@@ -323,23 +331,17 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
         </div>
       )}
 
-      {/* Load More Button */}
-      {!packagesLoading && hasMorePackages && !searchQuery && (
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={loadMore}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Packages
-          </button>
-        </div>
-      )}
-      
-      {packagesLoading && packages.length > 0 && (
-        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
-          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
-          Loading more packages...
+      {/* Infinite Scroll Sentinel */}
+      {hasMorePackages && !searchQuery && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
+          {packagesLoading ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more packages...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more packages...</span>
+          )}
         </div>
       )}
     </div>

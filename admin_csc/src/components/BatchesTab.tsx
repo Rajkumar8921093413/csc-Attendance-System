@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FolderGit2, Plus, Calendar, Clock, Users, Building, Search } from 'lucide-react';
 
 import type { User } from '../types';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface BatchesTabProps {
   batches: any[];
@@ -26,6 +27,13 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
 
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore: Boolean(hasMoreBatches),
+    isLoading: batchesLoading,
+    onLoadMore: loadMore,
+    enabled: !searchQuery,
+  });
+
   const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
     if (currentUser?.role === 'Super Admin') return true;
     if (!currentUser?.permissions) return false;
@@ -33,7 +41,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
     return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
   };
 
-  if (batchesLoading) {
+  if (batchesLoading && batches.length === 0) {
     return (
       <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
         <div className="pulse-indicator" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
@@ -219,23 +227,17 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
         </div>
       )}
 
-      {/* Load More Button */}
-      {!batchesLoading && hasMoreBatches && !searchQuery && (
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={loadMore}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Batches
-          </button>
-        </div>
-      )}
-      
-      {batchesLoading && batches.length > 0 && (
-        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
-          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
-          Loading more batches...
+      {/* Infinite Scroll Sentinel */}
+      {hasMoreBatches && !searchQuery && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
+          {batchesLoading ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more batches...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more batches...</span>
+          )}
         </div>
       )}
 

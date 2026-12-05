@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Search, LayoutGrid, List as ListIcon, BookOpen, CheckCircle, XCircle } from 'lucide-react';
 import type { CourseItem, User } from '../types';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface CoursesTabProps {
   courses: CourseItem[];
@@ -28,6 +29,13 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore: Boolean(hasMoreCourses),
+    isLoading: coursesLoading,
+    onLoadMore: loadMore,
+    enabled: !searchQuery,
+  });
 
   const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -183,7 +191,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       </div>
       
       {/* COURSES DISPLAY */}
-      {coursesLoading ? (
+      {coursesLoading && courses.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
           <div className="pulse-indicator" style={{ 
             width: '48px', 
@@ -315,23 +323,17 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
         </>
       )}
 
-      {/* Load More Button */}
-      {!coursesLoading && hasMoreCourses && !searchQuery && (
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={loadMore}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Courses
-          </button>
-        </div>
-      )}
-      
-      {coursesLoading && courses.length > 0 && (
-        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
-          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
-          Loading more courses...
+      {/* Infinite Scroll Sentinel */}
+      {hasMoreCourses && !searchQuery && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
+          {coursesLoading ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more courses...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more courses...</span>
+          )}
         </div>
       )}
     </div>

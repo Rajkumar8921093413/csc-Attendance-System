@@ -4,6 +4,7 @@ import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recha
 import { expenseService } from '../services/expenseService';
 import type { ExpenseRecord, ExpenseAnalytics } from '../services/expenseService';
 import AddExpenseModal from './AddExpenseModal';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 const COLORS = ['#06b6d4', '#a855f7', '#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#f43f5e', '#8b5cf6'];
 
@@ -11,6 +12,7 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [analytics, setAnalytics] = useState<ExpenseAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -40,6 +42,7 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
 
   const loadData = async (pageToLoad: number = 1, isNew: boolean = true) => {
     if (isNew) setLoading(true);
+    else setLoadingMore(true);
     try {
       // Create date boundaries for backend filters
       const lastDay = new Date(parseInt(filters.year), parseInt(filters.month), 0).getDate();
@@ -57,7 +60,11 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
         expenseService.getAnalytics(filters.month, filters.year)
       ]);
       
-      setExpenses(prev => isNew ? expRes.data : [...prev, ...expRes.data]);
+      setExpenses(prev => {
+        if (isNew) return expRes.data;
+        const existingIds = new Set(prev.map(x => x.id));
+        return [...prev, ...expRes.data.filter(x => !existingIds.has(x.id))];
+      });
       setHasMore(expRes.current_page < expRes.last_page);
       setPage(expRes.current_page);
       setAnalytics(anData);
@@ -66,8 +73,15 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
       triggerToast('Failed to load expenses', 'error');
     } finally {
       if (isNew) setLoading(false);
+      else setLoadingMore(false);
     }
   };
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore,
+    isLoading: loading || loadingMore,
+    onLoadMore: () => loadData(page + 1, false),
+  });
 
   useEffect(() => {
     loadData();
@@ -206,7 +220,14 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
               </thead>
               <tbody>
                 {loading ? (
-                  <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center' }}><div className="loading-spinner"></div></td></tr>
+                  <tr>
+                    <td colSpan={7} style={{ padding: '40px', textAlign: 'center' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+                        <div className="loading-spinner"></div>
+                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>Loading expenses...</span>
+                      </div>
+                    </td>
+                  </tr>
                 ) : expenses.length === 0 ? (
                   <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>No expenses recorded for this period.</td></tr>
                 ) : (
@@ -231,16 +252,17 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
             </table>
           </div>
           
-          {/* Load More Button */}
-          {!loading && hasMore && (
-            <div style={{ textAlign: 'center', marginTop: '16px' }}>
-              <button 
-                className="btn-secondary" 
-                onClick={() => loadData(page + 1, false)}
-                style={{ minWidth: '200px' }}
-              >
-                Load More Expenses
-              </button>
+          {/* Infinite Scroll Sentinel */}
+          {hasMore && (
+            <div ref={observerTarget} style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)' }}>
+              {loadingMore ? (
+                <>
+                  <div className="loader" style={{ margin: '0 auto 8px' }}></div>
+                  <span style={{ fontSize: '12.5px' }}>Loading more expenses...</span>
+                </>
+              ) : (
+                <span style={{ fontSize: '12px' }}>Scroll for more expenses...</span>
+              )}
             </div>
           )}
         </div>

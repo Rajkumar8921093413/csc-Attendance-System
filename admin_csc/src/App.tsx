@@ -365,6 +365,7 @@ function App() {
   }, []);
 
   const loadMoreCourses = async (pageToLoad: number) => {
+    if (coursesLoading || !hasMoreCourses) return;
     try {
       setCoursesLoading(true);
       const res = await courseService.getCourses(pageToLoad, searchQuery);
@@ -383,6 +384,7 @@ function App() {
   };
 
   const loadMoreStaff = async (pageToLoad: number) => {
+    if (staffLoading || !hasMoreStaff) return;
     try {
       setStaffLoading(true);
       const res = await staffService.getStaff(pageToLoad, searchQuery);
@@ -415,6 +417,7 @@ function App() {
   }, []);
 
   const loadMorePackages = async (pageToLoad: number) => {
+    if (packagesLoading || !hasMorePackages) return;
     try {
       setPackagesLoading(true);
       const res = await packageService.getPackages(pageToLoad, searchQuery);
@@ -433,6 +436,7 @@ function App() {
   };
 
   const loadMoreBatches = async (pageToLoad: number) => {
+    if (batchesLoading || !hasMoreBatches) return;
     try {
       setBatchesLoading(true);
       const res = await batchService.getBatches(pageToLoad, searchQuery);

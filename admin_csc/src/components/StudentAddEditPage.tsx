@@ -115,7 +115,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
         mobile: initialLeadData.student_mobile_number || initialLeadData.father_guardian_mobile || '',
         perm_address: [initialLeadData.residential_address, initialLeadData.pincode ? `PIN: ${initialLeadData.pincode}` : ''].filter(Boolean).join(', '),
         temp_address: initialLeadData.residential_address || '',
-        remarks: initialLeadData.instagram_id ? `Instagram: ${initialLeadData.instagram_id}` : '',
+        remarks: [
+          initialLeadData.admit_card_number ? `Admit Card: ${initialLeadData.admit_card_number}` : '',
+          initialLeadData.instagram_id ? `Instagram: ${initialLeadData.instagram_id}` : '',
+        ].filter(Boolean).join(' | '),
         lead_id: initialLeadData.id ? initialLeadData.id.toString() : '',
       }));
 

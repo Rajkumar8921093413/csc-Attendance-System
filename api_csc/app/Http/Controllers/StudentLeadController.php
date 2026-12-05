@@ -17,11 +17,12 @@ class StudentLeadController extends Controller
     {
         $query = StudentLead::with(['siblings', 'convertedStudent']);
 
-        // Search across name, school, standard, father name, phone numbers, instagram
+        // Search across name, admit card, school, standard, father name, phone numbers, instagram
         if ($request->filled('search')) {
             $searchTerm = trim($request->search);
             $query->where(function ($q) use ($searchTerm) {
                 $q->where('name', 'like', "%{$searchTerm}%")
+                  ->orWhere('admit_card_number', 'like', "%{$searchTerm}%")
                   ->orWhere('school_name', 'like', "%{$searchTerm}%")
                   ->orWhere('standard', 'like', "%{$searchTerm}%")
                   ->orWhere('section', 'like', "%{$searchTerm}%")
@@ -52,10 +53,70 @@ class StudentLeadController extends Controller
             $query->where('gender', $request->gender);
         }
 
+        // Per-column filters
+        if ($request->filled('admit_card_number')) {
+            $val = trim($request->admit_card_number);
+            $query->where('admit_card_number', 'like', "%{$val}%");
+        }
+
+        if ($request->filled('student_query')) {
+            $val = trim($request->student_query);
+            $query->where(function ($q) use ($val) {
+                $q->where('name', 'like', "%{$val}%")
+                  ->orWhere('dob', 'like', "%{$val}%");
+            });
+        }
+
+        if ($request->filled('school_query')) {
+            $val = trim($request->school_query);
+            $query->where(function ($q) use ($val) {
+                $q->where('school_name', 'like', "%{$val}%")
+                  ->orWhere('section', 'like', "%{$val}%");
+            });
+        }
+
+        if ($request->filled('section')) {
+            $val = trim($request->section);
+            $query->where('section', 'like', "%{$val}%");
+        }
+
+        if ($request->filled('parent_query')) {
+            $val = trim($request->parent_query);
+            $query->where(function ($q) use ($val) {
+                $q->where('father_guardian_name', 'like', "%{$val}%")
+                  ->orWhere('father_guardian_mobile', 'like', "%{$val}%");
+            });
+        }
+
+        if ($request->filled('contact_query')) {
+            $val = trim($request->contact_query);
+            $query->where(function ($q) use ($val) {
+                $q->where('student_mobile_number', 'like', "%{$val}%")
+                  ->orWhere('instagram_id', 'like', "%{$val}%")
+                  ->orWhere('pincode', 'like', "%{$val}%")
+                  ->orWhere('residential_address', 'like', "%{$val}%");
+            });
+        }
+
+        if ($request->filled('siblings_filter') && $request->siblings_filter !== 'All') {
+            if ($request->siblings_filter === 'has') {
+                $query->has('siblings');
+            } elseif ($request->siblings_filter === 'none') {
+                $query->doesntHave('siblings');
+            }
+        }
+
+        if ($request->filled('sibling_name')) {
+            $val = trim($request->sibling_name);
+            $query->whereHas('siblings', function ($q) use ($val) {
+                $q->where('sibling_name', 'like', "%{$val}%");
+            });
+        }
+
         // Sorting
         $sortField = $request->input('sortField', 'id');
         $sortOrder = $request->input('sortOrder', 'desc');
-        $allowedSorts = ['id', 'name', 'school_name', 'standard', 'lead_status', 'created_at', 'dob'];
+        $allowedSorts = ['id', 'name', 'admit_card_number', 'school_name', 'standard', 'lead_status', 'created_at', 'dob'];
         if (in_array($sortField, $allowedSorts)) {
             $query->orderBy($sortField, $sortOrder === 'asc' ? 'asc' : 'desc');
         } else {
@@ -86,7 +147,7 @@ class StudentLeadController extends Controller
     /**
      * Display the specified student lead.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $lead = StudentLead::with(['siblings', 'convertedStudent'])->findOrFail($id);
 
@@ -106,7 +167,7 @@ class StudentLeadController extends Controller
             'dob' => 'nullable|date',
             'gender' => 'nullable|string|in:Male,Female,Other',
             'school_name' => 'nullable|string|max:255',
-            'standard' => 'nullable|string|max:50',
+            'standard' => 'nullable|string|max:100',
             'section' => 'nullable|string|max:50',
             'father_guardian_name' => 'nullable|string|max:255',
             'father_guardian_mobile' => 'nullable|string|max:20',
@@ -122,12 +183,16 @@ class StudentLeadController extends Controller
         try {
             DB::beginTransaction();
 
+            $normalizedStandard = StudentLead::normalizeStandard($validated['standard'] ?? null);
+            $admitCardNumber = StudentLead::generateAdmitCardNumber($normalizedStandard);
+
             $lead = StudentLead::create([
                 'name' => $validated['name'],
                 'dob' => $validated['dob'] ?? null,
                 'gender' => $validated['gender'] ?? 'Male',
                 'school_name' => $validated['school_name'] ?? null,
-                'standard' => $validated['standard'] ?? null,
+                'standard' => $normalizedStandard,
+                'admit_card_number' => $admitCardNumber,
                 'section' => $validated['section'] ?? null,
                 'father_guardian_name' => $validated['father_guardian_name'] ?? null,
                 'father_guardian_mobile' => $validated['father_guardian_mobile'] ?? null,
@@ -180,16 +245,14 @@ class StudentLeadController extends Controller
     /**
      * Update the specified student lead in storage.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
-        $lead = StudentLead::findOrFail($id);
-
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'dob' => 'nullable|date',
             'gender' => 'nullable|string|in:Male,Female,Other',
             'school_name' => 'nullable|string|max:255',
-            'standard' => 'nullable|string|max:50',
+            'standard' => 'nullable|string|max:100',
             'section' => 'nullable|string|max:50',
             'father_guardian_name' => 'nullable|string|max:255',
             'father_guardian_mobile' => 'nullable|string|max:20',
@@ -205,12 +268,31 @@ class StudentLeadController extends Controller
         try {
             DB::beginTransaction();
 
+            $lead = StudentLead::lockForUpdate()->findOrFail($id);
+
+            $newStandard = StudentLead::normalizeStandard($validated['standard'] ?? null);
+            $oldPrefix = StudentLead::extractClassPrefix($lead->standard);
+            $newPrefix = StudentLead::extractClassPrefix($newStandard);
+
+            if ($newPrefix !== null) {
+                if ($newPrefix === $oldPrefix && !empty($lead->admit_card_number)) {
+                    // Same class selected: preserve the existing admit card number
+                    $admitCardNumber = $lead->admit_card_number;
+                } else {
+                    // Class changed or previously missing admit card: generate next sequence for new class
+                    $admitCardNumber = StudentLead::generateAdmitCardNumber($newStandard);
+                }
+            } else {
+                $admitCardNumber = null;
+            }
+
             $lead->update([
                 'name' => $validated['name'],
                 'dob' => $validated['dob'] ?? null,
                 'gender' => $validated['gender'] ?? 'Male',
                 'school_name' => $validated['school_name'] ?? null,
-                'standard' => $validated['standard'] ?? null,
+                'standard' => $newStandard,
+                'admit_card_number' => $admitCardNumber,
                 'section' => $validated['section'] ?? null,
                 'father_guardian_name' => $validated['father_guardian_name'] ?? null,
                 'father_guardian_mobile' => $validated['father_guardian_mobile'] ?? null,
@@ -267,7 +349,7 @@ class StudentLeadController extends Controller
     /**
      * Remove the specified student lead from storage.
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         try {
             $lead = StudentLead::findOrFail($id);
@@ -307,6 +389,7 @@ class StudentLeadController extends Controller
             'success' => true,
             'schools' => $schools,
             'standards' => $standards,
+            'standard_options' => array_values(StudentLead::STANDARD_MAP),
         ]);
     }
 
@@ -322,7 +405,50 @@ class StudentLeadController extends Controller
         $file = $request->file('file');
         $path = $file->getRealPath();
 
-        $rows = array_map('str_getcsv', file($path));
+        $handle = fopen($path, 'r');
+        if ($handle === false) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unable to read the uploaded CSV file.',
+            ], 422);
+        }
+
+        // Detect delimiter (comma, semicolon, or tab) from the first non-empty line
+        $firstLine = '';
+        while (($line = fgets($handle)) !== false) {
+            $stripped = preg_replace('/^\xEF\xBB\xBF/', '', $line);
+            if (trim($stripped) !== '') {
+                $firstLine = $stripped;
+                break;
+            }
+        }
+
+        $delimiter = ',';
+        if ($firstLine !== '') {
+            $counts = [
+                ',' => substr_count($firstLine, ','),
+                ';' => substr_count($firstLine, ';'),
+                "\t" => substr_count($firstLine, "\t"),
+            ];
+            arsort($counts);
+            $topDelimiter = array_key_first($counts);
+            if ($topDelimiter !== null && $counts[$topDelimiter] > 0) {
+                $delimiter = $topDelimiter;
+            }
+        }
+
+        rewind($handle);
+        $rows = [];
+        while (($row = fgetcsv($handle, 0, $delimiter)) !== false) {
+            $rows[] = $row;
+        }
+        fclose($handle);
+
+        // Remove leading blank lines before header
+        while (!empty($rows) && (empty($rows[0]) || (count($rows[0]) === 1 && trim((string) ($rows[0][0] ?? '')) === ''))) {
+            array_shift($rows);
+        }
+
         if (count($rows) < 2) {
             return response()->json([
                 'success' => false,
@@ -330,22 +456,27 @@ class StudentLeadController extends Controller
             ], 422);
         }
 
-        // Header mapping
+        // Header mapping (strip UTF-8 BOM, collapse multiple underscores)
         $rawHeaders = array_shift($rows);
         $headerMap = [];
 
         foreach ($rawHeaders as $index => $header) {
-            $cleanHeader = strtolower(trim(preg_replace('/[^a-zA-Z0-9_]/', '', str_replace([' ', '-', '/'], '_', $header))));
+            $noBom = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header);
+            $replaced = str_replace([' ', '-', '/', '.'], '_', $noBom);
+            $asciiOnly = preg_replace('/[^a-zA-Z0-9_]/', '', $replaced);
+            $cleanHeader = trim(strtolower(preg_replace('/_+/', '_', $asciiOnly)), '_');
             $headerMap[$index] = $cleanHeader;
         }
 
         $imported = 0;
         $skipped = 0;
+        $admitCardsGenerated = 0;
+        $unmatchedStandardCount = 0;
 
         DB::beginTransaction();
         try {
             foreach ($rows as $row) {
-                if (empty($row) || (count($row) === 1 && empty($row[0]))) {
+                if (empty($row) || (count($row) === 1 && trim((string) ($row[0] ?? '')) === '')) {
                     continue;
                 }
 
@@ -353,7 +484,8 @@ class StudentLeadController extends Controller
                 foreach ($row as $colIdx => $val) {
                     $key = $headerMap[$colIdx] ?? null;
                     if ($key) {
-                        $data[$key] = trim($val);
+                        $cleanVal = str_replace("\xC2\xA0", ' ', (string) $val);
+                        $data[$key] = trim($cleanVal);
                     }
                 }
 
@@ -377,7 +509,24 @@ class StudentLeadController extends Controller
                 }
 
                 $schoolName = $data['school_name'] ?? $data['school'] ?? null;
-                $standard = $data['standard'] ?? $data['class'] ?? $data['std'] ?? null;
+                $rawStandard = $data['standard']
+                    ?? $data['standard_class']
+                    ?? $data['class_standard']
+                    ?? $data['class']
+                    ?? $data['std']
+                    ?? $data['class_code']
+                    ?? $data['stream']
+                    ?? $data['group']
+                    ?? null;
+                $standard = StudentLead::normalizeStandard($rawStandard);
+                $admitCardNumber = StudentLead::generateAdmitCardNumber($standard);
+
+                if ($admitCardNumber !== null) {
+                    $admitCardsGenerated++;
+                } else {
+                    $unmatchedStandardCount++;
+                }
+
                 $section = $data['section'] ?? $data['sec'] ?? null;
                 $fatherName = $data['father_guardian_name'] ?? $data['father_name'] ?? $data['guardian_name'] ?? null;
                 $fatherMobile = $data['father_guardian_mobile'] ?? $data['father_mobile'] ?? $data['guardian_mobile'] ?? null;
@@ -385,6 +534,7 @@ class StudentLeadController extends Controller
                 $pincode = $data['pincode'] ?? $data['pin_code'] ?? $data['pin'] ?? null;
                 $studentMobile = $data['student_mobile_number'] ?? $data['student_mobile'] ?? $data['mobile'] ?? null;
                 $instagram = $data['instagram_id'] ?? $data['instagram'] ?? $data['insta_id'] ?? null;
+                $notes = $data['notes'] ?? null;
 
                 StudentLead::create([
                     'name' => $name,
@@ -392,6 +542,7 @@ class StudentLeadController extends Controller
                     'gender' => $gender,
                     'school_name' => $schoolName,
                     'standard' => $standard,
+                    'admit_card_number' => $admitCardNumber,
                     'section' => $section,
                     'father_guardian_name' => $fatherName,
                     'father_guardian_mobile' => $fatherMobile,
@@ -399,6 +550,7 @@ class StudentLeadController extends Controller
                     'pincode' => $pincode,
                     'student_mobile_number' => $studentMobile,
                     'instagram_id' => $instagram,
+                    'notes' => $notes,
                     'lead_status' => 'New',
                 ]);
 
@@ -407,11 +559,21 @@ class StudentLeadController extends Controller
 
             DB::commit();
 
+            $details = ["{$admitCardsGenerated} admit card(s) generated"];
+            if ($unmatchedStandardCount > 0) {
+                $details[] = "{$unmatchedStandardCount} without matching class code";
+            }
+            if ($skipped > 0) {
+                $details[] = "{$skipped} empty/invalid rows skipped";
+            }
+
             return response()->json([
                 'success' => true,
-                'message' => "Successfully imported {$imported} leads (" . ($skipped > 0 ? "{$skipped} skipped" : "all valid") . ").",
+                'message' => "Successfully imported {$imported} leads (" . implode(', ', $details) . ").",
                 'imported_count' => $imported,
                 'skipped_count' => $skipped,
+                'admit_cards_generated' => $admitCardsGenerated,
+                'unmatched_standard_count' => $unmatchedStandardCount,
             ]);
         } catch (\Exception $e) {
             DB::rollBack();

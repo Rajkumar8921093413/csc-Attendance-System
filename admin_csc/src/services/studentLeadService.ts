@@ -11,6 +11,13 @@ export interface GetLeadsParams {
   standard?: string;
   lead_status?: string;
   gender?: string;
+  admit_card_number?: string;
+  student_query?: string;
+  school_query?: string;
+  parent_query?: string;
+  contact_query?: string;
+  siblings_filter?: string;
+  sibling_name?: string;
   sortField?: string;
   sortOrder?: 'asc' | 'desc';
 }
@@ -40,6 +47,13 @@ export const studentLeadService = {
     if (params.standard && params.standard !== 'All') query.append('standard', params.standard);
     if (params.lead_status && params.lead_status !== 'All') query.append('lead_status', params.lead_status);
     if (params.gender && params.gender !== 'All') query.append('gender', params.gender);
+    if (params.admit_card_number?.trim()) query.append('admit_card_number', params.admit_card_number.trim());
+    if (params.student_query?.trim()) query.append('student_query', params.student_query.trim());
+    if (params.school_query?.trim()) query.append('school_query', params.school_query.trim());
+    if (params.parent_query?.trim()) query.append('parent_query', params.parent_query.trim());
+    if (params.contact_query?.trim()) query.append('contact_query', params.contact_query.trim());
+    if (params.siblings_filter && params.siblings_filter !== 'All') query.append('siblings_filter', params.siblings_filter);
+    if (params.sibling_name?.trim()) query.append('sibling_name', params.sibling_name.trim());
     if (params.sortField) query.append('sortField', params.sortField);
     if (params.sortOrder) query.append('sortOrder', params.sortOrder);
 
@@ -124,7 +138,14 @@ export const studentLeadService = {
   /**
    * Bulk import student leads via CSV
    */
-  async importCsv(file: File): Promise<{ success: boolean; message: string; imported_count: number; skipped_count: number }> {
+  async importCsv(file: File): Promise<{
+    success: boolean;
+    message: string;
+    imported_count: number;
+    skipped_count: number;
+    admit_cards_generated?: number;
+    unmatched_standard_count?: number;
+  }> {
     const formData = new FormData();
     formData.append('file', file);
 
@@ -148,6 +169,7 @@ export const studentLeadService = {
 
     const headers = [
       'Lead ID',
+      'Admit Card Number',
       'Student Name',
       'Date of Birth',
       'Gender',
@@ -180,6 +202,7 @@ export const studentLeadService = {
 
       return [
         l.id,
+        escapeCsv(l.admit_card_number || ''),
         escapeCsv(l.name),
         escapeCsv(l.dob ? l.dob.split('T')[0] : ''),
         escapeCsv(l.gender || 'Male'),

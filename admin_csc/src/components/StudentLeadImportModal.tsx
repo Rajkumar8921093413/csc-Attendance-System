@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Upload, Download, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { studentLeadService } from '../services/studentLeadService';
+import { STUDENT_LEAD_CLASS_OPTIONS } from '../constants/studentLeadClasses';
 
 interface StudentLeadImportModalProps {
   isOpen: boolean;
@@ -31,8 +32,8 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
   const handleDownloadSample = () => {
     const csvContent =
       'Name,DOB,Gender,School Name,Standard,Section,Father Guardian Name,Father Guardian Mobile,Residential Address,Pincode,Student Mobile Number,Instagram ID\n' +
-      'Karthik R,2008-05-15,Male,St. Xavier Hr Sec School,10th Std,A,Ramesh Kumar,9840123456,"12, Anna Nagar, Chennai",600040,9876543210,@karthik_01\n' +
-      'Priya S,2007-11-20,Female,Government Girls Hr Sec School,12th Std,B,Suresh M,9840987654,"45, Gandhi Street, Madurai",625001,9876501234,@priya_s\n';
+      'Karthik R,2008-05-15,Male,St. Xavier Hr Sec School,XE - 10th English,A,Ramesh Kumar,9840123456,"12, Anna Nagar, Chennai",600040,9876543210,@karthik_01\n' +
+      'Priya S,2007-11-20,Female,Government Girls Hr Sec School,BE - Maths Bio - English,B,Suresh M,9840987654,"45, Gandhi Street, Madurai",625001,9876501234,@priya_s\n';
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -83,7 +84,7 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
         alignItems: 'center', 
         justifyContent: 'center', 
         backdropFilter: 'blur(8px)', 
-        backgroundColor: 'rgba(10, 11, 16, 0.75)' 
+        backgroundColor: 'var(--bg-modal-overlay)' 
       }}
     >
       <div 
@@ -93,8 +94,8 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
           maxWidth: '560px', 
           padding: '24px', 
           borderRadius: '16px',
-          border: '1px solid rgba(255,255,255,0.12)',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.5)'
+          border: '1px solid var(--border-glass)',
+          boxShadow: 'var(--shadow-lg)'
         }}
       >
         {/* Header */}
@@ -133,7 +134,7 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <FileText size={20} style={{ color: '#38bdf8' }} />
             <div>
-              <span style={{ fontSize: '13px', fontWeight: 500, color: '#e0f2fe', display: 'block' }}>Sample CSV Template</span>
+              <span style={{ fontSize: '13px', fontWeight: 500, color: 'var(--text-primary)', display: 'block' }}>Sample CSV Template</span>
               <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>Download to match the expected format</span>
             </div>
           </div>
@@ -147,15 +148,36 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
           </button>
         </div>
 
+        {/* Supported Class Codes Tip for Auto Admit Card */}
+        <div
+          style={{
+            padding: '10px 14px',
+            borderRadius: '10px',
+            background: 'var(--bg-main)',
+            border: '1px solid var(--border-glass)',
+            marginBottom: '16px',
+            fontSize: '11.5px',
+            color: 'var(--text-secondary)',
+          }}
+        >
+          <div style={{ fontWeight: 600, color: '#38bdf8', marginBottom: '4px' }}>
+            Auto Admit Card Generation (Standard / Class Column):
+          </div>
+          <div style={{ lineHeight: 1.5 }}>
+            Use class codes or full names (e.g. <code>XE</code> or <code>XE - 10th English</code>):{' '}
+            {STUDENT_LEAD_CLASS_OPTIONS.map(o => o.code).join(', ')}
+          </div>
+        </div>
+
         {/* Form */}
         <form onSubmit={handleUpload}>
           <div 
             style={{ 
-              border: '2px dashed rgba(255,255,255,0.18)', 
+              border: '2px dashed var(--border-glass)', 
               borderRadius: '12px', 
               padding: '30px 20px', 
               textAlign: 'center',
-              backgroundColor: 'rgba(255,255,255,0.02)',
+              backgroundColor: 'var(--bg-main)',
               cursor: 'pointer',
               marginBottom: '20px'
             }}

@@ -21,6 +21,7 @@ import {
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
 import ChangePasswordModal from './ChangePasswordModal';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface StaffTabProps {
   staff: StaffMember[];
@@ -37,6 +38,13 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore: Boolean(hasMoreStaff),
+    isLoading: staffLoading,
+    onLoadMore: loadMore,
+    enabled: !searchQuery,
+  });
 
   // Sync selectedStaff with updates from the parent staff list (e.g., after an edit)
   React.useEffect(() => {
@@ -463,7 +471,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
       </div>
 
       {/* STAFF LIST */}
-      {staffLoading ? (
+      {staffLoading && staff.length === 0 ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
           <div className="pulse-indicator" style={{ 
             width: '48px', 
@@ -581,23 +589,17 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
         </div>
       )}
 
-      {/* Load More Button / Intersection Observer target */}
-      {!staffLoading && hasMoreStaff && !searchQuery && (
-        <div style={{ textAlign: 'center', marginTop: '24px', marginBottom: '24px' }}>
-          <button 
-            className="btn-secondary" 
-            onClick={loadMore}
-            style={{ minWidth: '200px' }}
-          >
-            Load More Staff
-          </button>
-        </div>
-      )}
-      
-      {staffLoading && staff.length > 0 && (
-        <div style={{ textAlign: 'center', marginTop: '24px', padding: '20px', color: 'var(--text-muted)' }}>
-          <div className="loader" style={{ margin: '0 auto 12px' }}></div>
-          Loading more staff...
+      {/* Infinite Scroll Sentinel */}
+      {hasMoreStaff && !searchQuery && (
+        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
+          {staffLoading ? (
+            <>
+              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
+              <span style={{ fontSize: '13px' }}>Loading more staff...</span>
+            </>
+          ) : (
+            <span style={{ fontSize: '12px' }}>Scroll for more staff...</span>
+          )}
         </div>
       )}
 

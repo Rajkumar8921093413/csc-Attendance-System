@@ -149,6 +149,7 @@ export interface StudentLead {
   gender?: 'Male' | 'Female' | 'Other';
   school_name?: string | null;
   standard?: string | null;
+  admit_card_number?: string | null;
   section?: string | null;
   father_guardian_name?: string | null;
   father_guardian_mobile?: string | null;
