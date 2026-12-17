@@ -3,7 +3,7 @@ import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, F
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import { calculateCustomGST } from '../utils/gst';
-import type { Offer, StudentLead } from '../types';
+import type { Offer, StudentLead, DirectEnquiry } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
 
@@ -14,9 +14,15 @@ interface StudentAddEditPageProps {
   onBack: () => void;
   onAddPackageTrigger?: () => void;
   initialLeadData?: StudentLead | null;
+  initialDirectEnquiryData?: DirectEnquiry | null;
 }
 
-const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPackageTrigger, initialLeadData }) => {
+const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
+  onBack,
+  onAddPackageTrigger,
+  initialLeadData,
+  initialDirectEnquiryData,
+}) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -60,7 +66,8 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
     merit_mark: '',
     status_reason: '',
     transfer_to: '',
-    lead_id: ''
+    lead_id: '',
+    direct_enquiry_id: ''
   });
 
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -138,6 +145,60 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
       showToast(`Pre-filled details from school lead: ${initialLeadData.name}`, 'info');
     }
   }, [initialLeadData]);
+
+  useEffect(() => {
+    if (initialDirectEnquiryData) {
+      const nameParts = (initialDirectEnquiryData.name || '').trim().split(/\s+/);
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '.';
+
+      const normalizedCategory = ['School', 'College', 'Employee'].includes(initialDirectEnquiryData.category)
+        ? initialDirectEnquiryData.category
+        : initialDirectEnquiryData.category === 'Job Seeker'
+        ? 'Employee'
+        : 'College';
+
+      const fullAddress = [
+        initialDirectEnquiryData.address,
+        initialDirectEnquiryData.area_city,
+        initialDirectEnquiryData.pincode ? `PIN: ${initialDirectEnquiryData.pincode}` : '',
+      ]
+        .filter(Boolean)
+        .join(', ');
+
+      setFormData(prev => ({
+        ...prev,
+        first_name: firstName,
+        last_name: lastName,
+        gender: (initialDirectEnquiryData.gender as any) || 'Male',
+        dob: initialDirectEnquiryData.dob ? String(initialDirectEnquiryData.dob).split('T')[0] : '',
+        mobile: initialDirectEnquiryData.mobile || initialDirectEnquiryData.father_guardian_mobile || '',
+        email: initialDirectEnquiryData.email || '',
+        category: normalizedCategory,
+        school_college_name: normalizedCategory === 'Employee' ? '' : (initialDirectEnquiryData.qualification_institution || ''),
+        company_name: normalizedCategory === 'Employee' ? (initialDirectEnquiryData.qualification_institution || '') : '',
+        standard: initialDirectEnquiryData.standard_course || '',
+        father_name: initialDirectEnquiryData.father_guardian_name || '',
+        father_mobile: initialDirectEnquiryData.father_guardian_mobile || '',
+        guardian_name: initialDirectEnquiryData.father_guardian_name || '',
+        guardian_mobile: initialDirectEnquiryData.father_guardian_mobile || '',
+        perm_address: fullAddress,
+        temp_address: initialDirectEnquiryData.address || initialDirectEnquiryData.area_city || '',
+        package_id: initialDirectEnquiryData.interested_package_id ? String(initialDirectEnquiryData.interested_package_id) : prev.package_id,
+        remarks: [
+          `Direct Enquiry: ${initialDirectEnquiryData.enquiry_code}`,
+          initialDirectEnquiryData.interested_course ? `Interested: ${initialDirectEnquiryData.interested_course}` : '',
+          initialDirectEnquiryData.enquiry_source ? `Source: ${initialDirectEnquiryData.enquiry_source}` : '',
+          initialDirectEnquiryData.notes || '',
+        ]
+          .filter(Boolean)
+          .join(' | '),
+        direct_enquiry_id: initialDirectEnquiryData.id ? String(initialDirectEnquiryData.id) : '',
+      }));
+
+      showToast(`Pre-filled details from direct enquiry: ${initialDirectEnquiryData.name}`, 'info');
+    }
+  }, [initialDirectEnquiryData]);
 
   useEffect(() => {
     const fetchPackages = async () => {
@@ -306,13 +367,23 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
           <ArrowLeft size={20} />
         </button>
         <div>
-          <h2 className="page-title">{initialLeadData ? 'Convert Lead to Admission' : 'Add New Student'}</h2>
-          <p className="page-subtitle">{initialLeadData ? 'Review pre-filled candidate details and assign package / batch to finalize admission.' : 'Register a new student and enroll them in a batch.'}</p>
+          <h2 className="page-title">
+            {initialLeadData
+              ? 'Convert School Lead to Admission'
+              : initialDirectEnquiryData
+              ? 'Convert Direct Enquiry to Admission'
+              : 'Add New Student'}
+          </h2>
+          <p className="page-subtitle">
+            {initialLeadData || initialDirectEnquiryData
+              ? 'Review pre-filled candidate details and assign package / batch to finalize admission.'
+              : 'Register a new student and enroll them in a batch.'}
+          </p>
         </div>
       </div>
 
       {initialLeadData && (
-        <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.15))', border: '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '12px', padding: '14px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.15))', border: '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '12px', padding: '14px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <span style={{ fontSize: '14px', fontWeight: 600, color: '#34d399', display: 'block' }}>
               🎓 Converting School Lead to Regular Admission
@@ -323,6 +394,22 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
           </div>
           <span style={{ fontSize: '12px', background: 'rgba(52, 211, 153, 0.2)', color: '#34d399', padding: '4px 10px', borderRadius: '12px', fontWeight: 600 }}>
             Lead #{initialLeadData.id}
+          </span>
+        </div>
+      )}
+
+      {initialDirectEnquiryData && (
+        <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15), rgba(56, 189, 248, 0.15))', border: '1px solid rgba(52, 211, 153, 0.3)', borderRadius: '12px', padding: '14px 20px', marginBottom: '24px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <span style={{ fontSize: '14px', fontWeight: 600, color: '#34d399', display: 'block' }}>
+              🎓 Converting Direct Enquiry to Regular Admission
+            </span>
+            <span style={{ fontSize: '13px', color: 'var(--text-secondary)' }}>
+              Visitor: <strong>{initialDirectEnquiryData.name}</strong> • Interested: <strong>{initialDirectEnquiryData.interested_course || 'N/A'}</strong> • Mobile: <strong>{initialDirectEnquiryData.mobile}</strong>
+            </span>
+          </div>
+          <span style={{ fontSize: '12px', background: 'rgba(52, 211, 153, 0.2)', color: '#34d399', padding: '4px 10px', borderRadius: '12px', fontWeight: 600 }}>
+            {initialDirectEnquiryData.enquiry_code}
           </span>
         </div>
       )}
@@ -349,7 +436,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Personal Details</h3>
             </div>
             
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label>First Name <span style={{color: 'red'}}>*</span></label>
                 <input type="text" className="glass-input" name="first_name" required value={formData.first_name} onChange={handleChange} />
@@ -388,7 +475,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
                 </select>
               </div>
               {(formData.status === 'Transfer' || formData.status === 'Dropout') && (
-                <div className="form-group" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                <div className="form-group responsive-grid-2" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)' }}>
                   <div className="form-group" style={{ margin: 0, gridColumn: formData.status === 'Dropout' ? '1 / -1' : 'auto' }}>
                     <label>Reason for {formData.status === 'Transfer' ? 'Transfer' : 'Dropout'}</label>
                     <input type="text" className="glass-input" name="status_reason" value={formData.status_reason} onChange={handleChange} placeholder="e.g. Relocating to another city" />
@@ -443,7 +530,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               </select>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               {(formData.category === 'School' || formData.category === 'College') && (
                 <>
                   <div className="form-group">
@@ -479,7 +566,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Enrollment Configuration</h3>
             </div>
             
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+            <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
               <div className="form-group">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <label style={{ margin: 0 }}>Select Package / Course</label>
@@ -536,7 +623,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-3">
               <div className="form-group">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <label style={{ margin: 0 }}>Select Offer</label>
@@ -576,7 +663,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               </div>
 
               {/* Discount Configuration */}
-              <div style={{ display: 'flex', gap: '16px', marginBottom: '20px' }}>
+              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
                 <div className="form-group" style={{ flex: 1 }}>
                   <label>Manual Discount (₹)</label>
                   <input type="number" className="glass-input" name="manual_discount" value={formData.manual_discount} onChange={handleChange} placeholder="0" min="0" />
@@ -599,7 +686,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               </div>
 
               {/* Mini Receipt Ledger */}
-              <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
+              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
                 <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
                   <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
@@ -615,7 +702,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               </div>
 
               {/* Payment Entry Form */}
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+              <div className="responsive-grid-4">
                 <div className="form-group">
                   <label>Initial Payment (₹)</label>
                   <input type="number" className="glass-input" style={{ borderColor: 'rgba(16, 185, 129, 0.4)' }} name="initial_payment_amount" value={formData.initial_payment_amount} onChange={handleChange} placeholder="0" min="0" max={netPayable} />
@@ -645,7 +732,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
                 return (
                   <div style={{ marginTop: '20px', padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: '8px' }}>
                     <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '12px', fontWeight: '600' }}>TAX BREAKDOWN (Reverse calculated from ₹{formData.initial_payment_amount})</div>
-                    <div style={{ display: 'flex', gap: '24px' }}>
+                    <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap' }}>
                       <div>
                         <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
                         <div style={{ fontSize: '16px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseFee.toLocaleString('en-IN')}</div>
@@ -672,7 +759,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Parents & Guardian Details</h3>
             </div>
             
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label>Father's Name</label>
                 <input type="text" className="glass-input" name="father_name" value={formData.father_name} onChange={handleChange} />
@@ -696,7 +783,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
               <MapPin size={20} />
               <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Addresses</h3>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label>Temporary Address</label>
                 <textarea className="glass-input" name="temp_address" rows={3} value={formData.temp_address} onChange={handleChange}></textarea>
@@ -767,7 +854,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({ onBack, onAddPa
                         <Trash2 size={16} />
                       </button>
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                    <div className="responsive-grid-3" style={{ gap: '12px' }}>
                       <input type="text" className="glass-input" placeholder="Sibling Name" value={sib.sibling_name} onChange={(e) => updateSibling(idx, 'sibling_name', e.target.value)} />
                       <input type="text" className="glass-input" placeholder="Relationship (e.g. Brother)" value={sib.relationship || ''} onChange={(e) => updateSibling(idx, 'relationship', e.target.value)} />
                       <select className="glass-input" value={sib.category} onChange={(e) => updateSibling(idx, 'category', e.target.value)}>

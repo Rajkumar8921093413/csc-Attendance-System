@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Upload, Download, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { studentLeadService } from '../services/studentLeadService';
 import { STUDENT_LEAD_CLASS_OPTIONS } from '../constants/studentLeadClasses';
@@ -70,20 +71,19 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div 
       className="modal-overlay" 
       style={{ 
         position: 'fixed', 
-        top: 0, 
-        left: 0, 
-        width: '100vw', 
-        height: '100vh', 
-        zIndex: 2000, 
+        inset: 0, 
+        width: '100%', 
+        height: '100%', 
+        zIndex: 3000, 
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'center', 
-        backdropFilter: 'blur(8px)', 
+        backdropFilter: 'blur(10px)', 
         backgroundColor: 'var(--bg-modal-overlay)' 
       }}
     >
@@ -227,7 +227,8 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

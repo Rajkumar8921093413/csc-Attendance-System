@@ -132,10 +132,10 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
   }
 
   return (
-    <div style={{ padding: '32px', animation: 'fadeIn 0.5s ease-out' }}>
+    <div style={{ padding: '4px 0 32px 0', animation: 'fadeIn 0.5s ease-out' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' }}>
         <div>
           <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0', color: 'var(--text-primary)' }}>Expenses Management</h1>
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>Track outbound funds, bills, and operational costs.</p>

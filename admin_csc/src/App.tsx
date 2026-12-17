@@ -37,13 +37,14 @@ import ReportsTab from './components/ReportsTab';
 
 import StudentAddEditPage from './components/StudentAddEditPage';
 import StudentLeadsTab from './components/StudentLeadsTab';
+import DirectEnquiriesTab from './components/DirectEnquiriesTab';
 import NotificationsTab from './components/NotificationsTab';
 import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 import InstallPwaModal from './components/InstallPwaModal';
 
 // Types
-import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead } from './types';
+import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead, DirectEnquiry } from './types';
 import { apiFetch } from './utils/api';
 
 function App() {
@@ -53,7 +54,9 @@ function App() {
   });
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const [selectedLeadForAdmission, setSelectedLeadForAdmission] = useState<StudentLead | null>(null);
+  const [selectedDirectEnquiryForAdmission, setSelectedDirectEnquiryForAdmission] = useState<DirectEnquiry | null>(null);
   const [leadsCount, setLeadsCount] = useState<number>(0);
+  const [directEnquiriesCount, setDirectEnquiriesCount] = useState<number>(0);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
   const [geminiAiActive, setGeminiAiActive] = useState<boolean>(true);
   const [biometricActive, setBiometricActive] = useState<boolean>(false);
@@ -109,19 +112,25 @@ function App() {
 
   useEffect(() => {
     if (isLoggedIn) {
-      const fetchLeadsCount = async () => {
+      const fetchLeadBadges = async () => {
         try {
           const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-          const res = await apiFetch(`${API_BASE}/api/student-leads?per_page=1`);
-          const data = await res.json();
-          if (data.success && data.stats) {
-            setLeadsCount(data.stats.total - (data.stats.admitted || 0));
+          const [schoolRes, directRes] = await Promise.all([
+            apiFetch(`${API_BASE}/api/student-leads?per_page=1`),
+            apiFetch(`${API_BASE}/api/direct-enquiries?per_page=1`),
+          ]);
+          const [schoolData, directData] = await Promise.all([schoolRes.json(), directRes.json()]);
+          if (schoolData.success && schoolData.stats) {
+            setLeadsCount(schoolData.stats.total - (schoolData.stats.admitted || 0));
+          }
+          if (directData.success && directData.stats) {
+            setDirectEnquiriesCount(directData.stats.total - (directData.stats.admitted || 0));
           }
         } catch (err) {
           // ignore background count fetch failure
         }
       };
-      fetchLeadsCount();
+      fetchLeadBadges();
     }
   }, [isLoggedIn, activeTab]);
   
@@ -738,6 +747,7 @@ function App() {
             setActiveTab={setActiveTab} 
             studentsCount={students.length} 
             leadsCount={leadsCount}
+            directEnquiriesCount={directEnquiriesCount}
             staffCount={staff.length} 
             currentUser={currentUser} 
             onLogout={handleLogout} 
@@ -782,10 +792,24 @@ function App() {
                 <StudentLeadsTab 
                   currentUser={currentUser}
                   onConvertToAdmission={(lead) => {
+                    setSelectedDirectEnquiryForAdmission(null);
                     setSelectedLeadForAdmission(lead);
                     setActiveTab('student_add');
                   }}
                   showToast={(msg, type) => triggerToast(msg, type || 'success')}
+                />
+              )}
+
+              {activeTab === 'direct_enquiries' && (
+                <DirectEnquiriesTab
+                  packages={packages}
+                  checkPermission={checkPermission}
+                  onConvertToAdmission={(enquiry) => {
+                    setSelectedLeadForAdmission(null);
+                    setSelectedDirectEnquiryForAdmission(enquiry);
+                    setActiveTab('student_add');
+                  }}
+                  triggerToast={(msg, type) => triggerToast(msg, type === 'error' ? 'warning' : (type || 'info'))}
                 />
               )}
 
@@ -955,11 +979,14 @@ function App() {
                 <StudentAddEditPage 
                   onBack={() => {
                     const fromLead = !!selectedLeadForAdmission;
+                    const fromEnquiry = !!selectedDirectEnquiryForAdmission;
                     setSelectedLeadForAdmission(null);
-                    setActiveTab(fromLead ? 'student_leads' : 'students');
+                    setSelectedDirectEnquiryForAdmission(null);
+                    setActiveTab(fromEnquiry ? 'direct_enquiries' : (fromLead ? 'student_leads' : 'students'));
                     loadStudents(1, true); // Refresh list
                   }}
                   initialLeadData={selectedLeadForAdmission}
+                  initialDirectEnquiryData={selectedDirectEnquiryForAdmission}
                   onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                 />
               )}

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\StudentLead;
 use App\Models\StudentLeadSibling;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -123,18 +124,28 @@ class StudentLeadController extends Controller
             $query->orderBy('id', 'desc');
         }
 
-        // Summary Counts (for header stat cards)
+        // Summary Counts (single aggregate query for performance)
+        $agg = StudentLead::selectRaw("
+            COUNT(*) as total,
+            SUM(CASE WHEN lead_status = 'New' THEN 1 ELSE 0 END) as new_count,
+            SUM(CASE WHEN lead_status = 'Follow_up' THEN 1 ELSE 0 END) as follow_up_count,
+            SUM(CASE WHEN lead_status = 'Interested' THEN 1 ELSE 0 END) as interested_count,
+            SUM(CASE WHEN lead_status = 'Admitted' THEN 1 ELSE 0 END) as admitted_count,
+            SUM(CASE WHEN lead_status = 'Dropped' THEN 1 ELSE 0 END) as dropped_count,
+            COUNT(DISTINCT NULLIF(school_name, '')) as schools_count
+        ")->first();
+
         $stats = [
-            'total' => StudentLead::count(),
-            'new' => StudentLead::where('lead_status', 'New')->count(),
-            'follow_up' => StudentLead::where('lead_status', 'Follow_up')->count(),
-            'interested' => StudentLead::where('lead_status', 'Interested')->count(),
-            'admitted' => StudentLead::where('lead_status', 'Admitted')->count(),
-            'dropped' => StudentLead::where('lead_status', 'Dropped')->count(),
-            'schools_count' => StudentLead::whereNotNull('school_name')->distinct('school_name')->count('school_name'),
+            'total' => (int) ($agg->total ?? 0),
+            'new' => (int) ($agg->new_count ?? 0),
+            'follow_up' => (int) ($agg->follow_up_count ?? 0),
+            'interested' => (int) ($agg->interested_count ?? 0),
+            'admitted' => (int) ($agg->admitted_count ?? 0),
+            'dropped' => (int) ($agg->dropped_count ?? 0),
+            'schools_count' => (int) ($agg->schools_count ?? 0),
         ];
 
-        $perPage = (int) $request->input('per_page', 20);
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 5000);
         $leads = $query->paginate($perPage);
 
         return response()->json([
@@ -180,65 +191,83 @@ class StudentLeadController extends Controller
             'siblings' => 'nullable', // JSON string or array
         ]);
 
-        try {
-            DB::beginTransaction();
+        $maxAttempts = 5;
+        $attempt = 0;
 
-            $normalizedStandard = StudentLead::normalizeStandard($validated['standard'] ?? null);
-            $admitCardNumber = StudentLead::generateAdmitCardNumber($normalizedStandard);
+        while ($attempt < $maxAttempts) {
+            $attempt++;
+            try {
+                DB::beginTransaction();
 
-            $lead = StudentLead::create([
-                'name' => $validated['name'],
-                'dob' => $validated['dob'] ?? null,
-                'gender' => $validated['gender'] ?? 'Male',
-                'school_name' => $validated['school_name'] ?? null,
-                'standard' => $normalizedStandard,
-                'admit_card_number' => $admitCardNumber,
-                'section' => $validated['section'] ?? null,
-                'father_guardian_name' => $validated['father_guardian_name'] ?? null,
-                'father_guardian_mobile' => $validated['father_guardian_mobile'] ?? null,
-                'residential_address' => $validated['residential_address'] ?? null,
-                'pincode' => $validated['pincode'] ?? null,
-                'student_mobile_number' => $validated['student_mobile_number'] ?? null,
-                'instagram_id' => $validated['instagram_id'] ?? null,
-                'lead_status' => $validated['lead_status'] ?? 'New',
-                'notes' => $validated['notes'] ?? null,
-            ]);
+                $normalizedStandard = StudentLead::normalizeStandard($validated['standard'] ?? null);
+                $admitCardNumber = StudentLead::generateAdmitCardNumber($normalizedStandard);
 
-            // Siblings handling
-            $siblings = $request->input('siblings');
-            if (is_string($siblings)) {
-                $siblings = json_decode($siblings, true);
-            }
+                $lead = StudentLead::create([
+                    'name' => $validated['name'],
+                    'dob' => $validated['dob'] ?? null,
+                    'gender' => $validated['gender'] ?? 'Male',
+                    'school_name' => $validated['school_name'] ?? null,
+                    'standard' => $normalizedStandard,
+                    'admit_card_number' => $admitCardNumber,
+                    'section' => $validated['section'] ?? null,
+                    'father_guardian_name' => $validated['father_guardian_name'] ?? null,
+                    'father_guardian_mobile' => $validated['father_guardian_mobile'] ?? null,
+                    'residential_address' => $validated['residential_address'] ?? null,
+                    'pincode' => $validated['pincode'] ?? null,
+                    'student_mobile_number' => $validated['student_mobile_number'] ?? null,
+                    'instagram_id' => $validated['instagram_id'] ?? null,
+                    'lead_status' => $validated['lead_status'] ?? 'New',
+                    'notes' => $validated['notes'] ?? null,
+                ]);
 
-            if (is_array($siblings)) {
-                foreach ($siblings as $sib) {
-                    if (!empty($sib['sibling_name'])) {
-                        StudentLeadSibling::create([
-                            'student_lead_id' => $lead->id,
-                            'sibling_name' => $sib['sibling_name'],
-                            'age' => !empty($sib['age']) ? (int) $sib['age'] : null,
-                            'sex' => $sib['sex'] ?? 'Male',
-                            'education_details' => $sib['education_details'] ?? null,
-                        ]);
+                // Siblings handling
+                $siblings = $request->input('siblings');
+                if (is_string($siblings)) {
+                    $siblings = json_decode($siblings, true);
+                }
+
+                if (is_array($siblings)) {
+                    foreach ($siblings as $sib) {
+                        if (!empty($sib['sibling_name'])) {
+                            StudentLeadSibling::create([
+                                'student_lead_id' => $lead->id,
+                                'sibling_name' => $sib['sibling_name'],
+                                'age' => !empty($sib['age']) ? (int) $sib['age'] : null,
+                                'sex' => $sib['sex'] ?? 'Male',
+                                'education_details' => $sib['education_details'] ?? null,
+                            ]);
+                        }
                     }
                 }
+
+                DB::commit();
+
+                return response()->json([
+                    'success' => true,
+                    'message' => 'Student lead created successfully',
+                    'lead' => $lead->load('siblings'),
+                ], 201);
+            } catch (QueryException $e) {
+                DB::rollBack();
+                if ($attempt < $maxAttempts && $this->isRetryableConcurrencyException($e)) {
+                    usleep(random_int(15000, 45000));
+                    continue;
+                }
+                Log::error('Failed to create student lead: ' . $e->getMessage());
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to create student lead',
+                    'error' => $e->getMessage(),
+                ], 500);
+            } catch (\Exception $e) {
+                DB::rollBack();
+                Log::error('Failed to create student lead: ' . $e->getMessage());
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Failed to create student lead',
+                    'error' => $e->getMessage(),
+                ], 500);
             }
-
-            DB::commit();
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Student lead created successfully',
-                'lead' => $lead->load('siblings'),
-            ], 201);
-        } catch (\Exception $e) {
-            DB::rollBack();
-            Log::error('Failed to create student lead: ' . $e->getMessage());
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to create student lead',
-                'error' => $e->getMessage(),
-            ], 500);
         }
     }
 
@@ -584,5 +613,17 @@ class StudentLeadController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Detect transient unique-key collision or deadlock during concurrent admit card generation.
+     */
+    private function isRetryableConcurrencyException(QueryException $e): bool
+    {
+        $sqlState = (string) ($e->errorInfo[0] ?? $e->getCode());
+        $driverCode = (int) ($e->errorInfo[1] ?? 0);
+
+        return in_array($sqlState, ['23000', '40001'], true)
+            || in_array($driverCode, [1062, 1213, 1205], true);
     }
 }

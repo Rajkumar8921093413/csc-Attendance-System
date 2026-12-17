@@ -160,7 +160,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
         </div>
 
         {/* Profile Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '24px', alignItems: 'start', marginBottom: '24px' }}>
+        <div className="responsive-sidebar-grid" style={{ marginBottom: '24px' }}>
           
           {/* LEFT PANEL - Profile summary */}
           <div className="glass-panel" style={{ padding: '32px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -230,7 +230,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                 <User size={16} style={{ color: 'var(--primary)' }} /> Professional Credentials & Info
               </h3>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '18px 24px' }}>
+              <div className="responsive-grid-2" style={{ gap: '18px 24px' }}>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   <span style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Qualification</span>
                   <span style={{ fontSize: '14px', color: 'var(--text-secondary)', fontWeight: '500', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -334,7 +334,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                       No active training batches assigned to this instructor.
                     </div>
                   ) : (
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
+                    <div className="responsive-grid-2">
                       {selectedStaff.batches.map((batch: any) => (
                         <div key={batch.id} className="glass-panel" style={{ padding: '16px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-glass)' }}>
                           <h4 style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>
@@ -442,13 +442,13 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
   // RENDER GRID LIST
   return (
     <div className="page-transition">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
         <div>
           <h1 className="page-title">Staff Management</h1>
           <p className="page-subtitle">Manage system users, instructors, and permission grants.</p>
         </div>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }}>
+          <div className="search-bar" style={{ margin: 0, flex: '1 1 220px', minWidth: '200px', maxWidth: '100%', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
             <Search size={18} style={{ color: 'var(--text-muted)' }} />
             <input 
               type="text" 
@@ -497,7 +497,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+        <div className="responsive-grid-3" style={{ gap: '20px', marginBottom: '24px' }}>
           {processedStaff.map((stf) => (
             <div className="glass-panel" key={stf.id} style={{ padding: '24px', position: 'relative', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '16px' }}>

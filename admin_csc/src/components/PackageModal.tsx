@@ -183,7 +183,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
           </div>
 
           {/* Pricing Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="form-group">
               <label className="form-label">Original Fee (₹) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
               <input 
@@ -225,7 +225,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
           </div>
 
           {/* Duration & Daily Hours Row */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+          <div className="responsive-grid-2">
             <div className="form-group">
                 <label className="form-label">Duration (Hours) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
                 <div className="input-wrapper" style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>

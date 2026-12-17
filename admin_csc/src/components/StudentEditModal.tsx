@@ -336,7 +336,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="responsive-grid-2">
                 <div className="form-group">
                   <label className="form-label">First Name *</label>
                   <input type="text" name="first_name" className="glass-input" value={formData.first_name} onChange={handleChange} required />
@@ -396,7 +396,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                   </div>
                 </div>
                 {(formData.status === 'Transfer' || formData.status === 'Dropout') && (
-                  <div className="form-group" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+                  <div className="form-group responsive-grid-2" style={{ gridColumn: '1 / -1', background: 'rgba(239, 68, 68, 0.05)', padding: '16px', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)' }}>
                     <div className="form-group" style={{ margin: 0, gridColumn: formData.status === 'Dropout' ? '1 / -1' : 'auto' }}>
                       <label className="form-label">Reason for {formData.status === 'Transfer' ? 'Transfer' : 'Dropout'}</label>
                       <input type="text" className="glass-input" name="status_reason" value={formData.status_reason} onChange={handleChange} placeholder="e.g. Relocating to another city" />
@@ -415,7 +415,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             {/* Category / Sub-Details */}
             <div>
               <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Educational / Professional Details</h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="responsive-grid-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
                   <select name="category" className="glass-input" value={formData.category} onChange={handleChange}>
@@ -458,7 +458,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             {/* Guardian & Address */}
             <div>
               <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Additional Information</h4>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+              <div className="responsive-grid-2">
                 <div className="form-group">
                   <label className="form-label">Father's Name</label>
                   <input type="text" name="father_name" className="glass-input" value={formData.father_name} onChange={handleChange} />
@@ -486,7 +486,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             <div>
               <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Enrollment Configuration</h4>
               
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+              <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
                 <div className="form-group">
                   <label className="form-label">Enrollment No (Staff 4-digits)</label>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -502,7 +502,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', marginBottom: '16px' }}>
+              <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
                 <div className="form-group">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                     <label className="form-label" style={{ margin: 0 }}>Enrolled Package</label>
@@ -620,7 +620,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 </div>
 
                 {/* Payment Entry Form */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '16px' }}>
+                <div className="responsive-grid-4">
                   <div className="form-group">
                     <label>Initial Payment (₹)</label>
                     <input type="number" className="glass-input" style={{ borderColor: 'rgba(16, 185, 129, 0.4)' }} name="initial_payment_amount" value={formData.initial_payment_amount} onChange={handleChange} placeholder="0" min="0" max={netPayable} />
@@ -681,7 +681,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                           <Trash2 size={16} />
                         </button>
                       </div>
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '12px' }}>
+                      <div className="responsive-grid-3" style={{ gap: '12px' }}>
                         <input type="text" className="glass-input" placeholder="Sibling Name" value={sib.sibling_name} onChange={(e) => updateSibling(idx, 'sibling_name', e.target.value)} />
                         <input type="text" className="glass-input" placeholder="Relationship (e.g. Brother)" value={sib.relationship || ''} onChange={(e) => updateSibling(idx, 'relationship', e.target.value)} />
                         <select className="glass-input" value={sib.category} onChange={(e) => updateSibling(idx, 'category', e.target.value)}>

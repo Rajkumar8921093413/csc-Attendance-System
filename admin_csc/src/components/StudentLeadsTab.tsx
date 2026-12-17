@@ -79,6 +79,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
   const [viewingLead, setViewingLead] = useState<StudentLead | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const hasSavedInModalRef = useRef(false);
 
   const handleColumnFilterChange = (key: keyof typeof columnFilters, value: string) => {
     setColumnFilters(prev => ({ ...prev, [key]: value }));
@@ -199,16 +200,54 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     return () => clearTimeout(timer);
   }, [search, selectedStandard, selectedStatus, columnFilters]);
 
-  const handleSaveLead = async (data: any) => {
+  const handleSaveLead = async (data: any): Promise<StudentLead> => {
     if (editingLead) {
-      await studentLeadService.updateLead(editingLead.id, data);
+      const updated = await studentLeadService.updateLead(editingLead.id, data);
+      setLeads(prev => prev.map(item => (item.id === updated.id ? updated : item)));
       if (showToast) showToast('Student lead updated successfully');
-    } else {
-      await studentLeadService.createLead(data);
-      if (showToast) showToast('Student lead created successfully');
+      fetchLeads(1, false);
+      fetchSchoolsAndStandards();
+      return updated;
     }
-    fetchLeads(1, false);
-    fetchSchoolsAndStandards();
+
+    const created = await studentLeadService.createLead(data);
+    hasSavedInModalRef.current = true;
+
+    // Instant local prepend & KPI update so 5+ concurrent users do not hammer DB on every entry
+    setLeads(prev => [created, ...prev.filter(item => item.id !== created.id)]);
+    setTotalLeads(prev => prev + 1);
+    setStats(prev => {
+      const statusKey = (created.lead_status || 'New').toLowerCase() as keyof LeadStats;
+      const nextStats: LeadStats = {
+        ...prev,
+        total: prev.total + 1,
+      };
+      if (statusKey in nextStats && statusKey !== 'total' && statusKey !== 'schools_count') {
+        nextStats[statusKey] = (nextStats[statusKey] as number) + 1;
+      }
+      return nextStats;
+    });
+
+    if (created.school_name) {
+      setSchoolsList(prev =>
+        prev.includes(created.school_name!) ? prev : [...prev, created.school_name!].sort()
+      );
+    }
+    if (created.standard) {
+      setStandardsList(prev =>
+        prev.includes(created.standard!) ? prev : [...prev, created.standard!].sort()
+      );
+    }
+
+    if (showToast) {
+      showToast(
+        created.admit_card_number
+          ? `Saved ${created.name} • Admit Card: ${created.admit_card_number}`
+          : `Saved ${created.name}`
+      );
+    }
+
+    return created;
   };
 
   const handleDeleteLead = async (id: number) => {
@@ -399,13 +438,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         </div>
       </div>
 
-      {/* COMPACT CLICKABLE KPI STRIP (Replaces duplicate Status Pills) */}
+      {/* COMPACT CLICKABLE KPI STRIP (Hidden cleanly while add/edit modal is open) */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
           gap: '12px',
           marginBottom: '18px',
+          visibility: isLeadModalOpen ? 'hidden' : 'visible',
         }}
       >
         {kpiCards.map(card => {
@@ -460,8 +500,15 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         })}
       </div>
 
-      {/* UNIFIED DATA TABLE CARD (Toolbar + Clean Single-Line Column Filters + Table + Pagination) */}
-      <div className="glass-panel" style={{ borderRadius: '14px', overflow: 'hidden' }}>
+      {/* UNIFIED DATA TABLE CARD (Hidden cleanly while add/edit modal is open) */}
+      <div
+        className="glass-panel"
+        style={{
+          borderRadius: '14px',
+          overflow: 'hidden',
+          visibility: isLeadModalOpen ? 'hidden' : 'visible',
+        }}
+      >
         {/* Sleek Single-Row Toolbar */}
         <div
           style={{
@@ -984,7 +1031,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       {/* CREATE / EDIT MODAL */}
       <StudentLeadModal
         isOpen={isLeadModalOpen}
-        onClose={() => setIsLeadModalOpen(false)}
+        onClose={() => {
+          setIsLeadModalOpen(false);
+          if (hasSavedInModalRef.current) {
+            hasSavedInModalRef.current = false;
+            fetchLeads(1, false);
+            fetchSchoolsAndStandards();
+          }
+        }}
         lead={editingLead}
         onSave={handleSaveLead}
         existingSchools={schoolsList}

@@ -87,7 +87,7 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '24px' }}>
+      <div className="responsive-main-side-grid">
         
         {/* Left Panel: Composer */}
         <div className="glass-panel" style={{ padding: '24px', position: 'relative', overflow: 'hidden' }}>

@@ -8,6 +8,7 @@ use App\Models\StudentDocument;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class StudentController extends Controller
 {
@@ -89,24 +90,32 @@ class StudentController extends Controller
             });
         }
 
-        // Dynamic Sorting
-        if ($request->has('sortField') && $request->has('sortOrder')) {
+        // Dynamic Sorting (safely whitelisted)
+        $sortOrder = strtolower((string) $request->input('sortOrder', 'desc')) === 'asc' ? 'asc' : 'desc';
+        if ($request->filled('sortField')) {
             $sortField = $request->sortField;
+            $allowedSorts = [
+                'id', 'first_name', 'last_name', 'student_code', 'mobile', 'email',
+                'gender', 'status', 'category', 'school_college_name', 'standard',
+                'enrollment_no', 'common_ent_no', 'dob', 'created_at'
+            ];
             if ($sortField === 'student_name') {
-                $query->orderBy('first_name', $request->sortOrder);
+                $query->orderBy('first_name', $sortOrder);
             } elseif ($sortField === 'package.package_name') {
-                $query->join('packages', 'students.package_id', '=', 'packages.id')
-                      ->orderBy('packages.package_name', $request->sortOrder)
+                $query->leftJoin('packages', 'students.package_id', '=', 'packages.id')
+                      ->orderBy('packages.package_name', $sortOrder)
                       ->select('students.*');
+            } elseif (in_array($sortField, $allowedSorts, true)) {
+                $query->orderBy($sortField, $sortOrder);
             } else {
-                $query->orderBy($sortField, $request->sortOrder);
+                $query->orderBy('id', 'desc');
             }
         } else {
             $query->orderBy('id', 'desc'); // Default sort
         }
 
         // Pagination
-        $perPage = $request->has('per_page') ? $request->per_page : 20;
+        $perPage = min(max((int) $request->input('per_page', 20), 1), 1000);
         $students = $query->paginate($perPage);
         
         return response()->json($students);
@@ -137,38 +146,63 @@ class StudentController extends Controller
      */
     public function store(Request $request)
     {
+        $validated = $request->validate([
+            'first_name' => 'required|string|max:255',
+            'last_name' => 'required|string|max:255',
+            'enrollment_no' => 'nullable|string|unique:students,enrollment_no',
+            'common_ent_no' => 'nullable|string|unique:students,common_ent_no',
+            'offer_id' => 'nullable|integer|exists:offers,id',
+            'gender' => 'required|string',
+            'dob' => 'required|date',
+            'email' => 'nullable|email',
+            'mobile' => 'required|string',
+            'category' => 'nullable|string',
+            'school_college_name' => 'nullable|string',
+            'standard' => 'nullable|string',
+            'company_name' => 'nullable|string',
+            'manager_name' => 'nullable|string',
+            'guardian_name' => 'nullable|string',
+            'guardian_occupation' => 'nullable|string',
+            'guardian_mobile' => 'nullable|string',
+            'father_name' => 'nullable|string',
+            'father_mobile' => 'nullable|string',
+            'temp_address' => 'nullable|string',
+            'perm_address' => 'nullable|string',
+            'remarks' => 'nullable|string',
+            'package_id' => 'nullable|integer|exists:packages,id',
+            'batch_ids' => 'nullable|string', // JSON string array of batch IDs
+            'status' => 'nullable|string',
+            'device_user_id' => 'nullable|string',
+            'lead_id' => 'nullable|integer|exists:student_leads,id',
+            'direct_enquiry_id' => 'nullable|integer|exists:direct_enquiries,id',
+        ]);
+
         try {
             DB::beginTransaction();
 
-            $validated = $request->validate([
-                'first_name' => 'required|string|max:255',
-                'last_name' => 'required|string|max:255',
-                'enrollment_no' => 'nullable|string|unique:students,enrollment_no',
-                'common_ent_no' => 'nullable|string|unique:students,common_ent_no',
-                'offer_id' => 'nullable|integer|exists:offers,id',
-                'gender' => 'required|string',
-                'dob' => 'required|date',
-                'email' => 'nullable|email',
-                'mobile' => 'required|string',
-                'category' => 'nullable|string',
-                'school_college_name' => 'nullable|string',
-                'standard' => 'nullable|string',
-                'company_name' => 'nullable|string',
-                'manager_name' => 'nullable|string',
-                'guardian_name' => 'nullable|string',
-                'guardian_occupation' => 'nullable|string',
-                'guardian_mobile' => 'nullable|string',
-                'father_name' => 'nullable|string',
-                'father_mobile' => 'nullable|string',
-                'temp_address' => 'nullable|string',
-                'perm_address' => 'nullable|string',
-                'remarks' => 'nullable|string',
-                'package_id' => 'nullable|integer|exists:packages,id',
-                'batch_ids' => 'nullable|string', // JSON string array of batch IDs
-                'status' => 'nullable|string',
-                'device_user_id' => 'nullable|string',
-                'lead_id' => 'nullable|integer',
-            ]);
+            $lead = null;
+            if (!empty($validated['lead_id'])) {
+                $lead = \App\Models\StudentLead::lockForUpdate()->find($validated['lead_id']);
+                if ($lead && !empty($lead->converted_student_id)) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => 'This school lead has already been converted to an enrolled student.',
+                        'errors' => ['lead_id' => ['Already converted to student ID #' . $lead->converted_student_id]]
+                    ], 422);
+                }
+            }
+
+            $directEnquiry = null;
+            if (!empty($validated['direct_enquiry_id'])) {
+                $directEnquiry = \App\Models\DirectEnquiry::lockForUpdate()->find($validated['direct_enquiry_id']);
+                if ($directEnquiry && !empty($directEnquiry->converted_student_id)) {
+                    DB::rollBack();
+                    return response()->json([
+                        'message' => 'This direct enquiry has already been converted to an enrolled student.',
+                        'errors' => ['direct_enquiry_id' => ['Already converted to student ID #' . $directEnquiry->converted_student_id]]
+                    ], 422);
+                }
+            }
 
             // Auto-generate student code [YY][MM][P][XXXX]
             $year = date('y');
@@ -203,8 +237,8 @@ class StudentController extends Controller
                 'photo' => $photoPath,
             ]);
             
-            // Remove batch_ids and lead_id from studentData since they are not columns in students table
-            unset($studentData['batch_ids'], $studentData['lead_id']);
+            // Remove non-student-table fields before Student::create()
+            unset($studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id']);
             
             $student = Student::create($studentData);
 
@@ -314,21 +348,30 @@ class StudentController extends Controller
                 }
             }
 
-            // If this student was converted from a student lead, mark the lead as Admitted
-            if ($request->filled('lead_id')) {
-                $lead = \App\Models\StudentLead::find($request->lead_id);
-                if ($lead) {
-                    $lead->update([
-                        'lead_status' => 'Admitted',
-                        'converted_student_id' => $student->id,
-                        'converted_at' => now(),
-                    ]);
-                }
+            // If this student was converted from a school lead, mark the lead as Admitted
+            if ($lead) {
+                $lead->update([
+                    'lead_status' => 'Admitted',
+                    'converted_student_id' => $student->id,
+                    'converted_at' => now(),
+                ]);
+            }
+
+            // If this student was converted from a direct enquiry, mark the enquiry as Admitted
+            if ($directEnquiry) {
+                $directEnquiry->update([
+                    'lead_status' => 'Admitted',
+                    'converted_student_id' => $student->id,
+                    'converted_at' => now(),
+                ]);
             }
 
             DB::commit();
             return response()->json($student->load(['package', 'batches', 'siblings', 'documents']), 201);
 
+        } catch (ValidationException $e) {
+            DB::rollBack();
+            throw $e;
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);

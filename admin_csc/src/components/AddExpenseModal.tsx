@@ -123,8 +123,8 @@ const AddExpenseModal: React.FC<ExpenseModalProps> = ({
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ padding: '32px' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '20px' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '24px' }}>
+          <div className="responsive-grid-2" style={{ gap: '20px', marginBottom: '20px' }}>
             
             {/* Category */}
             <div>

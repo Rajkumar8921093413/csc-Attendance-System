@@ -52,7 +52,7 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '24px', marginBottom: '24px' }}>
+      <div className="responsive-grid-2" style={{ gap: '24px', marginBottom: '24px' }}>
         
         {/* Academic Details Card */}
         <div className="glass-panel" style={{ padding: '24px' }}>
@@ -91,7 +91,7 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
           </h3>
           
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2" style={{ gap: '16px' }}>
               <div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '4px' }}>Start Date</div>
                 <div style={{ fontSize: '15px', color: 'var(--text-primary)', fontWeight: '500' }}>
@@ -138,7 +138,7 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
             No students have been assigned to this batch yet.
           </div>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: '16px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
             {batch.students.map((student: any) => (
               <div key={student.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '10px' }}>
                 <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: '700', fontSize: '14px' }}>

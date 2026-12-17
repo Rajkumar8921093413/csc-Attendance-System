@@ -327,7 +327,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 <Building2 size={24} color="var(--primary)" /> Basic Information
               </h3>
               
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px', marginBottom: '32px' }}>
+              <div className="responsive-grid-1-2" style={{ marginBottom: '32px' }}>
                 {/* Logo Upload Zone */}
                 <div>
                   <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Institute Logo</label>
@@ -357,7 +357,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
                 
                 {/* Form Fields */}
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+                <div className="responsive-grid-2" style={{ gap: '20px' }}>
                   <div style={{ gridColumn: 'span 2' }}>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Institute Name</label>
                     <div style={{ position: 'relative' }}>
@@ -686,7 +686,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                   
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {/* Table Header Row */}
-                    <div style={{ display: 'grid', gridTemplateColumns: '80px 100px 1fr 1fr', gap: '16px', padding: '0 12px', fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
+                    <div className="responsive-schedule-row responsive-schedule-header" style={{ padding: '0 12px', fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>
                       <div>Day</div>
                       <div>Status</div>
                       <div>Opening Time</div>
@@ -697,11 +697,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     {timetable.map((day) => (
                       <div 
                         key={day.id} 
+                        className="responsive-schedule-row"
                         style={{ 
-                          display: 'grid', 
-                          gridTemplateColumns: '80px 100px 1fr 1fr', 
-                          gap: '16px', 
-                          alignItems: 'center',
                           padding: '12px',
                           borderRadius: '12px',
                           background: day.isClosed ? 'var(--border-glass)' : 'rgba(245, 158, 11, 0.05)',
@@ -831,8 +828,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
               <div>
                 <h4 style={{ margin: '0 0 16px 0', fontSize: '16px', color: 'var(--text-secondary)' }}>Recent Backups</h4>
-                <div style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '12px', overflow: 'hidden' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+                <div className="table-responsive-wrapper" style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '12px' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '480px' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
                         <th style={{ padding: '12px 16px', fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Date & Time</th>

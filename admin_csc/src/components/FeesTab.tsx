@@ -117,8 +117,8 @@ const FeesTab: React.FC = () => {
 
 
   return (
-    <div style={{ padding: '32px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '32px' }}>
+    <div style={{ padding: '4px 0 32px 0' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' }}>
         <div>
           <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0', color: 'var(--text-primary)' }}>Fees Management</h1>
           <p style={{ color: 'var(--text-muted)', margin: 0 }}>Track student fee ledgers and collect payments.</p>
@@ -224,7 +224,8 @@ const FeesTab: React.FC = () => {
 
       {/* Table */}
       <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+        <div className="table-responsive-wrapper">
+          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '820px' }}>
           <thead>
             <tr style={{ borderBottom: '1px solid var(--border-glass)', backgroundColor: 'rgba(255, 255, 255, 0.02)' }}>
               <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Date</th>
@@ -313,6 +314,7 @@ const FeesTab: React.FC = () => {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {selectedFee && (

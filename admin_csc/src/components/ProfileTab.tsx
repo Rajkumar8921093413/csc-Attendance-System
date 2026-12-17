@@ -80,7 +80,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ currentUser, triggerToast }) =>
         </div>
       </div>
       
-      <div style={{ display: 'grid', gridTemplateColumns: '320px 1fr', gap: '32px', alignItems: 'start' }}>
+      <div className="responsive-sidebar-grid" style={{ gap: '32px' }}>
         
         {/* Left Column: Profile Card */}
         <div className="glass-panel" style={{ 
@@ -190,7 +190,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ currentUser, triggerToast }) =>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px' }}>
+              <div className="responsive-grid-2" style={{ gap: '20px' }}>
                 <div className="form-group">
                   <label style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '8px', display: 'block' }}>New Password</label>
                   <div style={{ position: 'relative' }}>

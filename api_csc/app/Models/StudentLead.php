@@ -137,6 +137,9 @@ class StudentLead extends Model
         }
 
         $existingNumbers = self::where('admit_card_number', 'like', $prefix . '%')
+            ->orderByRaw('LENGTH(admit_card_number) DESC')
+            ->orderByDesc('admit_card_number')
+            ->limit(25)
             ->lockForUpdate()
             ->pluck('admit_card_number');
 

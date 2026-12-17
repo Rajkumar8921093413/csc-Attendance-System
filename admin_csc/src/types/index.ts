@@ -177,3 +177,70 @@ export interface LeadStats {
   schools_count: number;
 }
 
+export type DirectEnquiryStatus = 'New' | 'Follow_up' | 'Interested' | 'Admitted' | 'Dropped';
+
+export interface DirectEnquiry {
+  id: number;
+  enquiry_code: string;
+  enquiry_date?: string | null;
+  name: string;
+  dob?: string | null;
+  gender?: 'Male' | 'Female' | 'Other' | string | null;
+  mobile: string;
+  alternate_mobile?: string | null;
+  email?: string | null;
+  father_guardian_name?: string | null;
+  father_guardian_mobile?: string | null;
+  address?: string | null;
+  pincode?: string | null;
+  area_city?: string | null;
+  category: string;
+  qualification_institution?: string | null;
+  standard_course?: string | null;
+  interested_course?: string | null;
+  interested_package_id?: number | null;
+  preferred_timing?: string | null;
+  enquiry_source: string;
+  referred_by?: string | null;
+  handled_by?: string | null;
+  lead_status: DirectEnquiryStatus;
+  next_follow_up_date?: string | null;
+  notes?: string | null;
+  converted_student_id?: number | null;
+  converted_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  converted_student?: any;
+  interested_package?: PackageItem | null;
+}
+
+export interface DirectEnquiryStats {
+  total: number;
+  new: number;
+  follow_up: number;
+  interested: number;
+  admitted: number;
+  dropped: number;
+  today_followups: number;
+}
+
+export interface DirectEnquiryFilters {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  enquiry_code?: string;
+  name?: string;
+  mobile?: string;
+  category?: string;
+  interested_course?: string;
+  enquiry_source?: string;
+  lead_status?: string;
+  area_city?: string;
+  handled_by?: string;
+  enquiry_date_from?: string;
+  enquiry_date_to?: string;
+  follow_up_filter?: string;
+  sortField?: string;
+  sortOrder?: 'asc' | 'desc';
+}
+

@@ -145,7 +145,7 @@ const OfferModal: React.FC<OfferModalProps> = ({ show, editingOffer, onClose, on
               <input type="text" className="glass-input" name="offer_name" required value={formData.offer_name} onChange={handleChange} placeholder="e.g. Diwali Special" />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-3">
               <div className="form-group" style={{ margin: 0 }}>
                 <label>From Date <span style={{color: 'red'}}>*</span></label>
                 <input type="date" className="glass-input" name="from_date" required value={formData.from_date} onChange={handleChange} />
@@ -193,7 +193,7 @@ const OfferModal: React.FC<OfferModalProps> = ({ show, editingOffer, onClose, on
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                     {formData.merit_brackets.map((bracket, index) => (
-                      <div key={index} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '12px', alignItems: 'center', background: 'var(--bg-card-hover)', border: '1px solid var(--border-glass)', padding: '12px', borderRadius: '8px' }}>
+                      <div key={index} className="responsive-merit-row" style={{ background: 'var(--bg-card-hover)', border: '1px solid var(--border-glass)', padding: '12px', borderRadius: '8px' }}>
                         <div style={{ minWidth: 0 }}>
                           <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '4px' }}>From Mark</div>
                           <input type="number" required className="glass-input" placeholder="e.g. 400" value={bracket.from_mark} onChange={(e) => updateBracket(index, 'from_mark', e.target.value)} style={{ padding: '8px', width: '100%', minWidth: 0 }} />

@@ -204,7 +204,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Academic Email *</label>
               <input 
@@ -230,7 +230,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Gender *</label>
               <select 
@@ -256,7 +256,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Department *</label>
               <input 
@@ -282,7 +282,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Qualification *</label>
               <input 
@@ -307,7 +307,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Salary (Monthly INR) *</label>
               <input 
@@ -331,7 +331,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Shift Start Time <span style={{ color: 'var(--accent-pink)' }}>*</span></label>
               <input 

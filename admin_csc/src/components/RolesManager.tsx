@@ -180,7 +180,8 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
             </button>
           </div>
           <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+            <div className="table-responsive-wrapper">
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '480px' }}>
               <thead>
                 <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
                   <th style={{ padding: '16px', textAlign: 'left', color: 'var(--text-muted)' }}>Role Name</th>
@@ -218,6 +219,7 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
                 ))}
               </tbody>
             </table>
+            </div>
           </div>
         </>
       ) : (

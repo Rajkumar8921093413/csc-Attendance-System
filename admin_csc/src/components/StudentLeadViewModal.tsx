@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { X, School, User, Phone, Users, GraduationCap, Edit3, FileText, CheckCircle } from 'lucide-react';
 import type { StudentLead } from '../types';
 
@@ -39,20 +40,19 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
     }
   };
 
-  return (
+  return createPortal(
     <div 
       className="modal-overlay" 
       style={{ 
         position: 'fixed', 
-        top: 0, 
-        left: 0, 
-        width: '100vw', 
-        height: '100vh', 
-        zIndex: 2000, 
+        inset: 0, 
+        width: '100%', 
+        height: '100%', 
+        zIndex: 3000, 
         display: 'flex', 
         alignItems: 'center', 
         justifyContent: 'center', 
-        backdropFilter: 'blur(8px)', 
+        backdropFilter: 'blur(10px)', 
         backgroundColor: 'var(--bg-modal-overlay)',
         padding: '20px'
       }}
@@ -103,59 +103,59 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         </div>
 
         {/* Content Grid */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px', marginBottom: '20px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: '16px', marginBottom: '20px', minWidth: 0 }}>
           {/* Card 1: Student Details */}
-          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px', minWidth: 0 }}>
             <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <User size={14} /> Student Profile
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Gender:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.gender || 'Not Specified'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.gender || 'Not Specified'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Date of Birth:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.dob ? lead.dob.split('T')[0] : '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.dob ? lead.dob.split('T')[0] : '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Student Mobile:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.student_mobile_number || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.student_mobile_number || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Instagram ID:</span>
-                <span style={{ color: '#e879f9', fontWeight: 500 }}>{lead.instagram_id || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: '#e879f9', fontWeight: 500 }}>{lead.instagram_id || '—'}</span>
               </div>
             </div>
           </div>
 
           {/* Card 2: Academic & School Details */}
-          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px', minWidth: 0 }}>
             <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <School size={14} /> Academic Details
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>School Name:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500, textAlign: 'right', maxWidth: '200px' }}>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500, textAlign: 'right' }}>
                   {lead.school_name || '—'}
                 </span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Admit Card No:</span>
-                <span style={{ color: lead.admit_card_number ? '#38bdf8' : 'var(--text-muted)', fontWeight: 700 }}>{lead.admit_card_number || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: lead.admit_card_number ? '#38bdf8' : 'var(--text-muted)', fontWeight: 700 }}>{lead.admit_card_number || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Standard / Class:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.standard || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.standard || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Section:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.section || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.section || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Registered On:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>
                   {lead.created_at ? new Date(lead.created_at).toLocaleDateString() : '—'}
                 </span>
               </div>
@@ -163,26 +163,26 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
 
           {/* Card 3: Parent & Contact Details */}
-          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px', minWidth: 0 }}>
             <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Phone size={14} /> Parent / Guardian & Address
             </h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '13px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Father / Guardian:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.father_guardian_name || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.father_guardian_name || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Parent Mobile:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.father_guardian_mobile || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.father_guardian_mobile || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Pincode:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.pincode || '—'}</span>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500 }}>{lead.pincode || '—'}</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '6px 12px' }}>
                 <span style={{ color: 'var(--text-secondary)' }}>Address:</span>
-                <span style={{ color: 'var(--text-primary)', fontWeight: 500, textAlign: 'right', maxWidth: '200px' }}>
+                <span className="text-wrap-safe" style={{ color: 'var(--text-primary)', fontWeight: 500, textAlign: 'right' }}>
                   {lead.residential_address || '—'}
                 </span>
               </div>
@@ -190,11 +190,11 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
 
           {/* Card 4: Notes & Conversion Info */}
-          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px' }}>
+          <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '12px', padding: '16px', minWidth: 0 }}>
             <h4 style={{ fontSize: '13px', color: 'var(--primary)', margin: '0 0 12px 0', textTransform: 'uppercase', letterSpacing: '0.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
               <FileText size={14} /> Notes & Follow-up
             </h4>
-            <div style={{ fontSize: '13px', color: 'var(--text-primary)', minHeight: '60px' }}>
+            <div style={{ fontSize: '13px', color: 'var(--text-primary)', minHeight: '60px', overflowWrap: 'anywhere', wordBreak: 'break-word' }}>
               {lead.notes || <span style={{ color: 'var(--text-muted)' }}>No follow-up notes recorded.</span>}
             </div>
             {isAdmitted && (
@@ -215,8 +215,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
               No sibling records registered for this student.
             </div>
           ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left' }}>
+            <div className="table-responsive-wrapper">
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', textAlign: 'left', minWidth: '480px' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-secondary)' }}>
                     <th style={{ padding: '8px' }}>Sibling Name</th>
@@ -241,11 +241,11 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
         </div>
 
         {/* Footer Actions */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-glass)', paddingTop: '16px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', borderTop: '1px solid var(--border-glass)', paddingTop: '16px' }}>
           <button type="button" onClick={onClose} className="tab-button">
             Close
           </button>
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
             <button
               type="button"
               onClick={() => {
@@ -280,7 +280,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

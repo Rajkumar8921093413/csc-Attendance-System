@@ -98,7 +98,7 @@ const CourseModal: React.FC<CourseModalProps> = ({
             />
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Duration *</label>
               <input 
@@ -112,7 +112,7 @@ const CourseModal: React.FC<CourseModalProps> = ({
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
               <label className="login-label">Daily Hours (Hours/Day) *</label>
               <input 

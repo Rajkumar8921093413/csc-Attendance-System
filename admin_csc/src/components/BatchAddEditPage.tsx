@@ -226,7 +226,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px' }}>
+      <div className="responsive-grid-2-1">
         
         {/* Left Column: Form Details */}
         <div className="glass-panel" style={{ padding: '24px' }}>
@@ -238,7 +238,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               <input type="text" name="batch_name" className="glass-input" value={formData.batch_name} onChange={handleChange} required placeholder="e.g. JAVA-MORN-B1" />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label className="form-label">Course *</label>
                 <SearchableSelect
@@ -299,7 +299,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label className="form-label">Start Date *</label>
                 <input type="date" name="start_date" className="glass-input" value={formData.start_date} onChange={handleChange} required />
@@ -310,7 +310,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-2">
               <div className="form-group">
                 <label className="form-label">Start Time *</label>
                 <input type="time" name="start_time" className="glass-input" value={formData.start_time} onChange={handleChange} required />
@@ -321,7 +321,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               </div>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '16px' }}>
+            <div className="responsive-grid-3">
               <div className="form-group">
                 <label className="form-label">Room / Lab Name</label>
                 <input type="text" name="room_name" className="glass-input" value={formData.room_name} onChange={handleChange} placeholder="e.g. Lab 1" />
@@ -438,7 +438,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                                   <strong style={{ color: 'var(--text-primary)' }}>{batch.batch_name}</strong>
                                   <span style={{ color: batch.status === 'Active' ? 'var(--success)' : 'var(--primary)', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }}>{batch.status}</span>
                                </div>
-                               <div style={{ color: 'var(--text-muted)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px' }}>
+                               <div className="responsive-grid-2" style={{ color: 'var(--text-muted)', gap: '4px' }}>
                                  <div>📅 {batch.start_date ? new Date(batch.start_date).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : ''} - {batch.end_date ? new Date(batch.end_date).toLocaleDateString(undefined, {month:'short', day:'numeric'}) : 'Ongoing'}</div>
                                  <div>⏰ {batch.start_time && batch.start_time.substring(0,5)} - {batch.end_time && batch.end_time.substring(0,5)}</div>
                                  <div style={{ gridColumn: 'span 2' }}>👨‍🏫 Trainer: {batch.trainer?.name || 'Unassigned'}</div>

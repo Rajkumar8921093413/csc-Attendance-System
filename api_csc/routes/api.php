@@ -70,6 +70,17 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/{id}', [\App\Http\Controllers\StudentLeadController::class, 'destroy'])->middleware('check.permission:students,delete');
     });
 
+    // Direct Enquiry Leads (Walk-in / Phone / WhatsApp / Referral)
+    Route::prefix('direct-enquiries')->group(function() {
+        Route::get('/meta', [\App\Http\Controllers\DirectEnquiryController::class, 'meta'])->middleware('check.permission:students,view');
+        Route::post('/import-bulk', [\App\Http\Controllers\DirectEnquiryController::class, 'importBulk'])->middleware('check.permission:students,add');
+        Route::get('/', [\App\Http\Controllers\DirectEnquiryController::class, 'index'])->middleware('check.permission:students,view');
+        Route::post('/', [\App\Http\Controllers\DirectEnquiryController::class, 'store'])->middleware('check.permission:students,add');
+        Route::get('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'show'])->middleware('check.permission:students,view');
+        Route::put('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'update'])->middleware('check.permission:students,edit');
+        Route::delete('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'destroy'])->middleware('check.permission:students,delete');
+    });
+
     // Courses
     Route::prefix('courses')->group(function() {
         Route::get('/list', [CourseController::class, 'list']); // General lookup might be needed anywhere

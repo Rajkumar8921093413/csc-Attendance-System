@@ -88,7 +88,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       </div>
 
       {/* STATS CARDS */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px', marginBottom: '24px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '20px', marginBottom: '24px' }}>
         <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
           <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
             <BookOpen size={24} />
@@ -212,7 +212,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
               No courses found matching your search.
             </div>
           ) : viewMode === 'grid' ? (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '20px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '20px' }}>
               {filteredCourses.map(course => (
                 <div className="glass-panel" key={course.id} style={{ padding: '24px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
@@ -256,7 +256,8 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
             </div>
           ) : (
             <div className="glass-panel" style={{ overflow: 'hidden' }}>
-              <table className="glass-table">
+              <div className="table-responsive-wrapper">
+              <table className="glass-table" style={{ minWidth: '720px' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '50px' }}>S.No</th>
@@ -318,6 +319,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
         </>

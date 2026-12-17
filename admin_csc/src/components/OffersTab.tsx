@@ -155,7 +155,7 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
           </button>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 290px), 1fr))', gap: '24px' }}>
           {filteredOffers.map(offer => {
             const active = isOfferActive(offer.to_date);
             return (

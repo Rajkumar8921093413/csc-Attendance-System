@@ -100,7 +100,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '10px' }}>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
           <button className={`tab-button ${filterType === 'All' ? 'active' : ''}`} onClick={() => setFilterType('All')}>All Categories</button>
           <button className={`tab-button ${filterType === 'School' ? 'active' : ''}`} onClick={() => setFilterType('School')}>School</button>
           <button className={`tab-button ${filterType === 'College' ? 'active' : ''}`} onClick={() => setFilterType('College')}>College</button>
@@ -124,7 +124,8 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
         </div>
       ) : (
       <div className="glass-panel" style={{ overflow: 'hidden' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+        <div className="table-responsive-wrapper">
+          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '880px' }}>
           <thead>
             <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
               <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>S.No</th>
@@ -230,6 +231,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
             )}
           </tbody>
         </table>
+        </div>
       </div>
       )}
     </div>

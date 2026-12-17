@@ -1,0 +1,516 @@
+import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X, Save, User, BookOpen, MapPin, MessageSquare } from 'lucide-react';
+import { createDirectEnquiry, updateDirectEnquiry } from '../services/directEnquiryService';
+import type { DirectEnquiry, DirectEnquiryStatus, PackageItem } from '../types';
+
+interface DirectEnquiryModalProps {
+  isOpen: boolean;
+  onClose: () => void;
+  onSuccess: (msg: string) => void;
+  editingEnquiry?: DirectEnquiry | null;
+  packages?: PackageItem[];
+  triggerToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
+}
+
+const CATEGORIES = ['School', 'College', 'Employee', 'Job Seeker', 'Other'];
+const ENQUIRY_SOURCES = ['Walk-in', 'Phone Call', 'WhatsApp', 'Referral', 'Social Media', 'Website', 'Other'];
+const TIMINGS = ['Morning', 'Afternoon', 'Evening', 'Weekend', 'Flexible'];
+const STATUSES: DirectEnquiryStatus[] = ['New', 'Follow_up', 'Interested', 'Admitted', 'Dropped'];
+
+const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
+  isOpen,
+  onClose,
+  onSuccess,
+  editingEnquiry,
+  packages = [],
+  triggerToast,
+}) => {
+  const [name, setName] = useState('');
+  const [enquiryDate, setEnquiryDate] = useState('');
+  const [dob, setDob] = useState('');
+  const [gender, setGender] = useState('Male');
+  const [mobile, setMobile] = useState('');
+  const [alternateMobile, setAlternateMobile] = useState('');
+  const [email, setEmail] = useState('');
+  const [fatherGuardianName, setFatherGuardianName] = useState('');
+  const [fatherGuardianMobile, setFatherGuardianMobile] = useState('');
+  const [address, setAddress] = useState('');
+  const [pincode, setPincode] = useState('');
+  const [areaCity, setAreaCity] = useState('');
+  const [category, setCategory] = useState('School');
+  const [qualificationInstitution, setQualificationInstitution] = useState('');
+  const [standardCourse, setStandardCourse] = useState('');
+  const [interestedCourse, setInterestedCourse] = useState('');
+  const [interestedPackageId, setInterestedPackageId] = useState<string>('');
+  const [preferredTiming, setPreferredTiming] = useState('');
+  const [enquirySource, setEnquirySource] = useState('Walk-in');
+  const [referredBy, setReferredBy] = useState('');
+  const [handledBy, setHandledBy] = useState('');
+  const [leadStatus, setLeadStatus] = useState<DirectEnquiryStatus>('New');
+  const [nextFollowUpDate, setNextFollowUpDate] = useState('');
+  const [notes, setNotes] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingEnquiry) {
+      setName(editingEnquiry.name || '');
+      setEnquiryDate(editingEnquiry.enquiry_date ? String(editingEnquiry.enquiry_date).slice(0, 10) : '');
+      setDob(editingEnquiry.dob ? String(editingEnquiry.dob).slice(0, 10) : '');
+      setGender(editingEnquiry.gender || 'Male');
+      setMobile(editingEnquiry.mobile || '');
+      setAlternateMobile(editingEnquiry.alternate_mobile || '');
+      setEmail(editingEnquiry.email || '');
+      setFatherGuardianName(editingEnquiry.father_guardian_name || '');
+      setFatherGuardianMobile(editingEnquiry.father_guardian_mobile || '');
+      setAddress(editingEnquiry.address || '');
+      setPincode(editingEnquiry.pincode || '');
+      setAreaCity(editingEnquiry.area_city || '');
+      setCategory(editingEnquiry.category || 'School');
+      setQualificationInstitution(editingEnquiry.qualification_institution || '');
+      setStandardCourse(editingEnquiry.standard_course || '');
+      setInterestedCourse(editingEnquiry.interested_course || '');
+      setInterestedPackageId(editingEnquiry.interested_package_id ? String(editingEnquiry.interested_package_id) : '');
+      setPreferredTiming(editingEnquiry.preferred_timing || '');
+      setEnquirySource(editingEnquiry.enquiry_source || 'Walk-in');
+      setReferredBy(editingEnquiry.referred_by || '');
+      setHandledBy(editingEnquiry.handled_by || '');
+      setLeadStatus(editingEnquiry.lead_status || 'New');
+      setNextFollowUpDate(
+        editingEnquiry.next_follow_up_date ? String(editingEnquiry.next_follow_up_date).slice(0, 10) : ''
+      );
+      setNotes(editingEnquiry.notes || '');
+    } else {
+      setName('');
+      setEnquiryDate(new Date().toISOString().split('T')[0]);
+      setDob('');
+      setGender('Male');
+      setMobile('');
+      setAlternateMobile('');
+      setEmail('');
+      setFatherGuardianName('');
+      setFatherGuardianMobile('');
+      setAddress('');
+      setPincode('');
+      setAreaCity('');
+      setCategory('School');
+      setQualificationInstitution('');
+      setStandardCourse('');
+      setInterestedCourse('');
+      setInterestedPackageId('');
+      setPreferredTiming('');
+      setEnquirySource('Walk-in');
+      setReferredBy('');
+      setHandledBy('');
+      setLeadStatus('New');
+      setNextFollowUpDate('');
+      setNotes('');
+    }
+  }, [editingEnquiry, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!name.trim()) {
+      triggerToast('Visitor / Student Name is required.', 'error');
+      return;
+    }
+    if (!mobile.trim()) {
+      triggerToast('Primary Mobile Number is required.', 'error');
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const payload: Partial<DirectEnquiry> = {
+        enquiry_date: enquiryDate || null,
+        name: name.trim(),
+        dob: dob || null,
+        gender: gender || 'Male',
+        mobile: mobile.trim(),
+        alternate_mobile: alternateMobile.trim() || null,
+        email: email.trim() || null,
+        father_guardian_name: fatherGuardianName.trim() || null,
+        father_guardian_mobile: fatherGuardianMobile.trim() || null,
+        address: address.trim() || null,
+        pincode: pincode.trim() || null,
+        area_city: areaCity.trim() || null,
+        category,
+        qualification_institution: qualificationInstitution.trim() || null,
+        standard_course: standardCourse.trim() || null,
+        interested_course: interestedCourse.trim() || null,
+        interested_package_id: interestedPackageId ? Number(interestedPackageId) : null,
+        preferred_timing: preferredTiming || null,
+        enquiry_source: enquirySource,
+        referred_by: referredBy.trim() || null,
+        handled_by: handledBy.trim() || null,
+        lead_status: leadStatus,
+        next_follow_up_date: nextFollowUpDate || null,
+        notes: notes.trim() || null,
+      };
+
+      if (editingEnquiry) {
+        await updateDirectEnquiry(editingEnquiry.id, payload);
+        onSuccess('Direct enquiry updated successfully!');
+      } else {
+        await createDirectEnquiry(payload);
+        onSuccess('Direct enquiry recorded successfully!');
+      }
+      onClose();
+    } catch (err: any) {
+      triggerToast(err.message || 'Failed to save direct enquiry.', 'error');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  return createPortal(
+    <div
+      className="modal-overlay"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        backgroundColor: 'rgba(6, 10, 22, 0.88)',
+        backdropFilter: 'blur(10px)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        zIndex: 3000,
+        padding: '16px',
+      }}
+    >
+      <div
+        className="glass-panel"
+        style={{
+          width: '100%',
+          maxWidth: '880px',
+          maxHeight: '92vh',
+          overflowY: 'auto',
+          padding: '24px',
+          position: 'relative',
+          borderRadius: '16px',
+          background: 'var(--bg-card)',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '12px',
+            borderBottom: '1px solid var(--border-glass)',
+            paddingBottom: '14px',
+            marginBottom: '20px',
+          }}
+        >
+          <div style={{ minWidth: 0 }}>
+            <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', margin: 0 }}>
+              {editingEnquiry ? `Edit Enquiry (${editingEnquiry.enquiry_code})` : 'New Direct Enquiry'}
+            </h2>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+              Log walk-in, phone, WhatsApp, or referral enquiries for counselor follow-up.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="icon-button"
+            style={{ background: 'transparent', border: '1px solid var(--border-glass)' }}
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          {/* SECTION 1: Visitor Identity & Contact */}
+          <div style={{ marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--primary)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <User size={16} /> Visitor & Contact Details
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Full Name *</label>
+                <input
+                  type="text"
+                  value={name}
+                  onChange={e => setName(e.target.value)}
+                  placeholder="Enter visitor full name"
+                  className="glass-input"
+                  required
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Primary Mobile *</label>
+                <input
+                  type="text"
+                  value={mobile}
+                  onChange={e => setMobile(e.target.value)}
+                  placeholder="10-digit mobile number"
+                  className="glass-input"
+                  required
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Alternate / WhatsApp No.</label>
+                <input
+                  type="text"
+                  value={alternateMobile}
+                  onChange={e => setAlternateMobile(e.target.value)}
+                  placeholder="Alternate contact"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Email Address</label>
+                <input
+                  type="email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  placeholder="email@example.com"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Gender</label>
+                <select value={gender} onChange={e => setGender(e.target.value)} className="glass-input">
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Date of Birth</label>
+                <input type="date" value={dob} onChange={e => setDob(e.target.value)} className="glass-input" />
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 2: Academic / Course Interest */}
+          <div style={{ marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--primary)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <BookOpen size={16} /> Academic Background & Course Interest
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Visitor Category</label>
+                <select value={category} onChange={e => setCategory(e.target.value)} className="glass-input">
+                  {CATEGORIES.map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">School / College / Company</label>
+                <input
+                  type="text"
+                  value={qualificationInstitution}
+                  onChange={e => setQualificationInstitution(e.target.value)}
+                  placeholder="Institution or workplace"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Class / Degree / Designation</label>
+                <input
+                  type="text"
+                  value={standardCourse}
+                  onChange={e => setStandardCourse(e.target.value)}
+                  placeholder="e.g. 12th, B.Sc CS, Accountant"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Interested Course</label>
+                <input
+                  type="text"
+                  value={interestedCourse}
+                  onChange={e => setInterestedCourse(e.target.value)}
+                  placeholder="e.g. PGDCA, Tally, Python, Full Stack"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Matched Package (Optional)</label>
+                <select
+                  value={interestedPackageId}
+                  onChange={e => {
+                    const pid = e.target.value;
+                    setInterestedPackageId(pid);
+                    if (pid && !interestedCourse) {
+                      const matched = packages.find(p => String(p.id) === pid);
+                      if (matched) setInterestedCourse(matched.package_name);
+                    }
+                  }}
+                  className="glass-input"
+                >
+                  <option value="">-- Select Package (Optional) --</option>
+                  {packages.map(pkg => (
+                    <option key={pkg.id} value={pkg.id}>
+                      {pkg.package_name} (₹{Number(pkg.final_amount || 0).toLocaleString()})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Preferred Batch Timing</label>
+                <select value={preferredTiming} onChange={e => setPreferredTiming(e.target.value)} className="glass-input">
+                  <option value="">Any Timing</option>
+                  {TIMINGS.map(t => (
+                    <option key={t} value={t}>{t}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 3: Guardian & Address */}
+          <div style={{ marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--primary)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MapPin size={16} /> Parent / Guardian & Location
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '14px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Father / Guardian Name</label>
+                <input
+                  type="text"
+                  value={fatherGuardianName}
+                  onChange={e => setFatherGuardianName(e.target.value)}
+                  placeholder="Parent or guardian name"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Father / Guardian Mobile</label>
+                <input
+                  type="text"
+                  value={fatherGuardianMobile}
+                  onChange={e => setFatherGuardianMobile(e.target.value)}
+                  placeholder="Guardian phone number"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Area / City</label>
+                <input
+                  type="text"
+                  value={areaCity}
+                  onChange={e => setAreaCity(e.target.value)}
+                  placeholder="e.g. Anna Nagar, Velachery"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Pincode</label>
+                <input
+                  type="text"
+                  value={pincode}
+                  onChange={e => setPincode(e.target.value)}
+                  placeholder="6-digit pincode"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0, gridColumn: '1 / -1' }}>
+                <label className="form-label">Residential Address</label>
+                <textarea
+                  value={address}
+                  onChange={e => setAddress(e.target.value)}
+                  placeholder="Full street address"
+                  rows={2}
+                  className="glass-input"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* SECTION 4: Source & Follow-up Tracking */}
+          <div style={{ marginBottom: '20px' }}>
+            <h4 style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--primary)', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <MessageSquare size={16} /> Enquiry Source & Follow-up Pipeline
+            </h4>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: '14px' }}>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Enquiry Date</label>
+                <input type="date" value={enquiryDate} onChange={e => setEnquiryDate(e.target.value)} className="glass-input" />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Enquiry Source</label>
+                <select value={enquirySource} onChange={e => setEnquirySource(e.target.value)} className="glass-input">
+                  {ENQUIRY_SOURCES.map(src => (
+                    <option key={src} value={src}>{src}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Referred By</label>
+                <input
+                  type="text"
+                  value={referredBy}
+                  onChange={e => setReferredBy(e.target.value)}
+                  placeholder="Student/staff/ad name"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Handled By (Counselor)</label>
+                <input
+                  type="text"
+                  value={handledBy}
+                  onChange={e => setHandledBy(e.target.value)}
+                  placeholder="Staff member name"
+                  className="glass-input"
+                />
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Pipeline Status</label>
+                <select value={leadStatus} onChange={e => setLeadStatus(e.target.value as DirectEnquiryStatus)} className="glass-input">
+                  {STATUSES.map(st => (
+                    <option key={st} value={st}>{st.replace('_', ' ')}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="form-group" style={{ margin: 0 }}>
+                <label className="form-label">Next Follow-up Date</label>
+                <input type="date" value={nextFollowUpDate} onChange={e => setNextFollowUpDate(e.target.value)} className="glass-input" />
+              </div>
+              <div className="form-group" style={{ margin: 0, gridColumn: '1 / -1' }}>
+                <label className="form-label">Counselor Notes / Remarks</label>
+                <textarea
+                  value={notes}
+                  onChange={e => setNotes(e.target.value)}
+                  placeholder="Discussion notes, fee quotes shared, follow-up call outcomes..."
+                  rows={2}
+                  className="glass-input"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'flex-end',
+              flexWrap: 'wrap',
+              gap: '12px',
+              borderTop: '1px solid var(--border-glass)',
+              paddingTop: '16px',
+            }}
+          >
+            <button type="button" onClick={onClose} className="tab-button">
+              Cancel
+            </button>
+            <button type="submit" disabled={isSaving} className="btn-primary">
+              {isSaving ? <span className="spinner spinner-sm" /> : <Save size={16} />}
+              {isSaving ? 'Saving...' : editingEnquiry ? 'Save Changes' : 'Save Enquiry'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>,
+    document.body
+  );
+};
+
+export default DirectEnquiryModal;

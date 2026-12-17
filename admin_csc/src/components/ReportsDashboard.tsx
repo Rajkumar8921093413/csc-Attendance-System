@@ -106,7 +106,7 @@ const ReportsDashboard: React.FC = () => {
 
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '24px' }}>
+      <div className="responsive-grid-2-1">
         
         {/* Bar Chart */}
         <div className="glass-panel" style={{ padding: '24px' }}>
@@ -182,7 +182,8 @@ const ReportsDashboard: React.FC = () => {
          <h3 style={{ margin: '0 0 24px 0', fontSize: '18px', fontWeight: '700' }}>Recent Punches</h3>
          
          {data?.recent_activity?.length > 0 ? (
-           <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+           <div className="table-responsive-wrapper">
+           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '500px' }}>
              <thead>
                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
                  <th style={{ textAlign: 'left', padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>STUDENT NAME</th>
@@ -206,6 +207,7 @@ const ReportsDashboard: React.FC = () => {
                ))}
              </tbody>
            </table>
+           </div>
          ) : (
            <div style={{ padding: '40px 0', textAlign: 'center', color: 'var(--text-muted)' }}>
              No recent activity found.

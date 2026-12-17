@@ -240,6 +240,10 @@ body {
   box-shadow: var(--shadow-sm);
   border-radius: 14px;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
 }
 
 .glass-panel:hover {
@@ -574,8 +578,17 @@ select.filter-input option {
   animation: pulse-ring 2s cubic-bezier(0.455, 0.03, 0.515, 0.955) infinite;
 }
 
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 .page-transition {
-  animation: fadeInUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: pageFadeIn 0.25s ease-out;
 }
 
 /* ==========================================================================
@@ -703,16 +716,135 @@ select.filter-input option {
 }
 
 /* Responsive Dashboard Utilities */
-.overview-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.overview-grid-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 24px; }
+.overview-grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+.overview-grid-2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 24px; }
 .overview-flex { display: flex; gap: 20px; }
-.overview-grid-half { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+.overview-grid-half { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+
+.responsive-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.responsive-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.responsive-grid-4 {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.responsive-grid-2-1 {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.responsive-grid-1-2 {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: 32px;
+  align-items: start;
+}
+
+.responsive-lead-sibling-row {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 2fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.responsive-merit-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 12px;
+  align-items: center;
+}
+
+.responsive-schedule-row {
+  display: grid;
+  grid-template-columns: 80px 100px 1fr 1fr;
+  gap: 16px;
+  align-items: center;
+}
+
+.responsive-sidebar-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 320px) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.responsive-main-side-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+.profile-split-layout {
+  display: flex;
+  gap: 28px;
+  flex: 1;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.profile-sidebar-card {
+  width: 260px;
+  min-width: 260px;
+  padding: 24px;
+  position: sticky;
+  top: 24px;
+}
+
+.text-wrap-safe {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.table-responsive-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
 @media (max-width: 1024px) {
-  .overview-grid-4 { grid-template-columns: repeat(2, 1fr); gap: 16px; }
+  .overview-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .overview-grid-2 { grid-template-columns: 1fr; gap: 20px; }
   .overview-flex { flex-direction: column; }
   .overview-grid-half { grid-template-columns: 1fr; gap: 20px; }
+  .responsive-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .responsive-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .responsive-grid-2-1 { grid-template-columns: 1fr; gap: 20px; }
+  .responsive-grid-1-2 { grid-template-columns: 1fr; gap: 20px; }
+  .responsive-sidebar-grid { grid-template-columns: 1fr; }
+  .responsive-main-side-grid { grid-template-columns: 1fr; }
+  .profile-split-layout { flex-direction: column; gap: 20px; }
+  .profile-sidebar-card { width: 100%; min-width: 0; position: static; }
+}
+
+@media (max-width: 768px) {
+  .responsive-grid-2 { grid-template-columns: 1fr; }
+  .responsive-grid-3 { grid-template-columns: 1fr; }
+  .responsive-grid-4 { grid-template-columns: 1fr; }
+  .responsive-lead-sibling-row { grid-template-columns: 1fr 1fr; }
+  .responsive-merit-row { grid-template-columns: 1fr 1fr; }
+  .responsive-schedule-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .responsive-schedule-header { display: none !important; }
+}
+
+@media (max-width: 480px) {
+  .responsive-lead-sibling-row { grid-template-columns: 1fr; }
+  .responsive-merit-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 640px) {

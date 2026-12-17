@@ -195,7 +195,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           )}
         </div>
       ) : viewMode === 'grid' ? (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '24px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 300px), 1fr))', gap: '24px' }}>
           {filteredPackages.map((pkg) => (
             <div key={pkg.id} className="glass-panel stat-card" style={{ padding: '24px', display: 'flex', flexDirection: 'column' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '16px' }}>
@@ -262,7 +262,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
         </div>
       ) : (
         <div className="glass-panel" style={{ overflow: 'hidden' }}>
-          <table className="glass-table">
+          <div className="table-responsive-wrapper">
+          <table className="glass-table" style={{ minWidth: '780px' }}>
             <thead>
               <tr>
                 <th style={{ width: '50px' }}>S.No</th>
@@ -328,6 +329,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
