@@ -9,6 +9,7 @@ export interface WhatsAppConfig {
   whatsapp_sender_number: string;
   whatsapp_header_logo_url: string;
   whatsapp_auto_direct_enquiry: boolean;
+  whatsapp_auto_new_admission?: boolean;
   has_token: boolean;
   masked_token: string;
   webhook_url?: string;
@@ -33,6 +34,7 @@ export interface WhatsAppLogItem {
 export interface WhatsAppConfigUpdatePayload {
   whatsapp_enabled: boolean;
   whatsapp_auto_direct_enquiry: boolean;
+  whatsapp_auto_new_admission?: boolean;
   whatsapp_api_url: string;
   whatsapp_phone_number_id: string;
   whatsapp_sender_number: string;
@@ -44,6 +46,7 @@ export interface WhatsAppDefaults {
   success: boolean;
   whatsapp_enabled: boolean;
   whatsapp_auto_direct_enquiry: boolean;
+  whatsapp_auto_new_admission?: boolean;
   whatsapp_sender_number: string;
 }
 

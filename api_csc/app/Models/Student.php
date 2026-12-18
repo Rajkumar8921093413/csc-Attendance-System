@@ -122,4 +122,14 @@ class Student extends Model
     {
         return $this->hasOne(StudentLead::class, 'converted_student_id');
     }
+
+    /**
+     * Get the latest WhatsApp confirmation log for this student's admission.
+     */
+    public function latestAdmissionWhatsappLog()
+    {
+        return $this->hasOne(WhatsAppLog::class, 'reference_id')
+            ->where('module', 'new_admission')
+            ->latestOfMany();
+    }
 }

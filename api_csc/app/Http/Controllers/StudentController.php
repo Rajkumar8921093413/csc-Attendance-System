@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Models\Student;
 use App\Models\StudentSibling;
 use App\Models\StudentDocument;
+use App\Services\WhatsAppService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
@@ -135,7 +137,8 @@ class StudentController extends Controller
             'attendance', 
             'siblings', 
             'documents',
-            'offer'
+            'offer',
+            'latestAdmissionWhatsappLog'
         ])->findOrFail($id);
 
         return response()->json($student);
@@ -146,6 +149,18 @@ class StudentController extends Controller
      */
     public function store(Request $request)
     {
+        // Normalize FormData boolean strings ('true'/'false') cleanly before validation
+        foreach (['send_whatsapp', 'send_whatsapp_parent'] as $boolField) {
+            if ($request->has($boolField) && is_string($request->input($boolField))) {
+                $val = strtolower(trim($request->input($boolField)));
+                if ($val === 'true') {
+                    $request->merge([$boolField => '1']);
+                } elseif ($val === 'false') {
+                    $request->merge([$boolField => '0']);
+                }
+            }
+        }
+
         $validated = $request->validate([
             'first_name' => 'required|string|max:255',
             'last_name' => 'required|string|max:255',
@@ -175,6 +190,8 @@ class StudentController extends Controller
             'device_user_id' => 'nullable|string',
             'lead_id' => 'nullable|integer|exists:student_leads,id',
             'direct_enquiry_id' => 'nullable|integer|exists:direct_enquiries,id',
+            'send_whatsapp' => 'nullable|boolean',
+            'send_whatsapp_parent' => 'nullable|boolean',
         ]);
 
         try {
@@ -238,7 +255,7 @@ class StudentController extends Controller
             ]);
             
             // Remove non-student-table fields before Student::create()
-            unset($studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id']);
+            unset($studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id'], $studentData['send_whatsapp'], $studentData['send_whatsapp_parent']);
             
             $student = Student::create($studentData);
 
@@ -367,7 +384,63 @@ class StudentController extends Controller
             }
 
             DB::commit();
-            return response()->json($student->load(['package', 'batches', 'siblings', 'documents']), 201);
+
+            // Send Admission Confirmation WhatsApp strictly AFTER DB::commit() so admission never fails on gateway error
+            $whatsappResult = [
+                'success' => true,
+                'status' => 'skipped',
+                'phone' => $student->mobile,
+                'message_id' => null,
+                'error' => null,
+            ];
+
+            try {
+                $whatsAppService = app(WhatsAppService::class);
+                $waConfig = $whatsAppService->getConfig();
+                $shouldSend = $request->has('send_whatsapp')
+                    ? $request->boolean('send_whatsapp')
+                    : (bool) $waConfig['whatsapp_auto_new_admission'];
+                $shouldSendParent = $request->has('send_whatsapp_parent')
+                    ? $request->boolean('send_whatsapp_parent')
+                    : true;
+
+                if (!$waConfig['whatsapp_enabled']) {
+                    $whatsappResult = $whatsAppService->logSkippedNewAdmission(
+                        $student,
+                        'Global WhatsApp integration disabled in Settings',
+                        $request->user()?->id
+                    );
+                } elseif (!$shouldSend) {
+                    $whatsappResult = $whatsAppService->logSkippedNewAdmission(
+                        $student,
+                        'Disabled by per-entry toggle or auto-send setting',
+                        $request->user()?->id
+                    );
+                } else {
+                    $whatsappResult = $whatsAppService->sendNewAdmissionConfirmation(
+                        $student,
+                        $request->user()?->id,
+                        $shouldSendParent
+                    );
+                }
+            } catch (\Throwable $waEx) {
+                Log::warning('Post-commit Student admission WhatsApp failed: ' . $waEx->getMessage());
+                $whatsappResult = [
+                    'success' => false,
+                    'status' => 'failed',
+                    'phone' => $student->mobile,
+                    'message_id' => null,
+                    'error' => $waEx->getMessage(),
+                ];
+            }
+
+            return response()->json(
+                array_merge(
+                    $student->load(['package', 'batches', 'siblings', 'documents', 'latestAdmissionWhatsappLog'])->toArray(),
+                    ['whatsapp' => $whatsappResult]
+                ),
+                201
+            );
 
         } catch (ValidationException $e) {
             DB::rollBack();
@@ -376,6 +449,41 @@ class StudentController extends Controller
             DB::rollBack();
             return response()->json(['error' => $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Manually send or resend admission confirmation WhatsApp message for an existing student.
+     */
+    public function sendWhatsApp(int|string $id, Request $request, WhatsAppService $whatsAppService)
+    {
+        $student = Student::findOrFail($id);
+        $config = $whatsAppService->getConfig();
+
+        if (!$config['whatsapp_enabled']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'WhatsApp integration is currently disabled in Settings.',
+                'whatsapp' => [
+                    'status' => 'skipped',
+                    'phone' => $student->mobile,
+                    'error' => 'Global WhatsApp integration is disabled in Settings.',
+                ],
+            ], 422);
+        }
+
+        $result = $whatsAppService->sendNewAdmissionConfirmation(
+            $student,
+            $request->user()?->id,
+            $request->boolean('send_whatsapp_parent', true)
+        );
+
+        return response()->json([
+            'success' => $result['success'],
+            'message' => $result['success']
+                ? 'Admission WhatsApp message sent to ' . $result['phone']
+                : ('Failed to send WhatsApp message: ' . ($result['error'] ?? 'Unknown error')),
+            'whatsapp' => $result,
+        ], $result['success'] ? 200 : 422);
     }
 
     /**

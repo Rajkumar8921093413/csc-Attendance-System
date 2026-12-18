@@ -39,6 +39,7 @@ class WhatsAppController extends Controller
                 'whatsapp_sender_number' => $config['whatsapp_sender_number'],
                 'whatsapp_header_logo_url' => $config['whatsapp_header_logo_url'],
                 'whatsapp_auto_direct_enquiry' => (bool) $config['whatsapp_auto_direct_enquiry'],
+                'whatsapp_auto_new_admission' => (bool) $config['whatsapp_auto_new_admission'],
                 'has_token' => $hasToken,
                 'masked_token' => $masked,
                 'webhook_url' => url('/api/whatsapp/webhook'),
@@ -58,6 +59,7 @@ class WhatsAppController extends Controller
             'success' => true,
             'whatsapp_enabled' => (bool) $config['whatsapp_enabled'],
             'whatsapp_auto_direct_enquiry' => (bool) $config['whatsapp_auto_direct_enquiry'],
+            'whatsapp_auto_new_admission' => (bool) $config['whatsapp_auto_new_admission'],
             'whatsapp_sender_number' => $config['whatsapp_sender_number'],
         ]);
     }
@@ -70,6 +72,7 @@ class WhatsAppController extends Controller
         $validated = $request->validate([
             'whatsapp_enabled' => 'required|boolean',
             'whatsapp_auto_direct_enquiry' => 'required|boolean',
+            'whatsapp_auto_new_admission' => 'nullable|boolean',
             'whatsapp_api_url' => 'required|string|max:255',
             'whatsapp_phone_number_id' => 'required|string|max:100',
             'whatsapp_sender_number' => 'nullable|string|max:50',
@@ -88,6 +91,9 @@ class WhatsAppController extends Controller
 
         $setting->whatsapp_enabled = (bool) $validated['whatsapp_enabled'];
         $setting->whatsapp_auto_direct_enquiry = (bool) $validated['whatsapp_auto_direct_enquiry'];
+        $setting->whatsapp_auto_new_admission = array_key_exists('whatsapp_auto_new_admission', $validated)
+            ? (bool) $validated['whatsapp_auto_new_admission']
+            : ($setting->whatsapp_auto_new_admission ?? true);
         $setting->whatsapp_api_url = rtrim(trim($validated['whatsapp_api_url']), '/');
         $setting->whatsapp_phone_number_id = trim($validated['whatsapp_phone_number_id']);
         $setting->whatsapp_sender_number = trim((string) ($validated['whatsapp_sender_number'] ?? WhatsAppService::DEFAULT_SENDER_NUMBER));

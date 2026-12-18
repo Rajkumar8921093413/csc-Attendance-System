@@ -1,5 +1,6 @@
 import type { Student } from '../types';
 import { apiFetch, handleApiError } from '../utils/api';
+import type { WhatsAppSendResult } from './whatsappService';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -127,5 +128,24 @@ export const studentService = {
     }
     
     return await response.json();
+  },
+
+  /**
+   * Manually send or resend admission confirmation WhatsApp message for a student.
+   */
+  async sendAdmissionWhatsApp(
+    id: string | number,
+    sendToParent = true
+  ): Promise<{ success: boolean; message: string; whatsapp: WhatsAppSendResult }> {
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}/send-whatsapp`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ send_whatsapp_parent: sendToParent }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.message || data.whatsapp?.error || 'Failed to send admission WhatsApp message');
+    }
+    return data;
   }
 };

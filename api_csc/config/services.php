@@ -43,6 +43,7 @@ return [
         'sender_number' => env('WHATSAPP_SENDER_NUMBER', '+91 75984 61840'),
         'header_logo_url' => env('WHATSAPP_HEADER_LOGO_URL', 'https://admin-csc.ramsenterprises.com/csc-logo.png'),
         'auto_direct_enquiry' => env('WHATSAPP_AUTO_DIRECT_ENQUIRY', true),
+        'auto_new_admission' => env('WHATSAPP_AUTO_NEW_ADMISSION', true),
         'webhook_verify_token' => env('WHATSAPP_WEBHOOK_VERIFY_TOKEN', 'csc_whatsapp_verify'),
     ],
 

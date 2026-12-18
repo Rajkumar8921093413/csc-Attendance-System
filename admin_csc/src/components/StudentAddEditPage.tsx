@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, MessageCircle } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
+import { getWhatsAppDefaults } from '../services/whatsappService';
 import { calculateCustomGST } from '../utils/gst';
 import type { Offer, StudentLead, DirectEnquiry } from '../types';
 import SearchableSelect from './SearchableSelect';
@@ -15,6 +16,7 @@ interface StudentAddEditPageProps {
   onAddPackageTrigger?: () => void;
   initialLeadData?: StudentLead | null;
   initialDirectEnquiryData?: DirectEnquiry | null;
+  triggerToast?: (message: string, type?: 'success' | 'info') => void;
 }
 
 const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
@@ -22,6 +24,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   onAddPackageTrigger,
   initialLeadData,
   initialDirectEnquiryData,
+  triggerToast,
 }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -76,11 +79,40 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   const [packageSearchTerm, setPackageSearchTerm] = useState('');
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
 
+  // WhatsApp Admission Confirmation state
+  const [waGlobalEnabled, setWaGlobalEnabled] = useState(true);
+  const [waSenderNumber, setWaSenderNumber] = useState('+91 75984 61840');
+  const [sendWhatsApp, setSendWhatsApp] = useState(true);
+  const [sendWhatsAppParent, setSendWhatsAppParent] = useState(true);
+
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
     setToastMessage(message);
     setToastType(type);
     setTimeout(() => setToastMessage(null), 3000);
   };
+
+  const notify = (message: string, type: 'success' | 'info' = 'success') => {
+    if (triggerToast) {
+      triggerToast(message, type);
+    } else {
+      showToast(message, type);
+    }
+  };
+
+  useEffect(() => {
+    getWhatsAppDefaults()
+      .then(res => {
+        if (res.success) {
+          setWaGlobalEnabled(res.whatsapp_enabled);
+          setWaSenderNumber(res.whatsapp_sender_number || '+91 75984 61840');
+          setSendWhatsApp(Boolean(res.whatsapp_enabled && (res.whatsapp_auto_new_admission ?? true)));
+        }
+      })
+      .catch(() => {
+        setWaGlobalEnabled(true);
+        setSendWhatsApp(true);
+      });
+  }, []);
 
   useEffect(() => {
     const loadInitialData = async () => {
@@ -349,7 +381,45 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
         payload.append(`document_names[${i}]`, doc.name);
       });
 
-      await studentService.createStudent(payload);
+      const normalizeTen = (v: string) => v.replace(/\D/g, '').slice(-10);
+      const rawParentPhone = formData.father_mobile.trim() || formData.guardian_mobile.trim();
+      const hasDistinctParent =
+        rawParentPhone !== '' &&
+        normalizeTen(rawParentPhone) !== '' &&
+        normalizeTen(rawParentPhone) !== normalizeTen(formData.mobile);
+
+      payload.append('send_whatsapp', sendWhatsApp ? '1' : '0');
+      payload.append(
+        'send_whatsapp_parent',
+        sendWhatsApp && hasDistinctParent && sendWhatsAppParent ? '1' : '0'
+      );
+
+      const res = await studentService.createStudent(payload);
+      const fullName = `${formData.first_name.trim()} ${formData.last_name.trim()}`.trim() || 'Student';
+      const waStatus = res?.whatsapp?.status;
+      const parentSent = res?.whatsapp?.parent_result?.status === 'sent';
+
+      if (waStatus === 'sent') {
+        notify(
+          parentSent
+            ? `Admission saved for ${fullName}! WhatsApp confirmation sent to Student + Parent.`
+            : `Admission saved for ${fullName}! WhatsApp confirmation sent.`,
+          'success'
+        );
+      } else if (waStatus === 'failed') {
+        notify(
+          `Admission saved for ${fullName}, but WhatsApp failed: ${res.whatsapp?.error || 'Gateway error'}`,
+          'info'
+        );
+      } else if (waStatus === 'skipped' && sendWhatsApp) {
+        notify(
+          `Admission saved for ${fullName}, but WhatsApp was skipped: ${res.whatsapp?.error || 'Check WhatsApp Settings'}`,
+          'info'
+        );
+      } else {
+        notify(`Admission saved for ${fullName}!`, 'success');
+      }
+
       onBack(); // Return to list on success
     } catch (err: any) {
       setError(err.message || 'Failed to create student');
@@ -870,6 +940,205 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
               </div>
             )}
           </div>
+
+          {/* Automated WhatsApp Admission Confirmation Card */}
+          {(() => {
+            const normalizeTen = (v: string) => v.replace(/\D/g, '').slice(-10);
+            const rawParentPhone = formData.father_mobile.trim() || formData.guardian_mobile.trim();
+            const hasDistinctParent =
+              rawParentPhone !== '' &&
+              normalizeTen(rawParentPhone) !== '' &&
+              normalizeTen(rawParentPhone) !== normalizeTen(formData.mobile);
+
+            const fullName = `${formData.first_name.trim()} ${formData.last_name.trim()}`.trim() || 'Student Name';
+            const pkgName = (selectedPackage?.package_name || '').trim();
+            const selectedBatchNames = batches
+              .filter(b => formData.batch_ids.includes(b.id?.toString()))
+              .map(b => b.batch_name)
+              .filter(Boolean)
+              .slice(0, 2)
+              .join(', ');
+            const enrollPreview = formData.enrollment_no_staff.trim()
+              ? `${getEnrollmentPrefix()}${formData.enrollment_no_staff.trim()}`
+              : 'Auto Enroll / Code';
+            const todayFormatted = new Date().toLocaleDateString('en-GB', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            });
+
+            const previewBody =
+              pkgName && selectedBatchNames
+                ? `Welcome to CSC Computer Software College. Your admission for ${pkgName} in ${selectedBatchNames} is confirmed. Wishing you a successful learning journey.`
+                : pkgName
+                ? `Welcome to CSC Computer Software College. Your admission for ${pkgName} is confirmed. Wishing you a successful learning journey.`
+                : 'Welcome to CSC Computer Software College. Your admission is confirmed. Wishing you a successful learning journey with us.';
+
+            const previewRef = selectedBatchNames
+              ? `Enroll No ${enrollPreview}, ${selectedBatchNames}, ${todayFormatted}`
+              : `Enroll No ${enrollPreview}, ${todayFormatted}`;
+
+            return (
+              <div
+                className="glass-panel"
+                style={{
+                  padding: '20px 24px',
+                  background: sendWhatsApp && waGlobalEnabled ? 'rgba(16, 185, 129, 0.08)' : 'var(--bg-card)',
+                  border: sendWhatsApp && waGlobalEnabled ? '1px solid rgba(16, 185, 129, 0.35)' : '1px solid var(--border-glass)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 260px', minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: '38px',
+                        height: '38px',
+                        borderRadius: '10px',
+                        background: sendWhatsApp && waGlobalEnabled ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-main)',
+                        color: sendWhatsApp && waGlobalEnabled ? '#10b981' : 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <MessageCircle size={19} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Send Admission Confirmation WhatsApp
+                        </span>
+                        {!waGlobalEnabled && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              background: 'var(--warning-badge-bg)',
+                              border: '1px solid var(--warning-badge-border)',
+                              color: 'var(--warning)',
+                            }}
+                          >
+                            Global WhatsApp is OFF in Settings
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '3px', overflowWrap: 'anywhere' }}>
+                        {!waGlobalEnabled
+                          ? 'Enable WhatsApp Integration in Settings to send automated admission alerts.'
+                          : sendWhatsApp
+                          ? `Auto-sends via ${waSenderNumber} to ${formData.mobile.trim() || rawParentPhone || 'entered mobile'} using csc_utility_update.`
+                          : 'Admission confirmation WhatsApp will NOT be sent for this student.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!waGlobalEnabled}
+                    onClick={() => waGlobalEnabled && setSendWhatsApp(v => !v)}
+                    aria-label="Toggle Send Admission Confirmation WhatsApp"
+                    style={{
+                      width: '54px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      background: !waGlobalEnabled
+                        ? 'var(--border-glass)'
+                        : sendWhatsApp
+                        ? '#10b981'
+                        : 'var(--border-glass-hover)',
+                      position: 'relative',
+                      cursor: waGlobalEnabled ? 'pointer' : 'not-allowed',
+                      opacity: waGlobalEnabled ? 1 : 0.5,
+                      transition: 'background 0.2s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '50%',
+                        background: '#ffffff',
+                        position: 'absolute',
+                        top: '4px',
+                        left: sendWhatsApp && waGlobalEnabled ? '30px' : '4px',
+                        transition: 'left 0.2s ease',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                      }}
+                    />
+                  </button>
+                </div>
+
+                {waGlobalEnabled && sendWhatsApp && hasDistinctParent && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer',
+                      paddingTop: '6px',
+                      borderTop: '1px dashed rgba(16, 185, 129, 0.25)',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={sendWhatsAppParent}
+                      onChange={e => setSendWhatsAppParent(e.target.checked)}
+                      style={{ accentColor: '#10b981', width: '15px', height: '15px', cursor: 'pointer' }}
+                    />
+                    <span>
+                      Also send copy to Father / Guardian WhatsApp ({rawParentPhone})
+                    </span>
+                  </label>
+                )}
+
+                {waGlobalEnabled && sendWhatsApp && (
+                  <div
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: '8px',
+                      background: 'rgba(15, 23, 42, 0.55)',
+                      border: '1px solid var(--border-glass)',
+                      fontSize: '12px',
+                      lineHeight: 1.5,
+                      color: 'var(--text-secondary)',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                        color: '#10b981',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      Live WhatsApp Message Preview (csc_utility_update)
+                    </div>
+                    <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                      Dear {fullName}, &bull; Admission Confirmation
+                    </div>
+                    <div style={{ marginTop: '3px' }}>{previewBody}</div>
+                    <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                      {previewRef}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
             <button type="submit" className="btn-primary" disabled={isSubmitting} style={{ padding: '12px 32px', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>

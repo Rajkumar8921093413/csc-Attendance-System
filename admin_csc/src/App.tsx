@@ -841,6 +841,7 @@ function App() {
                     setActiveTab('students');
                   }}
                   triggerToast={triggerToast}
+                  currentUser={currentUser}
                 />
               )}
 
@@ -987,6 +988,7 @@ function App() {
                   }}
                   initialLeadData={selectedLeadForAdmission}
                   initialDirectEnquiryData={selectedDirectEnquiryForAdmission}
+                  triggerToast={triggerToast}
                   onAddPackageTrigger={() => { setEditingPackage(null); setIsPackageModalOpen(true); }}
                 />
               )}

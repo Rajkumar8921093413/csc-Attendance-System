@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer, MessageCircle } from 'lucide-react';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
@@ -10,13 +10,15 @@ interface StudentProfilePageProps {
   studentId: string;
   onBack: () => void;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  currentUser?: any;
 }
 
-const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBack, triggerToast }) => {
+const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBack, triggerToast, currentUser }) => {
   const [activeTab, setActiveTab] = useState<'personal' | 'academics' | 'fees'>('personal');
   const [studentData, setStudentData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [sendingWa, setSendingWa] = useState(false);
   const [selectedFee, setSelectedFee] = useState<any>(null);
   
   // Print functionality states
@@ -64,6 +66,35 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
     } catch (error: any) {
       triggerToast(error.message || 'Failed to update student', 'info');
       throw error;
+    }
+  };
+
+  const canEditStudent =
+    !currentUser ||
+    currentUser?.role === 'Super Admin' ||
+    Boolean(
+      currentUser?.permissions?.some(
+        (p: any) => p.module_name === 'students' && (p.can_edit === 1 || p.can_edit === true)
+      )
+    );
+
+  const handleResendAdmissionWhatsApp = async () => {
+    if (!studentData?.id || sendingWa) return;
+    setSendingWa(true);
+    try {
+      const res = await studentService.sendAdmissionWhatsApp(studentData.id, true);
+      const parentSent = res.whatsapp?.parent_result?.status === 'sent';
+      triggerToast(
+        parentSent
+          ? `Admission WhatsApp sent to ${res.whatsapp?.phone || 'Student'} + Parent!`
+          : res.message || 'Admission confirmation WhatsApp sent!',
+        'success'
+      );
+      await fetchStudent();
+    } catch (error: any) {
+      triggerToast(error.message || 'Failed to send admission WhatsApp message.', 'info');
+    } finally {
+      setSendingWa(false);
     }
   };
 
@@ -614,18 +645,67 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                   {studentData.common_ent_no}
                 </span>
               )}
+              {studentData.latest_admission_whatsapp_log && (
+                <span
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    padding: '4px 10px',
+                    borderRadius: '6px',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    background:
+                      studentData.latest_admission_whatsapp_log.status === 'failed'
+                        ? 'var(--danger-badge-bg)'
+                        : studentData.latest_admission_whatsapp_log.status === 'skipped'
+                        ? 'var(--warning-badge-bg)'
+                        : 'rgba(16, 185, 129, 0.15)',
+                    color:
+                      studentData.latest_admission_whatsapp_log.status === 'failed'
+                        ? 'var(--danger)'
+                        : studentData.latest_admission_whatsapp_log.status === 'skipped'
+                        ? 'var(--warning)'
+                        : '#10b981',
+                  }}
+                  title={studentData.latest_admission_whatsapp_log.error_message || 'Admission WhatsApp status'}
+                >
+                  <MessageCircle size={13} />
+                  WA: {studentData.latest_admission_whatsapp_log.status === 'sent' ? 'Sent' : studentData.latest_admission_whatsapp_log.status}
+                </span>
+              )}
               <span style={{ fontSize: '13px', color: 'var(--text-muted)' }}>Enrolled Profile</span>
             </div>
           </div>
         </div>
         
-        <button 
-          onClick={() => setIsEditModalOpen(true)}
-          className="tab-button active"
-          style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
-        >
-          <Edit size={16} /> Edit Profile
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {canEditStudent && (
+            <button
+              type="button"
+              onClick={handleResendAdmissionWhatsApp}
+              disabled={sendingWa}
+              className="btn-secondary"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                borderColor: 'rgba(16, 185, 129, 0.45)',
+                color: '#10b981',
+              }}
+            >
+              {sendingWa ? <span className="spinner spinner-sm" /> : <MessageCircle size={16} />}
+              {sendingWa ? 'Sending...' : 'Resend Admission WhatsApp'}
+            </button>
+          )}
+          <button 
+            onClick={() => setIsEditModalOpen(true)}
+            className="tab-button active"
+            style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
+          >
+            <Edit size={16} /> Edit Profile
+          </button>
+        </div>
       </div>
 
       {/* Main Grid Layout */}

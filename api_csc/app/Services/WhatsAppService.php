@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\DirectEnquiry;
 use App\Models\Setting;
+use App\Models\Student;
 use App\Models\WhatsAppLog;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
@@ -43,6 +44,7 @@ class WhatsAppService
             'whatsapp_sender_number' => trim((string) ($setting?->whatsapp_sender_number ?: $defaultSender)),
             'whatsapp_header_logo_url' => trim((string) ($setting?->whatsapp_header_logo_url ?: $defaultLogo)),
             'whatsapp_auto_direct_enquiry' => $setting?->whatsapp_auto_direct_enquiry ?? (bool) ($envCfg['auto_direct_enquiry'] ?? true),
+            'whatsapp_auto_new_admission' => $setting?->whatsapp_auto_new_admission ?? (bool) ($envCfg['auto_new_admission'] ?? true),
         ];
     }
 
@@ -315,6 +317,116 @@ class WhatsAppService
             $enquiry->id,
             $enquiry->enquiry_code,
             $enquiry->name,
+            $formattedPhone,
+            'csc_utility_update',
+            'UTILITY',
+            null,
+            'skipped',
+            null,
+            $reason,
+            $sentBy
+        );
+
+        return [
+            'success' => true,
+            'status' => 'skipped',
+            'phone' => $formattedPhone,
+            'message_id' => null,
+            'error' => $reason,
+        ];
+    }
+
+    /**
+     * Send admission confirmation WhatsApp message for a newly admitted student (and optionally Parent/Guardian).
+     */
+    public function sendNewAdmissionConfirmation(
+        Student $student,
+        ?int $sentBy = null,
+        bool $alsoSendToParent = true
+    ): array {
+        $student->loadMissing(['package', 'batches']);
+
+        $fullName = trim($student->first_name . ' ' . $student->last_name);
+        $enrollRef = trim((string) ($student->enrollment_no ?: $student->student_code ?: ('STU-' . $student->id)));
+        $packageName = trim((string) ($student->package?->package_name ?: ''));
+        $batchNames = $student->batches->pluck('batch_name')->filter()->take(2)->implode(', ');
+        $dateFormatted = Carbon::parse($student->created_at ?? now())->format('d M Y');
+
+        if ($packageName !== '' && $batchNames !== '') {
+            $bodyMessage = "Welcome to CSC Computer Software College. Your admission for {$packageName} in {$batchNames} is confirmed. Wishing you a successful learning journey.";
+        } elseif ($packageName !== '') {
+            $bodyMessage = "Welcome to CSC Computer Software College. Your admission for {$packageName} is confirmed. Wishing you a successful learning journey.";
+        } else {
+            $bodyMessage = 'Welcome to CSC Computer Software College. Your admission is confirmed. Wishing you a successful learning journey with us.';
+        }
+
+        $referenceText = $batchNames !== ''
+            ? "Enroll No {$enrollRef}, {$batchNames}, {$dateFormatted}"
+            : "Enroll No {$enrollRef}, {$dateFormatted}";
+
+        $bodyParams = [
+            $fullName,
+            'Admission Confirmation',
+            $bodyMessage,
+            $referenceText,
+        ];
+
+        $rawStudentPhone = $student->mobile ?: $student->father_mobile ?: $student->guardian_mobile;
+
+        $result = $this->sendTemplate(
+            to: (string) $rawStudentPhone,
+            templateName: 'csc_utility_update',
+            bodyParams: $bodyParams,
+            category: 'UTILITY',
+            module: 'new_admission',
+            referenceId: $student->id,
+            referenceCode: $enrollRef,
+            recipientName: $fullName,
+            sentBy: $sentBy
+        );
+
+        if ($alsoSendToParent) {
+            $rawParentPhone = $student->father_mobile ?: $student->guardian_mobile;
+            if (!empty($rawParentPhone)) {
+                $primaryFormatted = $this->formatPhone((string) $rawStudentPhone);
+                $parentFormatted = $this->formatPhone((string) $rawParentPhone);
+
+                if ($parentFormatted && $parentFormatted !== $primaryFormatted) {
+                    $parentRecipientName = $student->father_name ?: $student->guardian_name ?: ($fullName . ' (Parent)');
+                    $parentResult = $this->sendTemplate(
+                        to: (string) $rawParentPhone,
+                        templateName: 'csc_utility_update',
+                        bodyParams: $bodyParams,
+                        category: 'UTILITY',
+                        module: 'new_admission',
+                        referenceId: $student->id,
+                        referenceCode: $enrollRef,
+                        recipientName: $parentRecipientName,
+                        sentBy: $sentBy
+                    );
+                    $result['parent_result'] = $parentResult;
+                }
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Record a skipped WhatsApp log when admission WhatsApp is disabled globally or per entry.
+     */
+    public function logSkippedNewAdmission(Student $student, string $reason, ?int $sentBy = null): array
+    {
+        $fullName = trim($student->first_name . ' ' . $student->last_name);
+        $enrollRef = trim((string) ($student->enrollment_no ?: $student->student_code ?: ('STU-' . $student->id)));
+        $rawPhone = (string) ($student->mobile ?: $student->father_mobile ?: $student->guardian_mobile ?: '');
+        $formattedPhone = $this->formatPhone($rawPhone) ?: $rawPhone;
+
+        $this->writeLog(
+            'new_admission',
+            $student->id,
+            $enrollRef,
+            $fullName,
             $formattedPhone,
             'csc_utility_update',
             'UTILITY',

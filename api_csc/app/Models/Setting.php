@@ -29,6 +29,7 @@ class Setting extends Model
         'whatsapp_sender_number',
         'whatsapp_header_logo_url',
         'whatsapp_auto_direct_enquiry',
+        'whatsapp_auto_new_admission',
     ];
 
     protected $casts = [
@@ -37,5 +38,6 @@ class Setting extends Model
         'unlocked_attendance_dates' => 'array',
         'whatsapp_enabled' => 'boolean',
         'whatsapp_auto_direct_enquiry' => 'boolean',
+        'whatsapp_auto_new_admission' => 'boolean',
     ];
 }
