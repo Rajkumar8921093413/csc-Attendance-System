@@ -77,6 +77,8 @@ class WhatsAppController extends Controller
             'whatsapp_access_token' => 'nullable|string',
         ]);
 
+        $oldConfig = $this->whatsAppService->getConfig();
+
         $setting = Setting::first();
         if (!$setting) {
             $setting = Setting::create([
@@ -97,6 +99,10 @@ class WhatsAppController extends Controller
         }
 
         $setting->save();
+
+        // Invalidate old and new header media IDs whenever gateway credentials/logo change
+        $this->whatsAppService->clearHeaderMediaCache($oldConfig);
+        $this->whatsAppService->clearHeaderMediaCache($this->whatsAppService->getConfig());
 
         return $this->getConfig();
     }

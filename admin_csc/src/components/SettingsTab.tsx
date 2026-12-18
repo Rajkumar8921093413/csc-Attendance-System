@@ -783,6 +783,9 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     <div>
                       <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>Phone Number ID</label>
                       <input type="text" className="glass-input" value={waPhoneNumberId} onChange={e => setWaPhoneNumberId(e.target.value)} placeholder="1040462359151663" />
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '5px', lineHeight: 1.4 }}>
+                        Actual sender number is determined by the Phone Number ID in The Gateway Solution / Meta. Update Phone Number ID later when switching to CSC&apos;s +91 75984 61840.
+                      </div>
                     </div>
 
                     <div>

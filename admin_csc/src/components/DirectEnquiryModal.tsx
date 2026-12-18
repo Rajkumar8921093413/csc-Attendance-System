@@ -205,6 +205,11 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
             `Enquiry ${code} created, but WhatsApp failed: ${res.whatsapp?.error || 'Gateway error'}`,
             'info'
           );
+        } else if (waStatus === 'skipped' && sendWhatsApp) {
+          onSuccess(
+            `Enquiry ${code} created, but WhatsApp was skipped: ${res.whatsapp?.error || 'Check WhatsApp Settings'}`,
+            'info'
+          );
         } else {
           onSuccess(`Enquiry ${code} created successfully.`, 'success');
         }
@@ -551,8 +556,8 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
             const srcLower = enquirySource.trim().toLowerCase();
             const visitVerb = srcLower === '' || srcLower === 'walk-in' ? 'visiting' : 'contacting';
             const previewBody = previewCourse
-              ? `Thank you for ${visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our ${previewCourse} course with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.`
-              : `Thank you for ${visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our career-oriented IT courses with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.`;
+              ? `Thank you for ${visitVerb} CSC! Enroll in our ${previewCourse} course for practical training, flexible batches and affordable fees. Call us to confirm your seat!`
+              : `Thank you for ${visitVerb} CSC! Enroll in our career-focused IT courses with practical training, flexible batches and affordable fees. Call us to confirm your seat!`;
 
             return (
               <div

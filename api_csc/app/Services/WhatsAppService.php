@@ -257,8 +257,8 @@ class WhatsAppService
         $visitVerb = ($sourceLower === '' || $sourceLower === 'walk-in') ? 'visiting' : 'contacting';
 
         $bodyMessage = $courseText !== ''
-            ? "Thank you for {$visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our {$courseText} course with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat."
-            : "Thank you for {$visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our career-oriented IT courses with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.";
+            ? "Thank you for {$visitVerb} CSC! Enroll in our {$courseText} course for practical training, flexible batches and affordable fees. Call us to confirm your seat!"
+            : "Thank you for {$visitVerb} CSC! Enroll in our career-focused IT courses with practical training, flexible batches and affordable fees. Call us to confirm your seat!";
 
         $bodyParams = [
             $enquiry->name,
@@ -330,7 +330,7 @@ class WhatsAppService
             'status' => 'skipped',
             'phone' => $formattedPhone,
             'message_id' => null,
-            'error' => null,
+            'error' => $reason,
         ];
     }
 
@@ -401,6 +401,15 @@ class WhatsAppService
         }
 
         return $updatedCount;
+    }
+
+    /**
+     * Clear cached Meta Media ID for header logo (e.g. when Phone Number ID or Logo URL changes).
+     */
+    public function clearHeaderMediaCache(?array $config = null): void
+    {
+        $cfg = $config ?? $this->getConfig();
+        Cache::forget($this->headerMediaCacheKey($cfg));
     }
 
     /**
