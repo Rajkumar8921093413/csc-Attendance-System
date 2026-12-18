@@ -57,6 +57,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
   const [waGlobalEnabled, setWaGlobalEnabled] = useState(true);
   const [waSenderNumber, setWaSenderNumber] = useState('+91 75984 61840');
   const [sendWhatsApp, setSendWhatsApp] = useState(true);
+  const [sendWhatsAppParent, setSendWhatsAppParent] = useState(false);
 
   useEffect(() => {
     if (!isOpen || editingEnquiry) return;
@@ -124,6 +125,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
       setPreferredTiming('');
       setEnquirySource('Walk-in');
       setReferredBy('');
+      setSendWhatsAppParent(false);
       setHandledBy('');
       setLeadStatus('New');
       setNextFollowUpDate('');
@@ -177,14 +179,27 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
         await updateDirectEnquiry(editingEnquiry.id, payload);
         onSuccess('Direct enquiry updated successfully!', 'success');
       } else {
+        const normalizeTen = (v: string) => v.replace(/\D/g, '').slice(-10);
+        const hasDistinctParent =
+          fatherGuardianMobile.trim() !== '' &&
+          normalizeTen(fatherGuardianMobile) !== '' &&
+          normalizeTen(fatherGuardianMobile) !== normalizeTen(mobile);
+
         const res = await createDirectEnquiry({
           ...payload,
           send_whatsapp: sendWhatsApp,
+          send_whatsapp_parent: sendWhatsApp && hasDistinctParent ? sendWhatsAppParent : false,
         });
         const code = res.enquiry?.enquiry_code || 'Direct Enquiry';
         const waStatus = res.whatsapp?.status;
+        const parentSent = res.whatsapp?.parent_result?.status === 'sent';
         if (waStatus === 'sent') {
-          onSuccess(`Enquiry ${code} created & WhatsApp message sent!`, 'success');
+          onSuccess(
+            parentSent
+              ? `Enquiry ${code} created & WhatsApp sent to Student + Parent!`
+              : `Enquiry ${code} created & WhatsApp message sent!`,
+            'success'
+          );
         } else if (waStatus === 'failed') {
           onSuccess(
             `Enquiry ${code} created, but WhatsApp failed: ${res.whatsapp?.error || 'Gateway error'}`,
@@ -524,110 +539,196 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
             </div>
           </div>
 
-          {!editingEnquiry && (
-            <div
-              style={{
-                marginBottom: '18px',
-                padding: '14px 16px',
-                borderRadius: '12px',
-                background: sendWhatsApp && waGlobalEnabled
-                  ? 'rgba(16, 185, 129, 0.08)'
-                  : 'var(--bg-main)',
-                border: sendWhatsApp && waGlobalEnabled
-                  ? '1px solid rgba(16, 185, 129, 0.35)'
-                  : '1px solid var(--border-glass)',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center',
-                flexWrap: 'wrap',
-                gap: '12px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 260px', minWidth: 0 }}>
-                <div
-                  style={{
-                    width: '36px',
-                    height: '36px',
-                    borderRadius: '10px',
-                    background: sendWhatsApp && waGlobalEnabled ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-card)',
-                    color: sendWhatsApp && waGlobalEnabled ? '#10b981' : 'var(--text-muted)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexShrink: 0,
-                  }}
-                >
-                  <MessageCircle size={18} />
-                </div>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Send Welcome WhatsApp Message
-                    </span>
-                    {!waGlobalEnabled && (
-                      <span
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: '9999px',
-                          background: 'var(--warning-badge-bg)',
-                          border: '1px solid var(--warning-badge-border)',
-                          color: 'var(--warning)',
-                        }}
-                      >
-                        Global WhatsApp is OFF in Settings
-                      </span>
-                    )}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px', overflowWrap: 'anywhere' }}>
-                    {!waGlobalEnabled
-                      ? 'Enable WhatsApp Integration in Settings to send automated template alerts.'
-                      : sendWhatsApp
-                      ? `Auto-sends via ${waSenderNumber} to ${mobile.trim() || fatherGuardianMobile.trim() || 'entered mobile'} using csc_utility_update.`
-                      : 'WhatsApp message will NOT be sent for this entry.'}
-                  </div>
-                </div>
-              </div>
+          {!editingEnquiry && (() => {
+            const normalizeTen = (v: string) => v.replace(/\D/g, '').slice(-10);
+            const hasDistinctParent =
+              fatherGuardianMobile.trim() !== '' &&
+              normalizeTen(fatherGuardianMobile) !== '' &&
+              normalizeTen(fatherGuardianMobile) !== normalizeTen(mobile);
+            const selectedPkg = packages.find(p => String(p.id) === interestedPackageId);
+            const previewCourse = interestedCourse.trim() || selectedPkg?.package_name || '';
+            const previewName = name.trim() || 'Student';
+            const srcLower = enquirySource.trim().toLowerCase();
+            const visitVerb = srcLower === '' || srcLower === 'walk-in' ? 'visiting' : 'contacting';
+            const previewBody = previewCourse
+              ? `Thank you for ${visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our ${previewCourse} course with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.`
+              : `Thank you for ${visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our career-oriented IT courses with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.`;
 
-              <button
-                type="button"
-                disabled={!waGlobalEnabled}
-                onClick={() => waGlobalEnabled && setSendWhatsApp(v => !v)}
-                aria-label="Toggle Send Welcome WhatsApp Message"
+            return (
+              <div
                 style={{
-                  width: '54px',
-                  height: '28px',
-                  borderRadius: '14px',
-                  border: 'none',
-                  background: !waGlobalEnabled
-                    ? 'var(--border-glass)'
-                    : sendWhatsApp
-                    ? '#10b981'
-                    : 'var(--border-glass-hover)',
-                  position: 'relative',
-                  cursor: waGlobalEnabled ? 'pointer' : 'not-allowed',
-                  opacity: waGlobalEnabled ? 1 : 0.5,
-                  transition: 'background 0.2s ease',
-                  flexShrink: 0,
+                  marginBottom: '18px',
+                  padding: '14px 16px',
+                  borderRadius: '12px',
+                  background: sendWhatsApp && waGlobalEnabled
+                    ? 'rgba(16, 185, 129, 0.08)'
+                    : 'var(--bg-main)',
+                  border: sendWhatsApp && waGlobalEnabled
+                    ? '1px solid rgba(16, 185, 129, 0.35)'
+                    : '1px solid var(--border-glass)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '12px',
                 }}
               >
-                <span
+                <div
                   style={{
-                    width: '20px',
-                    height: '20px',
-                    borderRadius: '50%',
-                    background: '#ffffff',
-                    position: 'absolute',
-                    top: '4px',
-                    left: sendWhatsApp && waGlobalEnabled ? '30px' : '4px',
-                    transition: 'left 0.2s ease',
-                    boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '12px',
                   }}
-                />
-              </button>
-            </div>
-          )}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 260px', minWidth: 0 }}>
+                    <div
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        borderRadius: '10px',
+                        background: sendWhatsApp && waGlobalEnabled ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-card)',
+                        color: sendWhatsApp && waGlobalEnabled ? '#10b981' : 'var(--text-muted)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                      }}
+                    >
+                      <MessageCircle size={18} />
+                    </div>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                          Send Welcome WhatsApp Message
+                        </span>
+                        {!waGlobalEnabled && (
+                          <span
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              padding: '2px 8px',
+                              borderRadius: '9999px',
+                              background: 'var(--warning-badge-bg)',
+                              border: '1px solid var(--warning-badge-border)',
+                              color: 'var(--warning)',
+                            }}
+                          >
+                            Global WhatsApp is OFF in Settings
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px', overflowWrap: 'anywhere' }}>
+                        {!waGlobalEnabled
+                          ? 'Enable WhatsApp Integration in Settings to send automated template alerts.'
+                          : sendWhatsApp
+                          ? `Auto-sends via ${waSenderNumber} to ${mobile.trim() || fatherGuardianMobile.trim() || 'entered mobile'} using csc_utility_update.`
+                          : 'WhatsApp message will NOT be sent for this entry.'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={!waGlobalEnabled}
+                    onClick={() => waGlobalEnabled && setSendWhatsApp(v => !v)}
+                    aria-label="Toggle Send Welcome WhatsApp Message"
+                    style={{
+                      width: '54px',
+                      height: '28px',
+                      borderRadius: '14px',
+                      border: 'none',
+                      background: !waGlobalEnabled
+                        ? 'var(--border-glass)'
+                        : sendWhatsApp
+                        ? '#10b981'
+                        : 'var(--border-glass-hover)',
+                      position: 'relative',
+                      cursor: waGlobalEnabled ? 'pointer' : 'not-allowed',
+                      opacity: waGlobalEnabled ? 1 : 0.5,
+                      transition: 'background 0.2s ease',
+                      flexShrink: 0,
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: '20px',
+                        height: '20px',
+                        borderRadius: '50%',
+                        background: '#ffffff',
+                        position: 'absolute',
+                        top: '4px',
+                        left: sendWhatsApp && waGlobalEnabled ? '30px' : '4px',
+                        transition: 'left 0.2s ease',
+                        boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                      }}
+                    />
+                  </button>
+                </div>
+
+                {waGlobalEnabled && sendWhatsApp && hasDistinctParent && (
+                  <label
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '8px',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: 'var(--text-primary)',
+                      cursor: 'pointer',
+                      paddingTop: '4px',
+                      borderTop: '1px dashed rgba(16, 185, 129, 0.25)',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={sendWhatsAppParent}
+                      onChange={e => setSendWhatsAppParent(e.target.checked)}
+                      style={{ accentColor: '#10b981', width: '15px', height: '15px', cursor: 'pointer' }}
+                    />
+                    <span>
+                      Also send copy to Father / Guardian WhatsApp ({fatherGuardianMobile.trim()})
+                    </span>
+                  </label>
+                )}
+
+                {waGlobalEnabled && sendWhatsApp && (
+                  <div
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: '8px',
+                      background: 'rgba(15, 23, 42, 0.55)',
+                      border: '1px solid var(--border-glass)',
+                      fontSize: '12px',
+                      lineHeight: 1.5,
+                      color: 'var(--text-secondary)',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.5px',
+                        color: '#10b981',
+                        marginBottom: '4px',
+                      }}
+                    >
+                      Live WhatsApp Message Preview (csc_utility_update)
+                    </div>
+                    <div style={{ color: 'var(--text-primary)', fontWeight: 600 }}>
+                      Dear {previewName}, &bull; Course Enquiry
+                    </div>
+                    <div style={{ marginTop: '3px' }}>{previewBody}</div>
+                    <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
+                      Enquiry No: DEQ-XXXX |{' '}
+                      {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           <div
             style={{

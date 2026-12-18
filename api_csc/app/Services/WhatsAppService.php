@@ -185,7 +185,8 @@ class WhatsAppService
             $response = Http::withToken($config['whatsapp_access_token'])
                 ->acceptJson()
                 ->asJson()
-                ->timeout(10)
+                ->connectTimeout(5)
+                ->timeout(15)
                 ->post($endpoint, $payload);
 
             $json = $response->json() ?? [];
@@ -203,6 +204,11 @@ class WhatsAppService
                     'message_id' => $messageId,
                     'error' => null,
                 ];
+            }
+
+            $errorCode = $json['error']['code'] ?? null;
+            if (isset($headerImageParam['id']) && in_array((int) $errorCode, [100, 131053], true)) {
+                Cache::forget($this->headerMediaCacheKey($config));
             }
 
             $apiError = $json['error']['error_data']['details']
@@ -235,23 +241,36 @@ class WhatsAppService
     }
 
     /**
-     * Send welcome WhatsApp message for a Direct Enquiry lead.
+     * Send welcome WhatsApp message for a Direct Enquiry lead (and optionally Father / Guardian).
      */
-    public function sendDirectEnquiryWelcome(DirectEnquiry $enquiry, ?int $sentBy = null): array
-    {
+    public function sendDirectEnquiryWelcome(
+        DirectEnquiry $enquiry,
+        ?int $sentBy = null,
+        bool $alsoSendToParent = false
+    ): array {
+        $enquiry->loadMissing('interestedPackage');
+
         $rawPhone = $enquiry->mobile ?: $enquiry->father_guardian_mobile;
         $dateFormatted = Carbon::parse($enquiry->enquiry_date ?? now())->format('d M Y');
-        $courseText = $enquiry->interested_course ?: 'our courses';
+        $courseText = trim((string) ($enquiry->interested_course ?: $enquiry->interestedPackage?->package_name ?: ''));
+        $sourceLower = strtolower(trim((string) $enquiry->enquiry_source));
+        $visitVerb = ($sourceLower === '' || $sourceLower === 'walk-in') ? 'visiting' : 'contacting';
 
-        return $this->sendTemplate(
+        $bodyMessage = $courseText !== ''
+            ? "Thank you for {$visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our {$courseText} course with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat."
+            : "Thank you for {$visitVerb} CSC Computer Software College, Mayiladuthurai! Joining our career-oriented IT courses with affordable fees, hands-on practical training, and flexible batch timings will give a strong boost to your career. Visit our office or call us to confirm your seat.";
+
+        $bodyParams = [
+            $enquiry->name,
+            'Course Enquiry',
+            $bodyMessage,
+            "Enquiry No: {$enquiry->enquiry_code} | {$dateFormatted}",
+        ];
+
+        $result = $this->sendTemplate(
             to: (string) $rawPhone,
             templateName: 'csc_utility_update',
-            bodyParams: [
-                $enquiry->name,
-                'Course Enquiry',
-                "Thank you for enquiring about {$courseText} at CSC Computer Software College. Our counselor will assist you with batch timings and fee details.",
-                "Enquiry No: {$enquiry->enquiry_code} | {$dateFormatted}",
-            ],
+            bodyParams: $bodyParams,
             category: 'UTILITY',
             module: 'direct_enquiry',
             referenceId: $enquiry->id,
@@ -259,6 +278,28 @@ class WhatsAppService
             recipientName: $enquiry->name,
             sentBy: $sentBy
         );
+
+        if ($alsoSendToParent && !empty($enquiry->father_guardian_mobile)) {
+            $primaryFormatted = $this->formatPhone((string) $rawPhone);
+            $parentFormatted = $this->formatPhone((string) $enquiry->father_guardian_mobile);
+
+            if ($parentFormatted && $parentFormatted !== $primaryFormatted) {
+                $parentResult = $this->sendTemplate(
+                    to: (string) $enquiry->father_guardian_mobile,
+                    templateName: 'csc_utility_update',
+                    bodyParams: $bodyParams,
+                    category: 'UTILITY',
+                    module: 'direct_enquiry',
+                    referenceId: $enquiry->id,
+                    referenceCode: $enquiry->enquiry_code,
+                    recipientName: $enquiry->father_guardian_name ?: ($enquiry->name . ' (Parent)'),
+                    sentBy: $sentBy
+                );
+                $result['parent_result'] = $parentResult;
+            }
+        }
+
+        return $result;
     }
 
     /**
@@ -367,18 +408,51 @@ class WhatsAppService
      * Sends ONLY 'id' when Meta Media upload succeeds (avoids async CDN download failures 131053),
      * or falls back cleanly to ONLY 'link' (never both keys together).
      */
+    private function headerMediaCacheKey(array $config): string
+    {
+        return 'wa_header_media_id_v1_' . md5(
+            ($config['whatsapp_api_url'] ?? '') . '|' .
+            ($config['whatsapp_phone_number_id'] ?? '') . '|' .
+            ($config['whatsapp_header_logo_url'] ?? '')
+        );
+    }
+
+    /**
+     * Ensure header image fallback URL is never localhost or 127.0.0.1 (unreachable by Meta/Gateway).
+     */
+    private function sanitizePublicLogoUrl(?string $logoUrl): string
+    {
+        $trimmed = trim((string) $logoUrl);
+        if ($trimmed === '') {
+            return self::DEFAULT_HEADER_LOGO_URL;
+        }
+
+        $host = strtolower((string) (parse_url($trimmed, PHP_URL_HOST) ?? ''));
+        if ($host === '' || $host === 'localhost' || $host === '127.0.0.1' || $host === '::1') {
+            return self::DEFAULT_HEADER_LOGO_URL;
+        }
+
+        return $trimmed;
+    }
+
+    /**
+     * Resolve header image parameter cleanly for both Localhost and Live environments:
+     * 1. Upload local/public csc-logo.png to /{phone_number_id}/media and cache the Meta Media ID (15 days).
+     * 2. Fall back strictly to a public non-localhost 'link' if media upload fails (never send both 'id' and 'link').
+     */
     private function resolveHeaderImageParameter(array $config): array
     {
         $logoUrl = $config['whatsapp_header_logo_url'];
+        $publicFallbackUrl = $this->sanitizePublicLogoUrl($logoUrl);
         $token = $config['whatsapp_access_token'];
         $phoneNumberId = $config['whatsapp_phone_number_id'];
         $apiUrl = $config['whatsapp_api_url'];
 
         if (empty($token) || empty($phoneNumberId) || empty($apiUrl)) {
-            return ['link' => $logoUrl];
+            return ['link' => $publicFallbackUrl];
         }
 
-        $cacheKey = 'wa_header_media_id_v1_' . md5($apiUrl . '|' . $phoneNumberId . '|' . $logoUrl);
+        $cacheKey = $this->headerMediaCacheKey($config);
         $cachedId = Cache::get($cacheKey);
         if (is_string($cachedId) && $cachedId !== '') {
             return ['id' => $cachedId];
@@ -403,8 +477,8 @@ class WhatsAppService
                 }
             }
 
-            if ($imageBytes === null && filter_var($logoUrl, FILTER_VALIDATE_URL)) {
-                $dl = Http::timeout(8)->get($logoUrl);
+            if ($imageBytes === null && filter_var($publicFallbackUrl, FILTER_VALIDATE_URL)) {
+                $dl = Http::connectTimeout(5)->timeout(8)->get($publicFallbackUrl);
                 if ($dl->successful() && strlen($dl->body()) > 100) {
                     $imageBytes = $dl->body();
                     $mime = $dl->header('Content-Type') ?: 'image/png';
@@ -414,7 +488,8 @@ class WhatsAppService
 
             if ($imageBytes !== null && strlen($imageBytes) > 100 && strlen($imageBytes) < 4800000) {
                 $upload = Http::withToken($token)
-                    ->timeout(10)
+                    ->connectTimeout(5)
+                    ->timeout(15)
                     ->attach('file', $imageBytes, $filename, ['Content-Type' => $mime])
                     ->post("{$apiUrl}/{$phoneNumberId}/media", [
                         'messaging_product' => 'whatsapp',
@@ -431,7 +506,7 @@ class WhatsAppService
             Log::warning('WhatsApp header media upload fallback to link: ' . $e->getMessage());
         }
 
-        return ['link' => $logoUrl];
+        return ['link' => $publicFallbackUrl];
     }
 
     private function writeLog(

@@ -54,7 +54,7 @@ export const getDirectEnquiry = async (id: number): Promise<{ success: boolean; 
 };
 
 export const createDirectEnquiry = async (
-  payload: Partial<DirectEnquiry> & { send_whatsapp?: boolean }
+  payload: Partial<DirectEnquiry> & { send_whatsapp?: boolean; send_whatsapp_parent?: boolean }
 ): Promise<{ success: boolean; message: string; enquiry: DirectEnquiry; whatsapp?: WhatsAppSendResult }> => {
   const res = await apiFetch(`${API_BASE_URL}/direct-enquiries`, {
     method: 'POST',
@@ -66,11 +66,13 @@ export const createDirectEnquiry = async (
 };
 
 export const sendDirectEnquiryWhatsApp = async (
-  id: number
+  id: number,
+  sendParent = false
 ): Promise<{ success: boolean; message: string; whatsapp: WhatsAppSendResult }> => {
   const res = await apiFetch(`${API_BASE_URL}/direct-enquiries/${id}/send-whatsapp`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ send_whatsapp_parent: sendParent }),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {

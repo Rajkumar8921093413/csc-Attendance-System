@@ -210,6 +210,7 @@ class DirectEnquiryController extends Controller
             'next_follow_up_date' => 'nullable|date',
             'notes' => 'nullable|string',
             'send_whatsapp' => 'nullable|boolean',
+            'send_whatsapp_parent' => 'nullable|boolean',
         ]);
 
         try {
@@ -276,7 +277,8 @@ class DirectEnquiryController extends Controller
                 } else {
                     $whatsappResult = $whatsAppService->sendDirectEnquiryWelcome(
                         $enquiry,
-                        $request->user()?->id
+                        $request->user()?->id,
+                        $request->boolean('send_whatsapp_parent', false)
                     );
                 }
             } catch (\Throwable $waEx) {
@@ -353,6 +355,7 @@ class DirectEnquiryController extends Controller
             'next_follow_up_date' => 'nullable|date',
             'notes' => 'nullable|string',
             'send_whatsapp' => 'nullable|boolean',
+            'send_whatsapp_parent' => 'nullable|boolean',
         ]);
 
         try {
@@ -415,7 +418,11 @@ class DirectEnquiryController extends Controller
             ], 422);
         }
 
-        $result = $whatsAppService->sendDirectEnquiryWelcome($enquiry, $request->user()?->id);
+        $result = $whatsAppService->sendDirectEnquiryWelcome(
+            $enquiry,
+            $request->user()?->id,
+            $request->boolean('send_whatsapp_parent', false)
+        );
 
         return response()->json([
             'success' => $result['success'],

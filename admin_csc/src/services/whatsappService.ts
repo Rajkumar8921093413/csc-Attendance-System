@@ -50,9 +50,11 @@ export interface WhatsAppDefaults {
 export interface WhatsAppSendResult {
   success: boolean;
   status: 'sent' | 'failed' | 'skipped';
+  message_status?: string | null;
   phone?: string;
   message_id?: string | null;
   error?: string | null;
+  parent_result?: WhatsAppSendResult | null;
 }
 
 export const getWhatsAppConfig = async (): Promise<{ success: boolean; config: WhatsAppConfig }> => {
