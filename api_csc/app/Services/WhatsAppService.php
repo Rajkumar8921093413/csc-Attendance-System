@@ -257,14 +257,14 @@ class WhatsAppService
         $visitVerb = ($sourceLower === '' || $sourceLower === 'walk-in') ? 'visiting' : 'contacting';
 
         $bodyMessage = $courseText !== ''
-            ? "Thank you for {$visitVerb} CSC! Enroll in our {$courseText} course for practical training, flexible batches and affordable fees. Call us to confirm your seat!"
-            : "Thank you for {$visitVerb} CSC! Enroll in our career-focused IT courses with practical training, flexible batches and affordable fees. Call us to confirm your seat!";
+            ? "Thank you for {$visitVerb} CSC Computer Software College. Join our {$courseText} course for practical training, flexible batches, and affordable fees."
+            : "Thank you for {$visitVerb} CSC Computer Software College. Join our career-focused IT courses for practical training, flexible batches, and affordable fees.";
 
         $bodyParams = [
             $enquiry->name,
             'Course Enquiry',
             $bodyMessage,
-            "Enquiry No: {$enquiry->enquiry_code} | {$dateFormatted}",
+            "Enquiry {$enquiry->enquiry_code}, {$dateFormatted}",
         ];
 
         $result = $this->sendTemplate(

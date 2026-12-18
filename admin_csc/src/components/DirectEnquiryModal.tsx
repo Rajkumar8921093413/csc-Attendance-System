@@ -556,8 +556,8 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
             const srcLower = enquirySource.trim().toLowerCase();
             const visitVerb = srcLower === '' || srcLower === 'walk-in' ? 'visiting' : 'contacting';
             const previewBody = previewCourse
-              ? `Thank you for ${visitVerb} CSC! Enroll in our ${previewCourse} course for practical training, flexible batches and affordable fees. Call us to confirm your seat!`
-              : `Thank you for ${visitVerb} CSC! Enroll in our career-focused IT courses with practical training, flexible batches and affordable fees. Call us to confirm your seat!`;
+              ? `Thank you for ${visitVerb} CSC Computer Software College. Join our ${previewCourse} course for practical training, flexible batches, and affordable fees.`
+              : `Thank you for ${visitVerb} CSC Computer Software College. Join our career-focused IT courses for practical training, flexible batches, and affordable fees.`;
 
             return (
               <div
@@ -726,7 +726,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
                     </div>
                     <div style={{ marginTop: '3px' }}>{previewBody}</div>
                     <div style={{ marginTop: '4px', fontSize: '11px', color: 'var(--text-muted)' }}>
-                      Enquiry No: DEQ-XXXX |{' '}
+                      Enquiry DEQ-XXXX,{' '}
                       {new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}
                     </div>
                   </div>
