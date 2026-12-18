@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DirectEnquiry;
+use App\Services\WhatsAppService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +16,7 @@ class DirectEnquiryController extends Controller
      */
     public function index(Request $request)
     {
-        $query = DirectEnquiry::with(['convertedStudent', 'interestedPackage']);
+        $query = DirectEnquiry::with(['convertedStudent', 'interestedPackage', 'latestWhatsappLog']);
 
         // Global search
         if ($request->filled('search')) {
@@ -208,6 +209,7 @@ class DirectEnquiryController extends Controller
             'lead_status' => 'nullable|string|in:New,Follow_up,Interested,Admitted,Dropped',
             'next_follow_up_date' => 'nullable|date',
             'notes' => 'nullable|string',
+            'send_whatsapp' => 'nullable|boolean',
         ]);
 
         try {
@@ -243,10 +245,56 @@ class DirectEnquiryController extends Controller
 
             DB::commit();
 
+            // Trigger WhatsApp strictly AFTER DB::commit() so enquiry creation never fails if WhatsApp fails
+            $whatsappResult = [
+                'success' => true,
+                'status' => 'skipped',
+                'phone' => $enquiry->mobile,
+                'message_id' => null,
+                'error' => null,
+            ];
+
+            try {
+                $whatsAppService = app(WhatsAppService::class);
+                $waConfig = $whatsAppService->getConfig();
+                $shouldSend = $request->has('send_whatsapp')
+                    ? $request->boolean('send_whatsapp')
+                    : (bool) $waConfig['whatsapp_auto_direct_enquiry'];
+
+                if (!$waConfig['whatsapp_enabled']) {
+                    $whatsappResult = $whatsAppService->logSkippedDirectEnquiry(
+                        $enquiry,
+                        'Global WhatsApp integration disabled in Settings',
+                        $request->user()?->id
+                    );
+                } elseif (!$shouldSend) {
+                    $whatsappResult = $whatsAppService->logSkippedDirectEnquiry(
+                        $enquiry,
+                        'Disabled by per-entry toggle or auto-send setting',
+                        $request->user()?->id
+                    );
+                } else {
+                    $whatsappResult = $whatsAppService->sendDirectEnquiryWelcome(
+                        $enquiry,
+                        $request->user()?->id
+                    );
+                }
+            } catch (\Throwable $waEx) {
+                Log::warning('Post-commit DirectEnquiry WhatsApp failed: ' . $waEx->getMessage());
+                $whatsappResult = [
+                    'success' => false,
+                    'status' => 'failed',
+                    'phone' => $enquiry->mobile,
+                    'message_id' => null,
+                    'error' => $waEx->getMessage(),
+                ];
+            }
+
             return response()->json([
                 'success' => true,
                 'message' => 'Direct enquiry created successfully',
-                'enquiry' => $enquiry->load(['convertedStudent', 'interestedPackage']),
+                'enquiry' => $enquiry->load(['convertedStudent', 'interestedPackage', 'latestWhatsappLog']),
+                'whatsapp' => $whatsappResult,
             ], 201);
         } catch (\Exception $e) {
             DB::rollBack();
@@ -264,7 +312,7 @@ class DirectEnquiryController extends Controller
      */
     public function show(int|string $id)
     {
-        $enquiry = DirectEnquiry::with(['convertedStudent', 'interestedPackage'])->findOrFail($id);
+        $enquiry = DirectEnquiry::with(['convertedStudent', 'interestedPackage', 'latestWhatsappLog'])->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -304,6 +352,7 @@ class DirectEnquiryController extends Controller
             'lead_status' => 'nullable|string|in:New,Follow_up,Interested,Admitted,Dropped',
             'next_follow_up_date' => 'nullable|date',
             'notes' => 'nullable|string',
+            'send_whatsapp' => 'nullable|boolean',
         ]);
 
         try {
@@ -312,7 +361,7 @@ class DirectEnquiryController extends Controller
             return response()->json([
                 'success' => true,
                 'message' => 'Direct enquiry updated successfully',
-                'enquiry' => $enquiry->fresh(['convertedStudent', 'interestedPackage']),
+                'enquiry' => $enquiry->fresh(['convertedStudent', 'interestedPackage', 'latestWhatsappLog']),
             ]);
         } catch (\Exception $e) {
             Log::error('Failed to update direct enquiry: ' . $e->getMessage());
@@ -344,6 +393,37 @@ class DirectEnquiryController extends Controller
                 'error' => $e->getMessage(),
             ], 500);
         }
+    }
+
+    /**
+     * Manually send or resend welcome WhatsApp message for an existing direct enquiry.
+     */
+    public function sendWhatsApp(int|string $id, Request $request, WhatsAppService $whatsAppService)
+    {
+        $enquiry = DirectEnquiry::findOrFail($id);
+        $config = $whatsAppService->getConfig();
+
+        if (!$config['whatsapp_enabled']) {
+            return response()->json([
+                'success' => false,
+                'message' => 'WhatsApp integration is currently disabled in Settings.',
+                'whatsapp' => [
+                    'status' => 'skipped',
+                    'phone' => $enquiry->mobile,
+                    'error' => 'Global WhatsApp integration is disabled in Settings.',
+                ],
+            ], 422);
+        }
+
+        $result = $whatsAppService->sendDirectEnquiryWelcome($enquiry, $request->user()?->id);
+
+        return response()->json([
+            'success' => $result['success'],
+            'message' => $result['success']
+                ? 'WhatsApp welcome message sent to ' . $result['phone']
+                : ('Failed to send WhatsApp message: ' . ($result['error'] ?? 'Unknown error')),
+            'whatsapp' => $result,
+        ], $result['success'] ? 200 : 422);
     }
 
     /**

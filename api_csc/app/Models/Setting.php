@@ -22,11 +22,20 @@ class Setting extends Model
         'gemini_model',
         'gemini_max_tokens',
         'gemini_temperature',
+        'whatsapp_enabled',
+        'whatsapp_api_url',
+        'whatsapp_phone_number_id',
+        'whatsapp_access_token',
+        'whatsapp_sender_number',
+        'whatsapp_header_logo_url',
+        'whatsapp_auto_direct_enquiry',
     ];
 
     protected $casts = [
         'biometric_status' => 'boolean',
         'face_ai_status' => 'boolean',
         'unlocked_attendance_dates' => 'array',
+        'whatsapp_enabled' => 'boolean',
+        'whatsapp_auto_direct_enquiry' => 'boolean',
     ];
 }

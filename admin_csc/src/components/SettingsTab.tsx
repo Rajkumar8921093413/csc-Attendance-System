@@ -22,12 +22,23 @@ import {
   Eye,
   EyeOff,
   Zap,
-  Power
+  Power,
+  MessageCircle,
+  Send,
+  Globe,
+  RefreshCw
 } from 'lucide-react';
 
 import type { InstituteProfile } from '../types';
 import RolesManager from './RolesManager';
 import { apiFetch } from '../utils/api';
+import {
+  getWhatsAppConfig,
+  saveWhatsAppConfig,
+  testWhatsAppConnection,
+  getWhatsAppLogs,
+  type WhatsAppLogItem,
+} from '../services/whatsappService';
 
 interface SettingsTabProps {
   theme: 'dark' | 'light';
@@ -52,7 +63,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   instituteProfile,
   setInstituteProfile
 }) => {
-  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'config' | 'security' | 'roles'>('profile');
+  const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'whatsapp' | 'config' | 'security' | 'roles'>('profile');
   const [isSaving, setIsSaving] = useState(false);
   const [isBackingUp, setIsBackingUp] = useState(false);
   const [gracePeriod, setGracePeriod] = useState(15);
@@ -91,7 +102,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   // Fetch API keys on mount
   useEffect(() => {
     const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-    fetch(`${API_BASE}/api/settings/gemini`)
+    apiFetch(`${API_BASE}/api/settings/gemini`)
       .then(res => res.json())
       .then(data => {
         if (data.gemini_api_keys) {
@@ -100,6 +111,103 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
       })
       .catch(err => console.error("Error fetching Gemini config:", err));
   }, []);
+
+  // WhatsApp Business API State
+  const [waEnabled, setWaEnabled] = useState(true);
+  const [waAutoDirectEnquiry, setWaAutoDirectEnquiry] = useState(true);
+  const [waApiUrl, setWaApiUrl] = useState('http://180.179.15.197/v23.0');
+  const [waPhoneNumberId, setWaPhoneNumberId] = useState('1040462359151663');
+  const [waSenderNumber, setWaSenderNumber] = useState('+91 75984 61840');
+  const [waHeaderLogoUrl, setWaHeaderLogoUrl] = useState('https://admin-csc.ramsenterprises.com/csc-logo.png');
+  const [waAccessTokenInput, setWaAccessTokenInput] = useState('');
+  const [waHasToken, setWaHasToken] = useState(false);
+  const [waMaskedToken, setWaMaskedToken] = useState('');
+  const [showWaToken, setShowWaToken] = useState(false);
+  const [isSavingWa, setIsSavingWa] = useState(false);
+  const [waTestPhone, setWaTestPhone] = useState('');
+  const [waTestTemplate, setWaTestTemplate] = useState<'csc_utility_update' | 'csc_greetings_offers'>('csc_utility_update');
+  const [isTestingWa, setIsTestingWa] = useState(false);
+  const [waWebhookUrl, setWaWebhookUrl] = useState('');
+  const [waWebhookVerifyToken, setWaWebhookVerifyToken] = useState('csc_whatsapp_verify');
+  const [waLogs, setWaLogs] = useState<WhatsAppLogItem[]>([]);
+  const [isLoadingWaLogs, setIsLoadingWaLogs] = useState(false);
+
+  const loadWaLogs = () => {
+    setIsLoadingWaLogs(true);
+    getWhatsAppLogs(20)
+      .then(res => {
+        if (res.success && res.logs?.data) {
+          setWaLogs(res.logs.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setIsLoadingWaLogs(false));
+  };
+
+  useEffect(() => {
+    getWhatsAppConfig()
+      .then(res => {
+        if (res.success && res.config) {
+          setWaEnabled(res.config.whatsapp_enabled);
+          setWaAutoDirectEnquiry(res.config.whatsapp_auto_direct_enquiry);
+          setWaApiUrl(res.config.whatsapp_api_url || 'http://180.179.15.197/v23.0');
+          setWaPhoneNumberId(res.config.whatsapp_phone_number_id || '1040462359151663');
+          setWaSenderNumber(res.config.whatsapp_sender_number || '+91 75984 61840');
+          setWaHeaderLogoUrl(res.config.whatsapp_header_logo_url || 'https://admin-csc.ramsenterprises.com/csc-logo.png');
+          setWaHasToken(res.config.has_token);
+          setWaMaskedToken(res.config.masked_token || '');
+          setWaWebhookUrl(res.config.webhook_url || '');
+          setWaWebhookVerifyToken(res.config.webhook_verify_token || 'csc_whatsapp_verify');
+        }
+      })
+      .catch(() => {
+        // Silent fallback if user lacks view permission or table not migrated yet
+      });
+    loadWaLogs();
+  }, []);
+
+  const handleSaveWhatsApp = async () => {
+    setIsSavingWa(true);
+    try {
+      const res = await saveWhatsAppConfig({
+        whatsapp_enabled: waEnabled,
+        whatsapp_auto_direct_enquiry: waAutoDirectEnquiry,
+        whatsapp_api_url: waApiUrl.trim(),
+        whatsapp_phone_number_id: waPhoneNumberId.trim(),
+        whatsapp_sender_number: waSenderNumber.trim(),
+        whatsapp_header_logo_url: waHeaderLogoUrl.trim(),
+        whatsapp_access_token: waAccessTokenInput.trim() || undefined,
+      });
+      if (res.config) {
+        setWaHasToken(res.config.has_token);
+        setWaMaskedToken(res.config.masked_token || '');
+        setWaAccessTokenInput('');
+      }
+      triggerToast('WhatsApp Business API settings saved!', 'success');
+    } catch (err: any) {
+      triggerToast(err.message || 'Failed to save WhatsApp settings.', 'info');
+    } finally {
+      setIsSavingWa(false);
+    }
+  };
+
+  const handleTestWhatsApp = async () => {
+    if (!waTestPhone.trim()) {
+      triggerToast('Enter a mobile number to send a test WhatsApp message.', 'info');
+      return;
+    }
+    setIsTestingWa(true);
+    try {
+      const res = await testWhatsAppConnection(waTestPhone.trim(), waTestTemplate);
+      triggerToast(res.message || 'Test WhatsApp message queued/accepted by Gateway!', 'success');
+      loadWaLogs();
+    } catch (err: any) {
+      triggerToast(err.message || 'Test WhatsApp message failed.', 'info');
+      loadWaLogs();
+    } finally {
+      setIsTestingWa(false);
+    }
+  };
 
   // Timetable State
   const [timetable, setTimetable] = useState([
@@ -211,7 +319,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px', height: '100%' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
           <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <SettingsIcon size={28} className="text-gradient" /> 
@@ -233,10 +341,10 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         </button>
       </div>
 
-      <div style={{ display: 'flex', gap: '24px', flex: 1, minHeight: 0 }}>
+      <div className="responsive-sidebar-grid" style={{ flex: 1, minHeight: 0 }}>
         
         {/* Sidebar Nav */}
-        <div style={{ width: '250px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
           
           <button
             onClick={() => setActiveSubTab('profile')}
@@ -301,6 +409,17 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             }}
           >
             <Sparkles size={18} /> AI Configuration
+          </button>
+
+          <button
+            onClick={() => setActiveSubTab('whatsapp')}
+            style={{
+              padding: '12px 16px', borderRadius: '12px', border: 'none', background: activeSubTab === 'whatsapp' ? '#10b981' : 'transparent',
+              color: activeSubTab === 'whatsapp' ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '12px',
+              fontWeight: activeSubTab === 'whatsapp' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
+            }}
+          >
+            <MessageCircle size={18} /> WhatsApp Business
           </button>
 
           <button
@@ -560,7 +679,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     </div>
                   )}
 
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
                     <p style={{ margin: '0', fontSize: '12px', color: 'var(--text-muted)' }}>Multiple keys will automatically rotate to bypass rate limits.</p>
                     <button 
                       onClick={handleTestGemini}
@@ -588,6 +707,260 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 </div>
 
 
+              </div>
+            </div>
+          )}
+
+          {activeSubTab === 'whatsapp' && (
+            <div className="fade-in">
+              <div style={{ position: 'absolute', top: -100, right: -100, width: 250, height: 250, background: '#10b981', filter: 'blur(120px)', opacity: 0.14, borderRadius: '50%', pointerEvents: 'none' }}></div>
+
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <MessageCircle size={24} color="#10b981" /> WhatsApp Business API (Gateway v23.0)
+              </h3>
+              <p style={{ margin: '0 0 24px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                Configure automated WhatsApp template alerts using approved templates (<code>csc_utility_update</code> &amp; <code>csc_greetings_offers</code>).
+              </p>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                {/* Toggles Card */}
+                <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-glass)', display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>Enable WhatsApp Integration</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Master switch for all automated and manual WhatsApp messages.</div>
+                    </div>
+                    <div
+                      onClick={() => setWaEnabled(v => !v)}
+                      style={{
+                        width: '56px', height: '30px', borderRadius: '16px',
+                        background: waEnabled ? '#10b981' : 'var(--border-glass-hover)',
+                        position: 'relative', cursor: 'pointer', transition: 'background 0.25s ease', flexShrink: 0,
+                      }}
+                    >
+                      <div style={{
+                        width: '22px', height: '22px', borderRadius: '50%', background: '#ffffff',
+                        position: 'absolute', top: '4px', left: waEnabled ? '30px' : '4px',
+                        transition: 'left 0.25s ease', boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                      }} />
+                    </div>
+                  </div>
+
+                  <div style={{ borderTop: '1px dashed var(--border-glass)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--text-primary)' }}>Auto-Send Welcome Message on New Direct Enquiry</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Default state for the per-entry WhatsApp toggle when logging walk-in/phone enquiries.</div>
+                    </div>
+                    <div
+                      onClick={() => setWaAutoDirectEnquiry(v => !v)}
+                      style={{
+                        width: '56px', height: '30px', borderRadius: '16px',
+                        background: waAutoDirectEnquiry ? 'var(--primary)' : 'var(--border-glass-hover)',
+                        position: 'relative', cursor: 'pointer', transition: 'background 0.25s ease', flexShrink: 0,
+                      }}
+                    >
+                      <div style={{
+                        width: '22px', height: '22px', borderRadius: '50%', background: '#ffffff',
+                        position: 'absolute', top: '4px', left: waAutoDirectEnquiry ? '30px' : '4px',
+                        transition: 'left 0.25s ease', boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                      }} />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Gateway Credentials Card */}
+                <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-glass)' }}>
+                  <h4 style={{ margin: '0 0 16px 0', fontSize: '15px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Globe size={17} color="#10b981" /> Gateway Endpoints &amp; Credentials
+                  </h4>
+
+                  <div className="responsive-grid-2" style={{ gap: '16px' }}>
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>Sender WhatsApp Number</label>
+                      <input type="text" className="glass-input" value={waSenderNumber} onChange={e => setWaSenderNumber(e.target.value)} placeholder="+91 75984 61840" />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>Phone Number ID</label>
+                      <input type="text" className="glass-input" value={waPhoneNumberId} onChange={e => setWaPhoneNumberId(e.target.value)} placeholder="1040462359151663" />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>API Base URL</label>
+                      <input type="text" className="glass-input" value={waApiUrl} onChange={e => setWaApiUrl(e.target.value)} placeholder="http://180.179.15.197/v23.0" />
+                    </div>
+
+                    <div>
+                      <label style={{ display: 'block', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>Header Logo Public URL</label>
+                      <input type="url" className="glass-input" value={waHeaderLogoUrl} onChange={e => setWaHeaderLogoUrl(e.target.value)} placeholder="https://admin-csc.ramsenterprises.com/csc-logo.png" />
+                    </div>
+
+                    <div style={{ gridColumn: '1 / -1' }}>
+                      <label style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', fontSize: '12.5px', color: 'var(--text-secondary)', marginBottom: '6px', fontWeight: 600 }}>
+                        <span>Bearer Access Token</span>
+                        {waHasToken && (
+                          <span style={{ color: '#10b981', fontFamily: 'monospace', fontSize: '11.5px' }}>
+                            Saved: {waMaskedToken} (Leave blank to keep existing token)
+                          </span>
+                        )}
+                      </label>
+                      <div style={{ position: 'relative' }}>
+                        <input
+                          type={showWaToken ? 'text' : 'password'}
+                          className="glass-input"
+                          value={waAccessTokenInput}
+                          onChange={e => setWaAccessTokenInput(e.target.value)}
+                          placeholder={waHasToken ? 'Enter new token only if replacing...' : 'Paste Gateway Bearer Access Token...'}
+                          style={{ paddingRight: '42px' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowWaToken(v => !v)}
+                          style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}
+                        >
+                          {showWaToken ? <EyeOff size={16} /> : <Eye size={16} />}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '18px' }}>
+                    <button
+                      type="button"
+                      onClick={handleSaveWhatsApp}
+                      disabled={isSavingWa}
+                      className="btn-primary"
+                      style={{ background: '#10b981', borderColor: '#059669' }}
+                    >
+                      {isSavingWa ? <span className="spinner spinner-sm" /> : <Save size={16} />}
+                      {isSavingWa ? 'Saving...' : 'Save WhatsApp Settings'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Test Connection Card */}
+                <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-glass)' }}>
+                  <h4 style={{ margin: '0 0 12px 0', fontSize: '15px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Send size={16} color="var(--primary)" /> Test Connection
+                  </h4>
+                  <p style={{ margin: '0 0 14px 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                    Save your Bearer Token above first, then send a real template message to verify delivery.
+                  </p>
+                  <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center' }}>
+                    <input
+                      type="text"
+                      className="glass-input"
+                      style={{ flex: '1 1 200px' }}
+                      placeholder="Test mobile number (e.g. 9876543210)"
+                      value={waTestPhone}
+                      onChange={e => setWaTestPhone(e.target.value)}
+                    />
+                    <select
+                      className="glass-input"
+                      style={{ width: '210px' }}
+                      value={waTestTemplate}
+                      onChange={e => setWaTestTemplate(e.target.value as 'csc_utility_update' | 'csc_greetings_offers')}
+                    >
+                      <option value="csc_utility_update">csc_utility_update (Utility)</option>
+                      <option value="csc_greetings_offers">csc_greetings_offers (Marketing)</option>
+                    </select>
+                    <button
+                      type="button"
+                      onClick={handleTestWhatsApp}
+                      disabled={isTestingWa}
+                      className="btn-secondary"
+                      style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
+                    >
+                      {isTestingWa ? <span className="spinner spinner-sm" /> : <Zap size={15} />}
+                      {isTestingWa ? 'Sending...' : 'Send Test Message'}
+                    </button>
+                  </div>
+                </div>
+
+                {/* Delivery Webhook & Audit Logs Card */}
+                <div style={{ background: 'var(--bg-card)', padding: '20px', borderRadius: '16px', border: '1px solid var(--border-glass)' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+                    <h4 style={{ margin: 0, fontSize: '15px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <MessageCircle size={16} color="#10b981" /> Webhook &amp; Delivery Logs
+                    </h4>
+                    <button
+                      type="button"
+                      onClick={loadWaLogs}
+                      disabled={isLoadingWaLogs}
+                      className="btn-secondary"
+                      style={{ padding: '6px 12px', fontSize: '12px' }}
+                    >
+                      <RefreshCw size={13} className={isLoadingWaLogs ? 'spin' : ''} /> Refresh Logs
+                    </button>
+                  </div>
+
+                  {waWebhookUrl && (
+                    <div style={{ padding: '10px 14px', borderRadius: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', marginBottom: '14px', fontSize: '12px', color: 'var(--text-secondary)', overflowWrap: 'anywhere' }}>
+                      <div>
+                        <strong>Webhook Callback URL:</strong> <code>{waWebhookUrl}</code>
+                      </div>
+                      <div style={{ marginTop: '4px' }}>
+                        <strong>Verify Token:</strong> <code>{waWebhookVerifyToken}</code> <span style={{ color: 'var(--text-muted)' }}>(Configure in Gateway / Meta Webhook to capture async delivery errors like 131053 / 131042)</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {waLogs.length === 0 ? (
+                    <div style={{ padding: '20px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                      No WhatsApp logs recorded yet.
+                    </div>
+                  ) : (
+                    <div className="table-responsive-wrapper">
+                      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12.5px', minWidth: '640px', textAlign: 'left' }}>
+                        <thead>
+                          <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)' }}>
+                            <th style={{ padding: '8px 10px' }}>Code</th>
+                            <th style={{ padding: '8px 10px' }}>Recipient</th>
+                            <th style={{ padding: '8px 10px' }}>Template</th>
+                            <th style={{ padding: '8px 10px' }}>Status</th>
+                            <th style={{ padding: '8px 10px' }}>Gateway ID / Error</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {waLogs.map(log => {
+                            const isOk = log.status === 'delivered' || log.status === 'read' || log.status === 'sent';
+                            const isFail = log.status === 'failed';
+                            return (
+                              <tr key={log.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
+                                <td style={{ padding: '8px 10px', fontFamily: 'monospace', color: 'var(--primary)' }}>
+                                  {log.reference_code || log.module}
+                                </td>
+                                <td style={{ padding: '8px 10px' }}>
+                                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{log.recipient_name || '—'}</div>
+                                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{log.recipient_phone}</div>
+                                </td>
+                                <td style={{ padding: '8px 10px', fontFamily: 'monospace', fontSize: '11.5px' }}>{log.template_name}</td>
+                                <td style={{ padding: '8px 10px' }}>
+                                  <span
+                                    style={{
+                                      padding: '2px 8px',
+                                      borderRadius: '9999px',
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      background: isFail ? 'var(--danger-badge-bg)' : isOk ? 'var(--success-badge-bg)' : 'var(--warning-badge-bg)',
+                                      color: isFail ? 'var(--danger)' : isOk ? 'var(--success)' : 'var(--warning)',
+                                      textTransform: 'capitalize',
+                                    }}
+                                  >
+                                    {log.status === 'sent' ? 'Accepted / Sent' : log.status}
+                                  </span>
+                                </td>
+                                <td style={{ padding: '8px 10px', maxWidth: '280px', overflowWrap: 'anywhere', fontSize: '11.5px', color: isFail ? 'var(--danger)' : 'var(--text-secondary)' }}>
+                                  {log.error_message || log.provider_message_id || '—'}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
           )}

@@ -2,7 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, User, Phone, BookOpen, MapPin, Calendar, MessageSquare,
-  Edit3, GraduationCap, CheckCircle, Clock, Share2
+  Edit3, GraduationCap, CheckCircle, Clock, Share2, MessageCircle
 } from 'lucide-react';
 import type { DirectEnquiry } from '../types';
 
@@ -12,6 +12,8 @@ interface DirectEnquiryViewModalProps {
   enquiry: DirectEnquiry | null;
   onEdit: (enquiry: DirectEnquiry) => void;
   onConvertToAdmission: (enquiry: DirectEnquiry) => void;
+  onSendWhatsApp?: (enquiry: DirectEnquiry) => void;
+  isSendingWhatsApp?: boolean;
 }
 
 const getStatusBadgeStyle = (status: string) => {
@@ -37,6 +39,8 @@ const DirectEnquiryViewModal: React.FC<DirectEnquiryViewModalProps> = ({
   enquiry,
   onEdit,
   onConvertToAdmission,
+  onSendWhatsApp,
+  isSendingWhatsApp = false,
 }) => {
   if (!isOpen || !enquiry) return null;
 
@@ -307,6 +311,25 @@ const DirectEnquiryViewModal: React.FC<DirectEnquiryViewModalProps> = ({
             Close
           </button>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {onSendWhatsApp && (
+              <button
+                type="button"
+                disabled={isSendingWhatsApp}
+                onClick={() => onSendWhatsApp(enquiry)}
+                className="btn-secondary"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  borderColor: 'rgba(16, 185, 129, 0.45)',
+                  color: '#10b981',
+                  background: 'rgba(16, 185, 129, 0.1)',
+                }}
+              >
+                {isSendingWhatsApp ? <span className="spinner spinner-sm" /> : <MessageCircle size={15} />}
+                {isSendingWhatsApp ? 'Sending...' : 'Send WhatsApp'}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {

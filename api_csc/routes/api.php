@@ -13,8 +13,10 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 
-// Public Auth
+// Public Auth & Webhooks
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/whatsapp/webhook', [\App\Http\Controllers\WhatsAppController::class, 'verifyWebhook']);
+Route::post('/whatsapp/webhook', [\App\Http\Controllers\WhatsAppController::class, 'receiveWebhook']);
 
 // Authenticated API
 Route::middleware('auth:sanctum')->group(function () {
@@ -76,6 +78,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/import-bulk', [\App\Http\Controllers\DirectEnquiryController::class, 'importBulk'])->middleware('check.permission:students,add');
         Route::get('/', [\App\Http\Controllers\DirectEnquiryController::class, 'index'])->middleware('check.permission:students,view');
         Route::post('/', [\App\Http\Controllers\DirectEnquiryController::class, 'store'])->middleware('check.permission:students,add');
+        Route::post('/{id}/send-whatsapp', [\App\Http\Controllers\DirectEnquiryController::class, 'sendWhatsApp'])->middleware('check.permission:students,edit');
         Route::get('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'show'])->middleware('check.permission:students,view');
         Route::put('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'update'])->middleware('check.permission:students,edit');
         Route::delete('/{id}', [\App\Http\Controllers\DirectEnquiryController::class, 'destroy'])->middleware('check.permission:students,delete');
@@ -144,7 +147,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/profile', [\App\Http\Controllers\SettingController::class, 'updateProfile'])->middleware('check.permission:settings,edit');
         Route::get('/gemini', [\App\Http\Controllers\GeminiController::class, 'getConfig']);
         Route::post('/test-gemini', [\App\Http\Controllers\GeminiController::class, 'updateAndTest'])->middleware('check.permission:settings,edit');
+        Route::get('/whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'getConfig']);
+        Route::post('/whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'updateConfig'])->middleware('check.permission:settings,edit');
+        Route::post('/test-whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'testMessage'])->middleware('check.permission:settings,edit');
+        Route::get('/whatsapp-logs', [\App\Http\Controllers\WhatsAppController::class, 'logs']);
     });
+
+    // Lightweight WhatsApp defaults for counselors/staff (authenticated, no admin Settings permission needed)
+    Route::get('/whatsapp/defaults', [\App\Http\Controllers\WhatsAppController::class, 'getDefaults']);
 
     // Roles Management
     Route::apiResource('roles', RoleController::class)->middleware('check.permission:settings,view');

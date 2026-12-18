@@ -58,6 +58,13 @@ class DirectEnquiry extends Model
         return $this->belongsTo(Package::class, 'interested_package_id');
     }
 
+    public function latestWhatsappLog()
+    {
+        return $this->hasOne(WhatsAppLog::class, 'reference_id')
+            ->where('module', 'direct_enquiry')
+            ->latestOfMany();
+    }
+
     /**
      * Generate a sequential unique enquiry code like DEQ-0001.
      */

@@ -1,6 +1,7 @@
 import { apiFetch, handleApiError } from '../utils/api';
 import * as XLSX from 'xlsx';
 import type { DirectEnquiry, DirectEnquiryFilters, DirectEnquiryStats } from '../types';
+import type { WhatsAppSendResult } from './whatsappService';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -53,8 +54,8 @@ export const getDirectEnquiry = async (id: number): Promise<{ success: boolean; 
 };
 
 export const createDirectEnquiry = async (
-  payload: Partial<DirectEnquiry>
-): Promise<{ success: boolean; message: string; enquiry: DirectEnquiry }> => {
+  payload: Partial<DirectEnquiry> & { send_whatsapp?: boolean }
+): Promise<{ success: boolean; message: string; enquiry: DirectEnquiry; whatsapp?: WhatsAppSendResult }> => {
   const res = await apiFetch(`${API_BASE_URL}/direct-enquiries`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -62,6 +63,20 @@ export const createDirectEnquiry = async (
   });
   if (!res.ok) throw await handleApiError(res, 'Failed to create direct enquiry');
   return res.json();
+};
+
+export const sendDirectEnquiryWhatsApp = async (
+  id: number
+): Promise<{ success: boolean; message: string; whatsapp: WhatsAppSendResult }> => {
+  const res = await apiFetch(`${API_BASE_URL}/direct-enquiries/${id}/send-whatsapp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || data.whatsapp?.error || 'Failed to send WhatsApp message');
+  }
+  return data;
 };
 
 export const updateDirectEnquiry = async (

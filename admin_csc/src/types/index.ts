@@ -212,6 +212,13 @@ export interface DirectEnquiry {
   updated_at?: string;
   converted_student?: any;
   interested_package?: PackageItem | null;
+  latest_whatsapp_log?: {
+    id: number;
+    status: string;
+    provider_message_id?: string | null;
+    error_message?: string | null;
+    created_at?: string;
+  } | null;
 }
 
 export interface DirectEnquiryStats {

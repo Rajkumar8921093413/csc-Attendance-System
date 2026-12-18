@@ -1,0 +1,472 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\DirectEnquiry;
+use App\Models\Setting;
+use App\Models\WhatsAppLog;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Log;
+
+class WhatsAppService
+{
+    public const DEFAULT_API_URL = 'http://180.179.15.197/v23.0';
+    public const DEFAULT_PHONE_NUMBER_ID = '1040462359151663';
+    public const DEFAULT_SENDER_NUMBER = '+91 75984 61840';
+    public const DEFAULT_HEADER_LOGO_URL = 'https://admin-csc.ramsenterprises.com/csc-logo.png';
+
+    /**
+     * Load WhatsApp settings from DB with safe config('services.whatsapp.*') defaults.
+     * Using config() ensures .env values continue working when `php artisan config:cache` is active on live.
+     */
+    public function getConfig(): array
+    {
+        $setting = Setting::first();
+        $envCfg = config('services.whatsapp', []);
+
+        $dbToken = $setting?->whatsapp_access_token ? trim((string) $setting->whatsapp_access_token) : '';
+        $cfgToken = !empty($envCfg['access_token']) ? trim((string) $envCfg['access_token']) : '';
+        $accessToken = $dbToken !== '' ? $dbToken : $cfgToken;
+
+        $defaultUrl = $envCfg['api_url'] ?: self::DEFAULT_API_URL;
+        $defaultPhoneId = $envCfg['phone_number_id'] ?: self::DEFAULT_PHONE_NUMBER_ID;
+        $defaultSender = $envCfg['sender_number'] ?: self::DEFAULT_SENDER_NUMBER;
+        $defaultLogo = $envCfg['header_logo_url'] ?: self::DEFAULT_HEADER_LOGO_URL;
+
+        return [
+            'whatsapp_enabled' => $setting?->whatsapp_enabled ?? (bool) ($envCfg['enabled'] ?? true),
+            'whatsapp_api_url' => rtrim((string) ($setting?->whatsapp_api_url ?: $defaultUrl), '/'),
+            'whatsapp_phone_number_id' => trim((string) ($setting?->whatsapp_phone_number_id ?: $defaultPhoneId)),
+            'whatsapp_access_token' => $accessToken,
+            'whatsapp_sender_number' => trim((string) ($setting?->whatsapp_sender_number ?: $defaultSender)),
+            'whatsapp_header_logo_url' => trim((string) ($setting?->whatsapp_header_logo_url ?: $defaultLogo)),
+            'whatsapp_auto_direct_enquiry' => $setting?->whatsapp_auto_direct_enquiry ?? (bool) ($envCfg['auto_direct_enquiry'] ?? true),
+        ];
+    }
+
+    /**
+     * Normalize Indian mobile numbers into international digits (91XXXXXXXXXX).
+     */
+    public function formatPhone(?string $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+
+        $digits = preg_replace('/\D+/', '', $raw);
+        if (!$digits) {
+            return null;
+        }
+
+        $len = strlen($digits);
+        if ($len === 10) {
+            return '91' . $digits;
+        }
+        if ($len === 11 && str_starts_with($digits, '0')) {
+            return '91' . substr($digits, 1);
+        }
+        if ($len >= 11 && $len <= 15) {
+            return $digits;
+        }
+
+        return null;
+    }
+
+    /**
+     * Sanitize template parameter to prevent Meta Error 132018 (newlines/tabs/multi-spaces).
+     */
+    public function sanitizeParam(?string $value): string
+    {
+        $clean = str_replace(["\r", "\n", "\t"], ' ', (string) ($value ?? ''));
+        $clean = preg_replace('/\s{2,}/', ' ', $clean);
+        $clean = trim((string) $clean);
+
+        return $clean !== '' ? $clean : '-';
+    }
+
+    /**
+     * Send an approved WhatsApp Cloud API v23.0 template with Image Header + 4 Body parameters.
+     */
+    public function sendTemplate(
+        string $to,
+        string $templateName,
+        array $bodyParams,
+        string $category = 'UTILITY',
+        string $module = 'general',
+        ?int $referenceId = null,
+        ?string $referenceCode = null,
+        ?string $recipientName = null,
+        ?int $sentBy = null,
+        bool $ignoreMasterDisabled = false
+    ): array {
+        $config = $this->getConfig();
+        $formattedPhone = $this->formatPhone($to);
+
+        // Normalize up to 4 body parameters cleanly
+        $paramsList = [];
+        foreach (array_values($bodyParams) as $param) {
+            $paramsList[] = [
+                'type' => 'text',
+                'text' => $this->sanitizeParam((string) $param),
+            ];
+        }
+
+        // Resolve header image parameter: prefer cached Meta Media ID (only 'id'), fallback cleanly to public URL (only 'link')
+        $headerImageParam = $this->resolveHeaderImageParameter($config);
+
+        $payload = [
+            'messaging_product' => 'whatsapp',
+            'recipient_type' => 'individual',
+            'to' => $formattedPhone ?: trim($to),
+            'type' => 'template',
+            'template' => [
+                'name' => $templateName,
+                'language' => [
+                    'code' => 'en',
+                ],
+                'components' => [
+                    [
+                        'type' => 'header',
+                        'parameters' => [
+                            [
+                                'type' => 'image',
+                                'image' => $headerImageParam,
+                            ],
+                        ],
+                    ],
+                    [
+                        'type' => 'body',
+                        'parameters' => $paramsList,
+                    ],
+                ],
+            ],
+            'biz_opaque_callback_data' => $referenceCode ?: $module,
+        ];
+
+        // Guard checks before making outbound HTTP request
+        if (!$ignoreMasterDisabled && !$config['whatsapp_enabled']) {
+            $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $formattedPhone ?: $to, $templateName, $category, $payload, 'skipped', null, 'WhatsApp integration disabled in settings', $sentBy);
+            return [
+                'success' => false,
+                'status' => 'skipped',
+                'phone' => $formattedPhone ?: $to,
+                'message_id' => null,
+                'error' => 'WhatsApp integration is disabled in Settings.',
+            ];
+        }
+
+        if (!$formattedPhone) {
+            $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $to, $templateName, $category, $payload, 'failed', null, 'Invalid recipient phone number', $sentBy);
+            return [
+                'success' => false,
+                'status' => 'failed',
+                'phone' => $to,
+                'message_id' => null,
+                'error' => 'Invalid phone number format (minimum 10 digits required).',
+            ];
+        }
+
+        if (empty($config['whatsapp_access_token'])) {
+            $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $formattedPhone, $templateName, $category, $payload, 'failed', null, 'WhatsApp access token is not configured', $sentBy);
+            return [
+                'success' => false,
+                'status' => 'failed',
+                'phone' => $formattedPhone,
+                'message_id' => null,
+                'error' => 'WhatsApp Bearer Access Token is missing. Please configure it in Settings.',
+            ];
+        }
+
+        $endpoint = "{$config['whatsapp_api_url']}/{$config['whatsapp_phone_number_id']}/messages";
+
+        try {
+            $response = Http::withToken($config['whatsapp_access_token'])
+                ->acceptJson()
+                ->asJson()
+                ->timeout(10)
+                ->post($endpoint, $payload);
+
+            $json = $response->json() ?? [];
+
+            if ($response->successful()) {
+                $messageId = $json['messages'][0]['id'] ?? null;
+                $messageStatus = $json['messages'][0]['message_status'] ?? 'accepted';
+                $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $formattedPhone, $templateName, $category, $payload, 'sent', $messageId, null, $sentBy, $json);
+
+                return [
+                    'success' => true,
+                    'status' => 'sent',
+                    'message_status' => $messageStatus,
+                    'phone' => $formattedPhone,
+                    'message_id' => $messageId,
+                    'error' => null,
+                ];
+            }
+
+            $apiError = $json['error']['error_data']['details']
+                ?? $json['error']['message']
+                ?? $json['message']
+                ?? ('HTTP ' . $response->status() . ': ' . substr($response->body(), 0, 300));
+
+            $providerBody = is_array($json) && !empty($json) ? $json : ['raw_body' => substr($response->body(), 0, 1000)];
+            $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $formattedPhone, $templateName, $category, $payload, 'failed', null, $apiError, $sentBy, $providerBody);
+
+            return [
+                'success' => false,
+                'status' => 'failed',
+                'phone' => $formattedPhone,
+                'message_id' => null,
+                'error' => $apiError,
+            ];
+        } catch (\Throwable $e) {
+            Log::warning('WhatsApp API exception: ' . $e->getMessage());
+            $this->writeLog($module, $referenceId, $referenceCode, $recipientName, $formattedPhone, $templateName, $category, $payload, 'failed', null, $e->getMessage(), $sentBy);
+
+            return [
+                'success' => false,
+                'status' => 'failed',
+                'phone' => $formattedPhone,
+                'message_id' => null,
+                'error' => $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Send welcome WhatsApp message for a Direct Enquiry lead.
+     */
+    public function sendDirectEnquiryWelcome(DirectEnquiry $enquiry, ?int $sentBy = null): array
+    {
+        $rawPhone = $enquiry->mobile ?: $enquiry->father_guardian_mobile;
+        $dateFormatted = Carbon::parse($enquiry->enquiry_date ?? now())->format('d M Y');
+        $courseText = $enquiry->interested_course ?: 'our courses';
+
+        return $this->sendTemplate(
+            to: (string) $rawPhone,
+            templateName: 'csc_utility_update',
+            bodyParams: [
+                $enquiry->name,
+                'Course Enquiry',
+                "Thank you for enquiring about {$courseText} at CSC Computer Software College. Our counselor will assist you with batch timings and fee details.",
+                "Enquiry No: {$enquiry->enquiry_code} | {$dateFormatted}",
+            ],
+            category: 'UTILITY',
+            module: 'direct_enquiry',
+            referenceId: $enquiry->id,
+            referenceCode: $enquiry->enquiry_code,
+            recipientName: $enquiry->name,
+            sentBy: $sentBy
+        );
+    }
+
+    /**
+     * Record a skipped WhatsApp log when user opted out per entry or globally.
+     */
+    public function logSkippedDirectEnquiry(DirectEnquiry $enquiry, string $reason, ?int $sentBy = null): array
+    {
+        $rawPhone = (string) ($enquiry->mobile ?: $enquiry->father_guardian_mobile ?: '');
+        $formattedPhone = $this->formatPhone($rawPhone) ?: $rawPhone;
+
+        $this->writeLog(
+            'direct_enquiry',
+            $enquiry->id,
+            $enquiry->enquiry_code,
+            $enquiry->name,
+            $formattedPhone,
+            'csc_utility_update',
+            'UTILITY',
+            null,
+            'skipped',
+            null,
+            $reason,
+            $sentBy
+        );
+
+        return [
+            'success' => true,
+            'status' => 'skipped',
+            'phone' => $formattedPhone,
+            'message_id' => null,
+            'error' => null,
+        ];
+    }
+
+    /**
+     * Update whatsapp_logs from Meta Cloud API / Gateway delivery webhook payloads.
+     */
+    public function processWebhookPayload(array $payload): int
+    {
+        $statuses = [];
+
+        // Standard Meta Cloud API webhook envelope
+        foreach (($payload['entry'] ?? []) as $entry) {
+            foreach (($entry['changes'] ?? []) as $change) {
+                $valueStatuses = $change['value']['statuses'] ?? [];
+                if (is_array($valueStatuses)) {
+                    foreach ($valueStatuses as $st) {
+                        if (is_array($st)) {
+                            $statuses[] = $st;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Direct statuses array fallback
+        if (isset($payload['statuses']) && is_array($payload['statuses'])) {
+            foreach ($payload['statuses'] as $st) {
+                if (is_array($st)) {
+                    $statuses[] = $st;
+                }
+            }
+        }
+
+        // Single flat status payload fallback
+        if (isset($payload['id'], $payload['status'])) {
+            $statuses[] = $payload;
+        }
+
+        $updatedCount = 0;
+
+        foreach ($statuses as $st) {
+            $wamid = $st['id'] ?? $st['message_id'] ?? null;
+            $statusVal = strtolower((string) ($st['status'] ?? ''));
+            if (!$wamid || !in_array($statusVal, ['sent', 'delivered', 'read', 'failed'], true)) {
+                continue;
+            }
+
+            $log = WhatsAppLog::where('provider_message_id', $wamid)->first();
+            if (!$log) {
+                continue;
+            }
+
+            $errorDetail = $log->error_message;
+            if ($statusVal === 'failed' && !empty($st['errors']) && is_array($st['errors'])) {
+                $err0 = $st['errors'][0];
+                $code = $err0['code'] ?? '';
+                $title = $err0['title'] ?? $err0['message'] ?? 'Delivery failed';
+                $details = $err0['error_data']['details'] ?? '';
+                $errorDetail = trim(implode(' | ', array_filter([$code ? "Code {$code}" : '', $title, $details])));
+            }
+
+            $log->update([
+                'status' => $statusVal,
+                'error_message' => $errorDetail,
+                'webhook_status_payload' => $st,
+            ]);
+            $updatedCount++;
+        }
+
+        return $updatedCount;
+    }
+
+    /**
+     * Resolve template header image parameter.
+     * Sends ONLY 'id' when Meta Media upload succeeds (avoids async CDN download failures 131053),
+     * or falls back cleanly to ONLY 'link' (never both keys together).
+     */
+    private function resolveHeaderImageParameter(array $config): array
+    {
+        $logoUrl = $config['whatsapp_header_logo_url'];
+        $token = $config['whatsapp_access_token'];
+        $phoneNumberId = $config['whatsapp_phone_number_id'];
+        $apiUrl = $config['whatsapp_api_url'];
+
+        if (empty($token) || empty($phoneNumberId) || empty($apiUrl)) {
+            return ['link' => $logoUrl];
+        }
+
+        $cacheKey = 'wa_header_media_id_v1_' . md5($apiUrl . '|' . $phoneNumberId . '|' . $logoUrl);
+        $cachedId = Cache::get($cacheKey);
+        if (is_string($cachedId) && $cachedId !== '') {
+            return ['id' => $cachedId];
+        }
+
+        try {
+            $imageBytes = null;
+            $mime = 'image/png';
+            $filename = 'csc-logo.png';
+
+            $isDefaultLogo = str_contains($logoUrl, 'csc-logo.png');
+            if ($isDefaultLogo) {
+                $localPaths = [
+                    public_path('csc-logo.png'),
+                    base_path('../admin_csc/public/csc-logo.png'),
+                ];
+                foreach ($localPaths as $p) {
+                    if ($p && is_file($p) && is_readable($p)) {
+                        $imageBytes = file_get_contents($p);
+                        break;
+                    }
+                }
+            }
+
+            if ($imageBytes === null && filter_var($logoUrl, FILTER_VALIDATE_URL)) {
+                $dl = Http::timeout(8)->get($logoUrl);
+                if ($dl->successful() && strlen($dl->body()) > 100) {
+                    $imageBytes = $dl->body();
+                    $mime = $dl->header('Content-Type') ?: 'image/png';
+                    $filename = str_contains($mime, 'jpeg') || str_contains($mime, 'jpg') ? 'header.jpg' : 'header.png';
+                }
+            }
+
+            if ($imageBytes !== null && strlen($imageBytes) > 100 && strlen($imageBytes) < 4800000) {
+                $upload = Http::withToken($token)
+                    ->timeout(10)
+                    ->attach('file', $imageBytes, $filename, ['Content-Type' => $mime])
+                    ->post("{$apiUrl}/{$phoneNumberId}/media", [
+                        'messaging_product' => 'whatsapp',
+                        'type' => $mime,
+                    ]);
+
+                $uploadedId = $upload->json('id');
+                if ($upload->successful() && is_string($uploadedId) && $uploadedId !== '') {
+                    Cache::put($cacheKey, $uploadedId, now()->addDays(15));
+                    return ['id' => $uploadedId];
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('WhatsApp header media upload fallback to link: ' . $e->getMessage());
+        }
+
+        return ['link' => $logoUrl];
+    }
+
+    private function writeLog(
+        string $module,
+        ?int $referenceId,
+        ?string $referenceCode,
+        ?string $recipientName,
+        string $recipientPhone,
+        string $templateName,
+        string $category,
+        ?array $payload,
+        string $status,
+        ?string $providerMessageId,
+        ?string $errorMessage,
+        ?int $sentBy,
+        ?array $providerResponse = null
+    ): void {
+        try {
+            WhatsAppLog::create([
+                'module' => $module,
+                'reference_id' => $referenceId,
+                'reference_code' => $referenceCode,
+                'recipient_name' => $recipientName,
+                'recipient_phone' => $recipientPhone,
+                'template_name' => $templateName,
+                'category' => $category,
+                'payload' => $payload,
+                'status' => $status,
+                'provider_message_id' => $providerMessageId,
+                'provider_response' => $providerResponse,
+                'error_message' => $errorMessage,
+                'sent_by' => $sentBy,
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Failed to write WhatsAppLog: ' . $e->getMessage());
+        }
+    }
+}

@@ -1,13 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Save, User, BookOpen, MapPin, MessageSquare } from 'lucide-react';
+import { X, Save, User, BookOpen, MapPin, MessageSquare, MessageCircle } from 'lucide-react';
 import { createDirectEnquiry, updateDirectEnquiry } from '../services/directEnquiryService';
+import { getWhatsAppDefaults } from '../services/whatsappService';
 import type { DirectEnquiry, DirectEnquiryStatus, PackageItem } from '../types';
 
 interface DirectEnquiryModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess: (msg: string) => void;
+  onSuccess: (msg: string, type?: 'success' | 'info' | 'error') => void;
   editingEnquiry?: DirectEnquiry | null;
   packages?: PackageItem[];
   triggerToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
@@ -51,6 +52,27 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
   const [nextFollowUpDate, setNextFollowUpDate] = useState('');
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+
+  // Per-entry WhatsApp Auto-Send state (create mode only)
+  const [waGlobalEnabled, setWaGlobalEnabled] = useState(true);
+  const [waSenderNumber, setWaSenderNumber] = useState('+91 75984 61840');
+  const [sendWhatsApp, setSendWhatsApp] = useState(true);
+
+  useEffect(() => {
+    if (!isOpen || editingEnquiry) return;
+    getWhatsAppDefaults()
+      .then(res => {
+        if (res.success) {
+          setWaGlobalEnabled(res.whatsapp_enabled);
+          setWaSenderNumber(res.whatsapp_sender_number || '+91 75984 61840');
+          setSendWhatsApp(Boolean(res.whatsapp_enabled && res.whatsapp_auto_direct_enquiry));
+        }
+      })
+      .catch(() => {
+        setWaGlobalEnabled(true);
+        setSendWhatsApp(true);
+      });
+  }, [isOpen, editingEnquiry]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -153,10 +175,24 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
 
       if (editingEnquiry) {
         await updateDirectEnquiry(editingEnquiry.id, payload);
-        onSuccess('Direct enquiry updated successfully!');
+        onSuccess('Direct enquiry updated successfully!', 'success');
       } else {
-        await createDirectEnquiry(payload);
-        onSuccess('Direct enquiry recorded successfully!');
+        const res = await createDirectEnquiry({
+          ...payload,
+          send_whatsapp: sendWhatsApp,
+        });
+        const code = res.enquiry?.enquiry_code || 'Direct Enquiry';
+        const waStatus = res.whatsapp?.status;
+        if (waStatus === 'sent') {
+          onSuccess(`Enquiry ${code} created & WhatsApp message sent!`, 'success');
+        } else if (waStatus === 'failed') {
+          onSuccess(
+            `Enquiry ${code} created, but WhatsApp failed: ${res.whatsapp?.error || 'Gateway error'}`,
+            'info'
+          );
+        } else {
+          onSuccess(`Enquiry ${code} created successfully.`, 'success');
+        }
       }
       onClose();
     } catch (err: any) {
@@ -487,6 +523,111 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
               </div>
             </div>
           </div>
+
+          {!editingEnquiry && (
+            <div
+              style={{
+                marginBottom: '18px',
+                padding: '14px 16px',
+                borderRadius: '12px',
+                background: sendWhatsApp && waGlobalEnabled
+                  ? 'rgba(16, 185, 129, 0.08)'
+                  : 'var(--bg-main)',
+                border: sendWhatsApp && waGlobalEnabled
+                  ? '1px solid rgba(16, 185, 129, 0.35)'
+                  : '1px solid var(--border-glass)',
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '12px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: '1 1 260px', minWidth: 0 }}>
+                <div
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '10px',
+                    background: sendWhatsApp && waGlobalEnabled ? 'rgba(16, 185, 129, 0.16)' : 'var(--bg-card)',
+                    color: sendWhatsApp && waGlobalEnabled ? '#10b981' : 'var(--text-muted)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <MessageCircle size={18} />
+                </div>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Send Welcome WhatsApp Message
+                    </span>
+                    {!waGlobalEnabled && (
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 600,
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          background: 'var(--warning-badge-bg)',
+                          border: '1px solid var(--warning-badge-border)',
+                          color: 'var(--warning)',
+                        }}
+                      >
+                        Global WhatsApp is OFF in Settings
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '3px', overflowWrap: 'anywhere' }}>
+                    {!waGlobalEnabled
+                      ? 'Enable WhatsApp Integration in Settings to send automated template alerts.'
+                      : sendWhatsApp
+                      ? `Auto-sends via ${waSenderNumber} to ${mobile.trim() || fatherGuardianMobile.trim() || 'entered mobile'} using csc_utility_update.`
+                      : 'WhatsApp message will NOT be sent for this entry.'}
+                  </div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={!waGlobalEnabled}
+                onClick={() => waGlobalEnabled && setSendWhatsApp(v => !v)}
+                aria-label="Toggle Send Welcome WhatsApp Message"
+                style={{
+                  width: '54px',
+                  height: '28px',
+                  borderRadius: '14px',
+                  border: 'none',
+                  background: !waGlobalEnabled
+                    ? 'var(--border-glass)'
+                    : sendWhatsApp
+                    ? '#10b981'
+                    : 'var(--border-glass-hover)',
+                  position: 'relative',
+                  cursor: waGlobalEnabled ? 'pointer' : 'not-allowed',
+                  opacity: waGlobalEnabled ? 1 : 0.5,
+                  transition: 'background 0.2s ease',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    width: '20px',
+                    height: '20px',
+                    borderRadius: '50%',
+                    background: '#ffffff',
+                    position: 'absolute',
+                    top: '4px',
+                    left: sendWhatsApp && waGlobalEnabled ? '30px' : '4px',
+                    transition: 'left 0.2s ease',
+                    boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
+                  }}
+                />
+              </button>
+            </div>
+          )}
 
           <div
             style={{

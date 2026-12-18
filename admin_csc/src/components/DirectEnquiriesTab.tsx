@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   PhoneIncoming, Plus, Search, Upload, Download, Eye, Edit3, Trash2,
   GraduationCap, RefreshCw, Sparkles, Clock, CheckCircle, XCircle,
-  Users, CalendarClock, SlidersHorizontal, RotateCcw, Phone, MapPin
+  Users, CalendarClock, SlidersHorizontal, RotateCcw, Phone, MapPin, MessageCircle
 } from 'lucide-react';
 import {
   getDirectEnquiries,
@@ -10,6 +10,7 @@ import {
   updateDirectEnquiry,
   deleteDirectEnquiry,
   exportDirectEnquiriesExcel,
+  sendDirectEnquiryWhatsApp,
 } from '../services/directEnquiryService';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import DirectEnquiryModal from './DirectEnquiryModal';
@@ -101,6 +102,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
   const [viewingEnquiry, setViewingEnquiry] = useState<DirectEnquiry | null>(null);
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [sendingWaId, setSendingWaId] = useState<number | null>(null);
 
   // Debounce search
   useEffect(() => {
@@ -220,6 +222,20 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
       fetchEnquiries(1, false);
     } catch (err: any) {
       triggerToast(err.message || 'Failed to update status', 'error');
+    }
+  };
+
+  const handleSendWhatsApp = async (enquiry: DirectEnquiry) => {
+    setSendingWaId(enquiry.id);
+    try {
+      const res = await sendDirectEnquiryWhatsApp(enquiry.id);
+      triggerToast(res.message || `WhatsApp message sent to ${enquiry.name}`, 'success');
+      fetchEnquiries(1, false);
+    } catch (err: any) {
+      triggerToast(err.message || 'Failed to send WhatsApp message.', 'info');
+      fetchEnquiries(1, false);
+    } finally {
+      setSendingWaId(null);
     }
   };
 
@@ -854,6 +870,34 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {statusStyle.label}
                           </span>
                         )}
+                        {item.latest_whatsapp_log && (
+                          <div
+                            title={item.latest_whatsapp_log.error_message || item.latest_whatsapp_log.provider_message_id || 'WhatsApp Log'}
+                            style={{
+                              marginTop: '4px',
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              color:
+                                item.latest_whatsapp_log.status === 'failed'
+                                  ? 'var(--danger)'
+                                  : item.latest_whatsapp_log.status === 'skipped'
+                                  ? 'var(--text-muted)'
+                                  : '#10b981',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <MessageCircle size={11} />
+                            <span>
+                              WA:{' '}
+                              {item.latest_whatsapp_log.status === 'sent'
+                                ? 'Accepted'
+                                : item.latest_whatsapp_log.status}
+                            </span>
+                          </div>
+                        )}
                       </td>
 
                       {/* Actions */}
@@ -871,6 +915,29 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                           >
                             <Eye size={14} />
                           </button>
+
+                          {checkPermission('students', 'edit') && (
+                            <button
+                              type="button"
+                              disabled={sendingWaId === item.id}
+                              className="icon-button"
+                              style={{
+                                width: '30px',
+                                height: '30px',
+                                background: 'rgba(16, 185, 129, 0.12)',
+                                borderColor: 'rgba(16, 185, 129, 0.35)',
+                                color: '#10b981',
+                              }}
+                              title="Send / Resend Welcome WhatsApp"
+                              onClick={() => handleSendWhatsApp(item)}
+                            >
+                              {sendingWaId === item.id ? (
+                                <span className="spinner spinner-sm" />
+                              ) : (
+                                <MessageCircle size={14} />
+                              )}
+                            </button>
+                          )}
 
                           {checkPermission('students', 'edit') && (
                             <button
@@ -948,8 +1015,8 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
           setIsAddEditOpen(false);
           setEditingEnquiry(null);
         }}
-        onSuccess={msg => {
-          triggerToast(msg, 'success');
+        onSuccess={(msg, type) => {
+          triggerToast(msg, type || 'success');
           fetchEnquiries(1, false);
           loadMeta();
         }}
@@ -970,6 +1037,8 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
           setIsAddEditOpen(true);
         }}
         onConvertToAdmission={onConvertToAdmission}
+        onSendWhatsApp={checkPermission('students', 'edit') ? handleSendWhatsApp : undefined}
+        isSendingWhatsApp={Boolean(viewingEnquiry && sendingWaId === viewingEnquiry.id)}
       />
 
       <DirectEnquiryImportModal
