@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Upload, Download, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { studentLeadService } from '../services/studentLeadService';
 import { STUDENT_LEAD_CLASS_OPTIONS } from '../constants/studentLeadClasses';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface StudentLeadImportModalProps {
   isOpen: boolean;
@@ -19,6 +20,7 @@ const StudentLeadImportModal: React.FC<StudentLeadImportModalProps> = ({
   const [isUploading, setIsUploading] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 

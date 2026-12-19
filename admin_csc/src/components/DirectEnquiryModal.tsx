@@ -4,6 +4,7 @@ import { X, Save, User, BookOpen, MapPin, MessageSquare, MessageCircle } from 'l
 import { createDirectEnquiry, updateDirectEnquiry } from '../services/directEnquiryService';
 import { getWhatsAppDefaults } from '../services/whatsappService';
 import type { DirectEnquiry, DirectEnquiryStatus, PackageItem } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface DirectEnquiryModalProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
   const [nextFollowUpDate, setNextFollowUpDate] = useState('');
   const [notes, setNotes] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   // Per-entry WhatsApp Auto-Send state (create mode only)
   const [waGlobalEnabled, setWaGlobalEnabled] = useState(true);

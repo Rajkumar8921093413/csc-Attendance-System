@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { IndianRupee, PieChart as PieChartIcon, AlertCircle, TrendingUp, Plus, Edit2, Trash2 } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 import { expenseService } from '../services/expenseService';
 import type { ExpenseRecord, ExpenseAnalytics } from '../services/expenseService';
 import AddExpenseModal from './AddExpenseModal';
+import ConfirmDialog from './ConfirmDialog';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 const COLORS = ['#06b6d4', '#a855f7', '#f59e0b', '#10b981', '#ef4444', '#3b82f6', '#f43f5e', '#8b5cf6'];
 
@@ -16,10 +18,15 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
   
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef, !loading);
   
   // Modals and Forms
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingExpense, setEditingExpense] = useState<ExpenseRecord | null>(null);
+  const [deleteExpenseId, setDeleteExpenseId] = useState<number | null>(null);
+  const [isDeletingExpense, setIsDeletingExpense] = useState(false);
 
   // Filters
   const [filters, setFilters] = useState({
@@ -81,6 +88,8 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
     hasMore,
     isLoading: loading || loadingMore,
     onLoadMore: () => loadData(page + 1, false),
+    rootRef: tableScrollRef,
+    rootMargin: '160px',
   });
 
   useEffect(() => {
@@ -106,14 +115,22 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
     }
   };
 
-  const handleDelete = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this expense record?')) return;
+  const handleDelete = (id: number) => {
+    setDeleteExpenseId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (deleteExpenseId === null) return;
+    setIsDeletingExpense(true);
     try {
-      await expenseService.deleteExpense(id);
+      await expenseService.deleteExpense(deleteExpenseId);
       triggerToast('Expense deleted', 'success');
+      setDeleteExpenseId(null);
       loadData();
     } catch (error) {
       triggerToast('Failed to delete expense', 'error');
+    } finally {
+      setIsDeletingExpense(false);
     }
   };
 
@@ -180,9 +197,12 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
       <div className="expenses-main-grid">
         
         {/* Left: Ledger & Filters */}
-        <div className="glass-panel" style={{ padding: '24px' }}>
+        <div ref={tableCardRef} className="glass-panel sticky-table-card" style={{ padding: 0 }}>
           {/* Filters */}
-          <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
+          <div
+            className="sticky-table-toolbar"
+            style={{ padding: '18px 20px', display: 'flex', gap: '16px', flexWrap: 'wrap' }}
+          >
             <div style={{ flex: 1, minWidth: '150px' }}>
               <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-muted)', display: 'block', marginBottom: '8px' }}>Month</label>
               <select className="glass-input filter-input" value={filters.month} onChange={e => setFilters({...filters, month: e.target.value})}>
@@ -205,17 +225,20 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
           </div>
 
           {/* Table */}
-          <div className="table-container" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '800px' }}>
+          <div
+            ref={tableScrollRef}
+            className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+          >
+            <table className="glass-table sticky-header-table" style={{ minWidth: '800px' }}>
               <thead>
-                <tr style={{ borderBottom: '2px solid var(--border-glass)' }}>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Date</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Category</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Description</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px' }}>Method</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'right' }}>Amount</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'center' }}>Status</th>
-                  <th style={{ padding: '16px 12px', color: 'var(--text-muted)', fontWeight: '600', fontSize: '13px', textAlign: 'center' }}>Actions</th>
+                <tr className="sticky-col-header-row">
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Method</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th style={{ textAlign: 'center' }}>Status</th>
+                  <th style={{ textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -250,21 +273,41 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
                 )}
               </tbody>
             </table>
+
+            {/* Infinite Scroll Sentinel inside scroll container */}
+            {hasMore && (
+              <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
+                {loadingMore ? (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px' }}>
+                    <span className="spinner spinner-sm" /> Loading more expenses...
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '12px' }}>Scroll for more expenses...</span>
+                )}
+              </div>
+            )}
           </div>
-          
-          {/* Infinite Scroll Sentinel */}
-          {hasMore && (
-            <div ref={observerTarget} style={{ textAlign: 'center', padding: '16px', color: 'var(--text-muted)' }}>
-              {loadingMore ? (
-                <>
-                  <div className="loader" style={{ margin: '0 auto 8px' }}></div>
-                  <span style={{ fontSize: '12.5px' }}>Loading more expenses...</span>
-                </>
-              ) : (
-                <span style={{ fontSize: '12px' }}>Scroll for more expenses...</span>
-              )}
-            </div>
-          )}
+
+          <div
+            className="sticky-table-footer"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 18px',
+              flexWrap: 'wrap',
+              gap: '10px',
+            }}
+          >
+            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Showing {expenses.length} expenses
+            </span>
+            {!hasMore && expenses.length > 0 && (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                All expenses loaded
+              </span>
+            )}
+          </div>
         </div>
 
         {/* Right: Analytics Chart */}
@@ -306,6 +349,19 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
         onClose={() => { setIsModalOpen(false); setEditingExpense(null); }}
         onSave={handleSaveExpense}
         editingExpense={editingExpense}
+      />
+
+      <ConfirmDialog
+        isOpen={deleteExpenseId !== null}
+        title="Delete Expense Record"
+        message="Are you sure you want to delete this expense record? This action cannot be undone."
+        confirmLabel="Delete Expense"
+        variant="danger"
+        isLoading={isDeletingExpense}
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!isDeletingExpense) setDeleteExpenseId(null);
+        }}
       />
 
       <style>{`

@@ -1,6 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useRef } from 'react';
 import { Search, Plus, Users } from 'lucide-react';
 import type { Student, User } from '../types';
+import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface StudentsTabProps {
   students: Student[];
@@ -29,27 +31,21 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
   onStudentClick,
   onAddStudent
 }) => {
-  const observerTarget = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      entries => {
-        if (entries[0].isIntersecting && loadMore) {
-          loadMore();
-        }
-      },
-      { threshold: 1.0 }
-    );
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(
+    tableCardRef,
+    tableScrollRef,
+    !studentsLoading && students.length > 0
+  );
 
-    if (observerTarget.current) {
-      observer.observe(observerTarget.current);
-    }
-
-    return () => {
-      if (observerTarget.current) {
-        observer.unobserve(observerTarget.current);
-      }
-    };
-  }, [observerTarget, loadMore]);
+  const observerTarget = useInfiniteScroll<HTMLDivElement>({
+    hasMore: Boolean(hasMoreStudents),
+    isLoading: studentsLoading,
+    onLoadMore: loadMore,
+    rootRef: tableScrollRef,
+    rootMargin: '160px',
+  });
 
   const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -123,21 +119,24 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           )}
         </div>
       ) : (
-      <div className="glass-panel" style={{ overflow: 'hidden' }}>
-        <div className="table-responsive-wrapper">
-          <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '880px' }}>
+      <div ref={tableCardRef} className="glass-panel sticky-table-card">
+        <div
+          ref={tableScrollRef}
+          className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+        >
+          <table className="glass-table sticky-header-table" style={{ fontSize: '13px', minWidth: '880px' }}>
           <thead>
-            <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>S.No</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Student Code</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Full Name</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Category</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Institute/Company</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Sub Details</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Contact No</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Enrolled Package</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Status</th>
-              <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)' }}>Certificate</th>
+            <tr className="sticky-col-header-row">
+              <th>S.No</th>
+              <th>Student Code</th>
+              <th>Full Name</th>
+              <th>Category</th>
+              <th>Institute/Company</th>
+              <th>Sub Details</th>
+              <th>Contact No</th>
+              <th>Enrolled Package</th>
+              <th>Status</th>
+              <th className="sticky-action-col">Certificate</th>
             </tr>
           </thead>
           <tbody>
@@ -199,12 +198,12 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                       {stu.status}
                     </span>
                   </td>
-                  <td style={{ padding: '16px 20px' }}>
+                  <td className="sticky-action-col" style={{ padding: '16px 20px' }}>
                     <span style={{ 
                       display: 'inline-flex', 
                       alignItems: 'center', 
                       gap: '4px', 
-                      color: stu.certificate_status === 'Issued' ? 'var(--success)' : 'var(--text-muted)', 
+                      color: stu.certificate_status === 'Issued' ? 'var(--success)' : 'var(--text-muted)',  
                       fontWeight: '600', 
                       fontSize: '12px',
                       background: stu.certificate_status === 'Issued' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)',
@@ -217,20 +216,40 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                   </td>
                 </tr>
             ))}
-            {/* Infinite Scroll Observer Target */}
-            {hasMoreStudents && (
-              <tr ref={observerTarget}>
-                <td colSpan={10} style={{ padding: '16px', textAlign: 'center' }}>
-                  {studentsLoading ? (
-                    <div className="pulse-indicator" style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-                  ) : (
-                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Scroll for more...</span>
-                  )}
-                </td>
-              </tr>
-            )}
           </tbody>
         </table>
+
+          {/* Infinite Scroll Observer Target inside scroll container */}
+          {hasMoreStudents && (
+            <div ref={observerTarget} style={{ padding: '14px 16px', textAlign: 'center' }}>
+              {studentsLoading ? (
+                <div className="pulse-indicator" style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+              ) : (
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Scroll for more...</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div
+          className="sticky-table-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 18px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            Showing {students.length} enrolled students
+          </span>
+          {!hasMoreStudents && (
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              All students loaded
+            </span>
+          )}
         </div>
       </div>
       )}

@@ -3,6 +3,7 @@ import { Plus, Edit2, Trash2, Calendar, Award, Search } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
+import ConfirmDialog from './ConfirmDialog';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface OffersTabProps {
@@ -17,6 +18,8 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingOffer, setEditingOffer] = useState<Offer | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [deleteOfferId, setDeleteOfferId] = useState<number | string | null>(null);
+  const [isDeletingOffer, setIsDeletingOffer] = useState(false);
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
@@ -72,14 +75,22 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
     fetchOffers(1, true);
   };
 
-  const handleDelete = async (id: number | string) => {
-    if (!window.confirm('Are you sure you want to delete this offer?')) return;
+  const handleDelete = (id: number | string) => {
+    setDeleteOfferId(id);
+  };
+
+  const confirmDeleteOffer = async () => {
+    if (deleteOfferId === null) return;
+    setIsDeletingOffer(true);
     try {
-      await offerService.deleteOffer(id);
+      await offerService.deleteOffer(deleteOfferId);
       triggerToast('Offer deleted successfully', 'success');
+      setDeleteOfferId(null);
       fetchOffers(1, true);
     } catch (err: any) {
       triggerToast(err.message, 'info');
+    } finally {
+      setIsDeletingOffer(false);
     }
   };
 
@@ -237,6 +248,19 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
         onClose={handleCloseModal}
         onSuccess={handleOfferSuccess}
         triggerToast={triggerToast}
+      />
+
+      <ConfirmDialog
+        isOpen={deleteOfferId !== null}
+        title="Delete Offer"
+        message="Are you sure you want to delete this offer? Students already enrolled will keep existing discounts."
+        confirmLabel="Delete Offer"
+        variant="danger"
+        isLoading={isDeletingOffer}
+        onConfirm={confirmDeleteOffer}
+        onCancel={() => {
+          if (!isDeletingOffer) setDeleteOfferId(null);
+        }}
       />
 
     </div>

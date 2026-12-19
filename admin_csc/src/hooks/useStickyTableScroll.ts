@@ -6,14 +6,18 @@ import { useEffect, useState, type RefObject } from 'react';
  */
 export function useStickyTableScroll(
   cardRef: RefObject<HTMLElement | null>,
-  tableScrollRef: RefObject<HTMLElement | null>
+  tableScrollRef: RefObject<HTMLElement | null>,
+  reattachKey: unknown = true
 ) {
   const [isTableScrolled, setIsTableScrolled] = useState(false);
 
   useEffect(() => {
     const tableScrollEl = tableScrollRef.current;
     const cardEl = cardRef.current;
-    if (!tableScrollEl || !cardEl) return;
+    if (!tableScrollEl || !cardEl) {
+      setIsTableScrolled(false);
+      return;
+    }
 
     const handleScroll = () => {
       setIsTableScrolled(tableScrollEl.scrollTop > 2);
@@ -62,7 +66,7 @@ export function useStickyTableScroll(
       tableScrollEl.removeEventListener('scroll', handleScroll);
       tableScrollEl.removeEventListener('wheel', handleWheel);
     };
-  }, [cardRef, tableScrollRef]);
+  }, [cardRef, tableScrollRef, reattachKey]);
 
   return { isTableScrolled };
 }

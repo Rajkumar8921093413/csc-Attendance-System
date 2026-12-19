@@ -280,9 +280,9 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
             onClick={() => setShowAvailability(!showAvailability)}
             style={{ 
               display: 'flex', alignItems: 'center', gap: '8px', 
-              background: showAvailability ? 'var(--primary)' : 'rgba(255,255,255,0.05)', 
+              background: showAvailability ? 'var(--primary)' : 'var(--bg-card)', 
               border: showAvailability ? '1px solid var(--primary)' : '1px solid var(--border-glass)', 
-              borderRadius: '12px', padding: '8px 16px', color: '#fff', cursor: 'pointer',
+              borderRadius: '12px', padding: '8px 16px', color: showAvailability ? 'var(--btn-primary-text)' : 'var(--text-primary)', cursor: 'pointer',
               fontWeight: '600', transition: 'all 0.2s', fontSize: '13px'
             }}
             className="hover-lift"
@@ -343,13 +343,13 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
                 const isToday = new Date().toDateString() === dayInfo.fullDate.toDateString();
                 return (
                   <div key={idx} style={{ 
-                    textAlign: 'center', background: isToday ? 'rgba(56, 189, 248, 0.1)' : 'rgba(255,255,255,0.03)', 
-                    padding: '8px 0', borderRadius: '12px', border: isToday ? '1px solid rgba(56, 189, 248, 0.3)' : '1px solid rgba(255,255,255,0.05)'
+                    textAlign: 'center', background: isToday ? 'var(--primary-muted)' : 'var(--bg-main)', 
+                    padding: '8px 0', borderRadius: '12px', border: isToday ? '1px solid var(--primary)' : '1px solid var(--border-glass)'
                   }}>
                     <div style={{ fontSize: '11px', fontWeight: '600', color: isToday ? 'var(--primary)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
                       {dayInfo.dayName}
                     </div>
-                    <div style={{ fontSize: '15px', fontWeight: '700', color: isToday ? '#fff' : 'var(--text-primary)' }}>
+                    <div style={{ fontSize: '15px', fontWeight: '700', color: isToday ? 'var(--primary)' : 'var(--text-primary)' }}>
                       {dayInfo.dateStr}
                     </div>
                   </div>
@@ -358,16 +358,16 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
             </div>
 
             {/* Timetable Plot Area */}
-            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, 1fr)`, gap: '16px', position: 'relative', minHeight: '500px', height: 'calc(100vh - 380px)', borderTop: '1px solid rgba(255,255,255,0.05)' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, 1fr)`, gap: '16px', position: 'relative', minHeight: '500px', height: 'calc(100vh - 380px)', borderTop: '1px solid var(--border-glass)' }}>
               
               {/* Horizontal Grid Lines */}
               {HOURS.map((h, i) => (
-                <div key={h} style={{ position: 'absolute', top: `${(i / 14) * 100}%`, left: 0, right: 0, height: '1px', background: 'rgba(255,255,255,0.03)', borderBottom: '1px dashed rgba(255,255,255,0.02)', zIndex: 0 }}></div>
+                <div key={h} style={{ position: 'absolute', top: `${(i / 14) * 100}%`, left: 0, right: 0, height: '1px', background: 'var(--border-subtle)', borderBottom: '1px dashed var(--border-subtle)', zIndex: 0 }}></div>
               ))}
 
               {/* Day Columns */}
               {weekDaysInfo.map((dayInfo, dayIndex) => (
-                <div key={dayIndex} style={{ position: 'relative', borderLeft: '1px dashed rgba(255, 255, 255, 0.05)', borderRight: '1px dashed rgba(255, 255, 255, 0.05)', zIndex: 1, background: new Date().toDateString() === dayInfo.fullDate.toDateString() ? 'rgba(56, 189, 248, 0.02)' : 'transparent' }}>
+                <div key={dayIndex} style={{ position: 'relative', borderLeft: '1px dashed var(--border-subtle)', borderRight: '1px dashed var(--border-subtle)', zIndex: 1, background: new Date().toDateString() === dayInfo.fullDate.toDateString() ? 'var(--primary-muted)' : 'transparent' }}>
                   
                   {/* Plot active batches on every day only if they are scheduled for that date */}
                   {filteredBatches.filter(batch => isBatchActiveOnDate(batch, dayInfo.fullDate)).map(batch => {
@@ -459,10 +459,10 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
               ✕
             </button>
           </div>
-          <div className="glass-panel" style={{ overflowX: 'auto', border: 'none', background: 'rgba(0,0,0,0.2)' }}>
+          <div className="glass-panel" style={{ overflowX: 'auto', border: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
             <table className="glass-table" style={{ width: '100%', borderCollapse: 'collapse' }}>
               <thead>
-                <tr style={{ background: 'rgba(255,255,255,0.05)', borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                <tr style={{ background: 'var(--bg-main)', borderBottom: '1px solid var(--border-glass)' }}>
                   <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Staff Name</th>
                   <th style={{ padding: '16px', textAlign: 'left', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Shift Timings</th>
                   <th style={{ padding: '16px', textAlign: 'center', fontSize: '12px', textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.5px' }}>Total (Hrs)</th>
@@ -474,8 +474,8 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
               </thead>
               <tbody>
                 {staffAvailability.map((stf: any) => (
-                  <tr key={stf.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }} className="hover-highlight">
-                    <td style={{ padding: '16px', color: '#fff', fontWeight: '600' }}>
+                  <tr key={stf.id} style={{ borderBottom: '1px solid var(--border-subtle)' }} className="hover-highlight">
+                    <td style={{ padding: '16px', color: 'var(--text-primary)', fontWeight: '600' }}>
                       {stf.name}
                       <div style={{ fontSize: '9px', color: 'var(--text-muted)', marginTop: '2px' }}>
                         API Data: [{stf.shift_time_from === '' ? 'EMPTY' : stf.shift_time_from}]
@@ -484,7 +484,7 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
                     <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>
                       {stf.hasShift ? `${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_from))} - ${formatHourDisplay(parseTimeStrToDecimal(stf.shift_time_to))}` : 'Not Set'}
                     </td>
-                    <td style={{ padding: '16px', textAlign: 'center', color: '#fff' }}>
+                    <td style={{ padding: '16px', textAlign: 'center', color: 'var(--text-primary)' }}>
                       {stf.hasShift ? stf.totalShiftHours.toFixed(1) : '-'}
                     </td>
                     <td style={{ padding: '16px', textAlign: 'center', color: 'var(--secondary)' }}>

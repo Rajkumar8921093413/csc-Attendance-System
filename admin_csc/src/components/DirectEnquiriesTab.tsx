@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   PhoneIncoming, Plus, Search, Upload, Download, Eye, Edit3, Trash2,
   GraduationCap, RefreshCw, Sparkles, Clock, CheckCircle, XCircle,
@@ -13,9 +13,11 @@ import {
   sendDirectEnquiryWhatsApp,
 } from '../services/directEnquiryService';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 import DirectEnquiryModal from './DirectEnquiryModal';
 import DirectEnquiryViewModal from './DirectEnquiryViewModal';
 import DirectEnquiryImportModal from './DirectEnquiryImportModal';
+import ConfirmDialog from './ConfirmDialog';
 import type {
   DirectEnquiry,
   DirectEnquiryStats,
@@ -103,6 +105,11 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
   const [isViewOpen, setIsViewOpen] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [sendingWaId, setSendingWaId] = useState<number | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DirectEnquiry | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
 
   // Debounce search
   useEffect(() => {
@@ -193,6 +200,8 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         fetchEnquiries(currentPage + 1, true);
       }
     },
+    rootRef: tableScrollRef,
+    rootMargin: '160px',
   });
 
   const handleColumnFilterChange = (field: keyof typeof INITIAL_COLUMN_FILTERS, value: string) => {
@@ -239,15 +248,23 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     }
   };
 
-  const handleDelete = async (enquiry: DirectEnquiry) => {
-    if (!window.confirm(`Delete enquiry "${enquiry.name}" (${enquiry.enquiry_code})? This cannot be undone.`)) return;
+  const handleDelete = (enquiry: DirectEnquiry) => {
+    setDeleteTarget(enquiry);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
     try {
-      await deleteDirectEnquiry(enquiry.id);
+      await deleteDirectEnquiry(deleteTarget.id);
       triggerToast('Direct enquiry deleted.', 'info');
+      setDeleteTarget(null);
       fetchEnquiries(1, false);
       loadMeta();
     } catch (err: any) {
       triggerToast(err.message || 'Failed to delete enquiry.', 'error');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -473,18 +490,17 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
       </div>
 
       {/* UNIFIED TABLE CARD */}
-      <div className="glass-panel" style={{ borderRadius: '14px', overflow: 'hidden' }}>
+      <div ref={tableCardRef} className="glass-panel sticky-table-card">
         {/* Toolbar */}
         <div
+          className="sticky-table-toolbar"
           style={{
             padding: '14px 18px',
-            borderBottom: '1px solid var(--border-glass)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '12px',
-            background: 'var(--bg-card)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 260px', flexWrap: 'wrap', minWidth: 0 }}>
@@ -592,23 +608,26 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         </div>
 
         {/* Table Wrapper */}
-        <div className="table-responsive-wrapper">
-          <table className="glass-table" style={{ width: '100%', minWidth: '1040px', borderCollapse: 'collapse', textAlign: 'left' }}>
+        <div
+          ref={tableScrollRef}
+          className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+        >
+          <table className="glass-table sticky-header-table" style={{ minWidth: '1040px' }}>
             <thead>
-              <tr>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Code & Date</th>
-                <th style={{ padding: '12px 14px' }}>Visitor Details</th>
-                <th style={{ padding: '12px 14px' }}>Contact</th>
-                <th style={{ padding: '12px 14px' }}>Category & Background</th>
-                <th style={{ padding: '12px 14px' }}>Interested Course</th>
-                <th style={{ padding: '12px 14px' }}>Source & Staff</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Next Follow-up</th>
-                <th style={{ padding: '12px 14px' }}>Status</th>
-                <th style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
+              <tr className="sticky-col-header-row">
+                <th>Code & Date</th>
+                <th>Visitor Details</th>
+                <th>Contact</th>
+                <th>Category & Background</th>
+                <th>Interested Course</th>
+                <th>Source & Staff</th>
+                <th>Next Follow-up</th>
+                <th>Status</th>
+                <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
               </tr>
 
               {showColumnFilters && (
-                <tr style={{ background: 'var(--bg-main)', borderBottom: '1px solid var(--border-glass)' }}>
+                <tr className="sticky-col-filter-row">
                   <th style={{ padding: '8px 10px' }}>
                     <input
                       type="text"
@@ -701,7 +720,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                       <option value="Dropped">Dropped</option>
                     </select>
                   </th>
-                  <th style={{ padding: '8px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)' }}>
+                  <th className="sticky-action-col" style={{ padding: '8px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)' }}>
                     Filters active
                   </th>
                 </tr>
@@ -901,7 +920,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                       </td>
 
                       {/* Actions */}
-                      <td style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="sticky-action-col" style={{ padding: '12px 14px', textAlign: 'right' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           <button
                             type="button"
@@ -991,15 +1010,47 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
               )}
             </tbody>
           </table>
-        </div>
 
-        {/* Infinite Scroll Sentinel */}
-        <div ref={loadMoreRef} style={{ padding: '12px', textAlign: 'center' }}>
-          {isLoadingMore && (
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-secondary)' }}>
-              <span className="spinner spinner-sm" /> Loading more enquiries...
+          {/* Infinite Scroll Sentinel inside scroll container */}
+          {hasMore && (
+            <div
+              ref={loadMoreRef}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '12px 16px',
+                color: 'var(--text-muted)',
+                fontSize: '12px',
+              }}
+            >
+              {isLoadingMore ? (
+                <>
+                  <span className="spinner spinner-sm" /> Loading more enquiries...
+                </>
+              ) : (
+                <span>Scroll down for more...</span>
+              )}
             </div>
           )}
+        </div>
+
+        {/* Anchored Footer */}
+        <div
+          className="sticky-table-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 18px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            Showing {enquiries.length} of {totalItems} enquiries
+          </span>
           {!isLoading && !isLoadingMore && enquiries.length > 0 && !hasMore && (
             <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
               All {totalItems} direct enquiries loaded
@@ -1050,6 +1101,23 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
           loadMeta();
         }}
         triggerToast={triggerToast}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Direct Enquiry"
+        message={
+          deleteTarget
+            ? `Delete enquiry "${deleteTarget.name}" (${deleteTarget.enquiry_code})? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Enquiry"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={confirmDelete}
+        onCancel={() => {
+          if (!isDeleting) setDeleteTarget(null);
+        }}
       />
     </div>
   );

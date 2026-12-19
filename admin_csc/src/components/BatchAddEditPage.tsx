@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
 import { batchService } from '../services/batchService';
 import SearchableSelect from './SearchableSelect';
+import ConfirmDialog from './ConfirmDialog';
 
 import { courseService } from '../services/courseService';
 import { staffService } from '../services/staffService';
@@ -42,6 +43,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
   const [selectedStudentIds, setSelectedStudentIds] = useState<number[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
+  const [pendingSwitchBatch, setPendingSwitchBatch] = useState<any | null>(null);
   
   const [trainerActiveBatches, setTrainerActiveBatches] = useState<any[]>([]);
   const [isLoadingTrainerBatches, setIsLoadingTrainerBatches] = useState(false);
@@ -446,10 +448,8 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                                {onEditOtherBatch && (
                                  <button type="button" onClick={(e) => { 
                                      e.preventDefault(); 
-                                     if(window.confirm('You have unsaved changes. Leave this page to edit the other batch?')) {
-                                         onEditOtherBatch(batch);
-                                     }
-                                 }} style={{ marginTop: '8px', fontSize: '11px', padding: '4px 8px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-primary)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }} onMouseOver={e => e.currentTarget.style.background='rgba(255,255,255,0.1)'} onMouseOut={e => e.currentTarget.style.background='rgba(255,255,255,0.05)'}>
+                                     setPendingSwitchBatch(batch);
+                                 }} style={{ marginTop: '8px', fontSize: '11px', padding: '4px 8px', background: 'var(--bg-main)', color: 'var(--text-primary)', border: '1px solid var(--border-glass)', borderRadius: '4px', cursor: 'pointer', transition: 'all 0.2s' }}>
                                    Edit Batch
                                  </button>
                                )}
@@ -469,6 +469,21 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
 
 
+    <ConfirmDialog
+      isOpen={pendingSwitchBatch !== null}
+      title="Leave Current Batch"
+      message="You have unsaved changes. Leave this page to edit the other batch?"
+      confirmLabel="Leave & Edit Batch"
+      variant="warning"
+      onConfirm={() => {
+        const target = pendingSwitchBatch;
+        setPendingSwitchBatch(null);
+        if (target && onEditOtherBatch) {
+          onEditOtherBatch(target);
+        }
+      }}
+      onCancel={() => setPendingSwitchBatch(null)}
+    />
     </div>
   );
 };

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Tag, X, Plus, Trash2, Save } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import type { Offer } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface OfferModalProps {
   show: boolean;
@@ -13,6 +14,7 @@ interface OfferModalProps {
 
 const OfferModal: React.FC<OfferModalProps> = ({ show, editingOffer, onClose, onSuccess, triggerToast }) => {
   const [submitting, setSubmitting] = useState(false);
+  useEscapeKey(show, onClose);
   const [formData, setFormData] = useState({
     offer_name: '',
     from_date: '',

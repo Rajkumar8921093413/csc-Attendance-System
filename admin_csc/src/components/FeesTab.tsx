@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { DollarSign, Printer } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface FeeRecord {
   id: number;
@@ -42,6 +43,9 @@ const FeesTab: React.FC = () => {
 
   const [page, setPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef, !loading);
 
   const fetchFees = async (pageToLoad: number = 1, isNew: boolean = true) => {
     try {
@@ -67,6 +71,8 @@ const FeesTab: React.FC = () => {
     hasMore,
     isLoading: loading || loadingMore,
     onLoadMore: () => fetchFees(page + 1, false),
+    rootRef: tableScrollRef,
+    rootMargin: '160px',
   });
 
   useEffect(() => {
@@ -223,23 +229,26 @@ const FeesTab: React.FC = () => {
       </div>
 
       {/* Table */}
-      <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
-        <div className="table-responsive-wrapper">
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '820px' }}>
+      <div ref={tableCardRef} className="glass-panel sticky-table-card" style={{ padding: '0' }}>
+        <div
+          ref={tableScrollRef}
+          className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+        >
+          <table className="glass-table sticky-header-table" style={{ minWidth: '820px' }}>
           <thead>
-            <tr style={{ borderBottom: '1px solid var(--border-glass)', backgroundColor: 'rgba(255, 255, 255, 0.02)' }}>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Date</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Enrollment No</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Common Ent No</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Base Amount</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Total (Inc. GST)</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Paid</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Pending</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px' }}>Status</th>
-              <th style={{ padding: '16px 20px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '13px', textAlign: 'right' }}>Actions</th>
+            <tr className="sticky-col-header-row">
+              <th>Date</th>
+              <th>Enrollment No</th>
+              <th>Common Ent No</th>
+              <th>Base Amount</th>
+              <th>Total (Inc. GST)</th>
+              <th>Paid</th>
+              <th>Pending</th>
+              <th>Status</th>
+              <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
             </tr>
             {/* Filter Row */}
-            <tr style={{ background: 'rgba(255,255,255,0.01)', borderBottom: '2px solid var(--border-glass)' }}>
+            <tr className="sticky-col-filter-row">
               <th style={{ padding: '8px 20px' }}></th>
               <th style={{ padding: '8px 20px' }}>
                 <input type="text" placeholder="Filter..." className="filter-input" value={filters.enrollment_no || ''} onChange={(e) => handleFilterChange('enrollment_no', e.target.value)} />
@@ -267,7 +276,7 @@ const FeesTab: React.FC = () => {
                   <option value="Pending">Pending</option>
                 </select>
               </th>
-              <th style={{ padding: '8px 20px' }}></th>
+              <th className="sticky-action-col" style={{ padding: '8px 20px' }}></th>
             </tr>
           </thead>
           <tbody>
@@ -298,7 +307,7 @@ const FeesTab: React.FC = () => {
                   <td style={{ padding: '16px 20px' }}>
                     {getStatusBadge(fee.payment_status)}
                   </td>
-                  <td style={{ padding: '16px 20px', textAlign: 'right' }}>
+                  <td className="sticky-action-col" style={{ padding: '16px 20px', textAlign: 'right' }}>
                     {fee.payment_status !== 'Paid' && (
                       <button 
                         onClick={() => setSelectedFee(fee)}
@@ -314,6 +323,40 @@ const FeesTab: React.FC = () => {
             )}
           </tbody>
         </table>
+
+          {/* Infinite Scroll Sentinel inside scroll container */}
+          {hasMore && (
+            <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
+              {loadingMore ? (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                  <span className="spinner spinner-sm" /> Loading more fees...
+                </div>
+              ) : (
+                <span style={{ fontSize: '12px' }}>Scroll for more fee records...</span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div
+          className="sticky-table-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 18px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            Showing {filteredFees.length} fee records
+          </span>
+          {!hasMore && (
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              All fee records loaded
+            </span>
+          )}
         </div>
       </div>
 
@@ -328,20 +371,6 @@ const FeesTab: React.FC = () => {
             fetchFees(1, true);
           }}
         />
-      )}
-
-      {/* Infinite Scroll Sentinel */}
-      {hasMore && (
-        <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '20px', padding: '16px', color: 'var(--text-muted)' }}>
-          {loadingMore ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 8px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more fees...</span>
-            </>
-          ) : (
-            <span style={{ fontSize: '12px' }}>Scroll for more fee records...</span>
-          )}
-        </div>
       )}
 
       <style>{`

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus } from 'lucide-react';
 import type { CourseItem } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface CourseModalProps {
   show: boolean;
@@ -29,6 +30,7 @@ const CourseModal: React.FC<CourseModalProps> = ({
   const [duration, setDuration] = useState('');
   const [hours, setHours] = useState<number>(3);
   const [topics, setTopics] = useState('');
+  useEscapeKey(show, onClose);
 
   useEffect(() => {
     if (editingCourse) {

@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Package, Plus, Edit, IndianRupee, Layers, Search, LayoutGrid, List as ListIcon, CheckCircle, XCircle } from 'lucide-react';
 import type { PackageItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -19,12 +20,21 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(
+    tableCardRef,
+    tableScrollRef,
+    viewMode === 'list' && !packagesLoading && packages.length > 0
+  );
 
   const observerTarget = useInfiniteScroll<HTMLDivElement>({
     hasMore: Boolean(hasMorePackages),
     isLoading: packagesLoading,
     onLoadMore: loadMore,
     enabled: !searchQuery,
+    rootRef: viewMode === 'list' ? tableScrollRef : undefined,
+    rootMargin: '160px',
   });
 
   React.useEffect(() => {
@@ -261,11 +271,14 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           ))}
         </div>
       ) : (
-        <div className="glass-panel" style={{ overflow: 'hidden' }}>
-          <div className="table-responsive-wrapper">
-          <table className="glass-table" style={{ minWidth: '780px' }}>
+        <div ref={tableCardRef} className="glass-panel sticky-table-card">
+          <div
+            ref={tableScrollRef}
+            className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+          >
+          <table className="glass-table sticky-header-table" style={{ minWidth: '780px' }}>
             <thead>
-              <tr>
+              <tr className="sticky-col-header-row">
                 <th style={{ width: '50px' }}>S.No</th>
                 <th>Package Name</th>
                 <th>Duration & Hours</th>
@@ -329,12 +342,45 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
               ))}
             </tbody>
           </table>
+
+            {hasMorePackages && !searchQuery && (
+              <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
+                {packagesLoading ? (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                    <span className="spinner spinner-sm" /> Loading more packages...
+                  </div>
+                ) : (
+                  <span style={{ fontSize: '12px' }}>Scroll for more packages...</span>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div
+            className="sticky-table-footer"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 18px',
+              flexWrap: 'wrap',
+              gap: '10px',
+            }}
+          >
+            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Showing {filteredPackages.length} packages
+            </span>
+            {!hasMorePackages && (
+              <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                All packages loaded
+              </span>
+            )}
           </div>
         </div>
       )}
 
-      {/* Infinite Scroll Sentinel */}
-      {hasMorePackages && !searchQuery && (
+      {/* Infinite Scroll Sentinel (Grid mode only; list mode sentinel is inside sticky-table-scroll) */}
+      {viewMode === 'grid' && hasMorePackages && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {packagesLoading ? (
             <>

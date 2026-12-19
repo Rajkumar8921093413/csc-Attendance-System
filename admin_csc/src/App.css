@@ -162,7 +162,7 @@
   color: var(--sidebar-text-muted);
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  margin: 16px 0 6px 8px;
+  margin: 12px 0 5px 8px;
   transition: opacity 0.2s ease;
   white-space: nowrap;
 }
@@ -178,7 +178,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 9px 12px;
+  padding: 8px 12px;
   border-radius: 9px;
   border-left: 3px solid transparent;
   color: var(--sidebar-text);
@@ -336,8 +336,36 @@
 .header-search input {
   width: 100%;
   padding-left: 38px !important;
+  padding-right: 62px !important;
   font-size: 13px;
   border-radius: 8px;
+}
+
+.header-search-kbd {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--bg-main);
+  border: 1px solid var(--border-glass);
+  color: var(--text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (max-width: 768px) {
+  .header-search-kbd {
+    display: none;
+  }
+  .header-search input {
+    padding-right: 14px !important;
+  }
 }
 
 .header-actions {
@@ -1570,6 +1598,24 @@
 /* ==========================================================================
    PHASE 4: COMPREHENSIVE RESPONSIVE DESIGN SYSTEM
    ========================================================================== */
+
+/* MEDIUM LAPTOP BREAKPOINT (1025px - 1200px) */
+@media (max-width: 1200px) {
+  .header-search {
+    width: 240px;
+  }
+
+  .system-status {
+    gap: 6px;
+    margin-right: 4px;
+  }
+
+  .status-badge {
+    padding: 5px 9px;
+    font-size: 11px;
+    gap: 5px;
+  }
+}
 
 /* TABLET BREAKPOINT (768px – 1024px) */
 @media (max-width: 1024px) {

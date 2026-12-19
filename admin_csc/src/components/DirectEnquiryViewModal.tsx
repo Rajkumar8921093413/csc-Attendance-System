@@ -5,6 +5,7 @@ import {
   Edit3, GraduationCap, CheckCircle, Clock, Share2, MessageCircle
 } from 'lucide-react';
 import type { DirectEnquiry } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface DirectEnquiryViewModalProps {
   isOpen: boolean;
@@ -42,6 +43,8 @@ const DirectEnquiryViewModal: React.FC<DirectEnquiryViewModalProps> = ({
   onSendWhatsApp,
   isSendingWhatsApp = false,
 }) => {
+  useEscapeKey(isOpen && !!enquiry, onClose);
+
   if (!isOpen || !enquiry) return null;
 
   const badge = getStatusBadgeStyle(enquiry.lead_status);

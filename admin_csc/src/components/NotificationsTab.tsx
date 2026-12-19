@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { 
   Send, 
   MessageCircle, 
@@ -15,6 +15,7 @@ import {
   Zap,
   Globe
 } from 'lucide-react';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'info') => void }> = ({ triggerToast }) => {
   const [target, setTarget] = useState('all_students');
@@ -31,6 +32,9 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
     fees: true,
     attendance: false
   });
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
 
   const variables = ['{Name}', '{BatchName}', '{PendingFees}', '{Date}'];
 
@@ -333,20 +337,25 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
       </div>
 
       {/* Bottom Panel: Broadcast History */}
-      <div className="glass-panel" style={{ padding: '24px' }}>
-        <h3 style={{ fontSize: '18px', fontWeight: '700', margin: '0 0 20px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <History size={20} color="var(--text-secondary)" /> Recent Broadcasts
-        </h3>
+      <div ref={tableCardRef} className="glass-panel sticky-table-card">
+        <div className="sticky-table-toolbar" style={{ padding: '16px 20px' }}>
+          <h3 style={{ fontSize: '18px', fontWeight: '700', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <History size={20} color="var(--text-secondary)" /> Recent Broadcasts
+          </h3>
+        </div>
         
-        <div style={{ overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+        <div
+          ref={tableScrollRef}
+          className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+        >
+          <table className="glass-table sticky-header-table">
             <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-glass)', color: 'var(--text-muted)', fontSize: '13px' }}>
-                <th style={{ padding: '12px 16px', fontWeight: '600' }}>Message Title / Snippet</th>
-                <th style={{ padding: '12px 16px', fontWeight: '600' }}>Audience</th>
-                <th style={{ padding: '12px 16px', fontWeight: '600' }}>Sent At</th>
-                <th style={{ padding: '12px 16px', fontWeight: '600' }}>Channels</th>
-                <th style={{ padding: '12px 16px', fontWeight: '600' }}>Status</th>
+              <tr className="sticky-col-header-row">
+                <th>Message Title / Snippet</th>
+                <th>Audience</th>
+                <th>Sent At</th>
+                <th>Channels</th>
+                <th>Status</th>
               </tr>
             </thead>
             <tbody>
@@ -373,6 +382,22 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
               ))}
             </tbody>
           </table>
+        </div>
+
+        <div
+          className="sticky-table-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 18px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            Showing {recentHistory.length} broadcasts
+          </span>
         </div>
       </div>
       

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, DollarSign, Calendar, CreditCard, Receipt } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import { calculateCustomGST } from '../utils/gst';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface PaymentModalProps {
   feeId: number | string;
@@ -21,6 +22,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ feeId, studentName, pending
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useEscapeKey(true, onClose);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));

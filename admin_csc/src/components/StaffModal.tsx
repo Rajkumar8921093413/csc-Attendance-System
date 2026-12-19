@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Plus, Save } from 'lucide-react';
 import type { StaffMember } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface StaffModalProps {
   show: boolean;
@@ -35,6 +36,7 @@ const StaffModal: React.FC<StaffModalProps> = ({
   triggerToast
 }) => {
   const [name, setName] = useState('');
+  useEscapeKey(show, onClose);
   const [email, setEmail] = useState('');
   const [mobile, setMobile] = useState('');
   const [gender, setGender] = useState('Male');

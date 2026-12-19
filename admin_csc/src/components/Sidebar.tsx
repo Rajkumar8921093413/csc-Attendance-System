@@ -148,7 +148,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           >
             <div className="menu-item-left">
               <Calendar className="menu-item-icon" />
-              <span>Attendance logs</span>
+              <span>Attendance Logs</span>
             </div>
           </div>
         )}

@@ -38,6 +38,31 @@ const Header: React.FC<HeaderProps> = ({
 }) => {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const isTypingField =
+        !!target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+      } else if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !isTypingField) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleGlobalSearchShortcut);
+    return () => document.removeEventListener('keydown', handleGlobalSearchShortcut);
+  }, []);
 
   useEffect(() => {
     if (!isThemeOpen) return;
@@ -70,12 +95,14 @@ const Header: React.FC<HeaderProps> = ({
       <div className="header-search">
         <Search className="header-search-icon" />
         <input 
+          ref={searchInputRef}
           type="text" 
           placeholder="Search students, staff, batches..." 
           className="glass-input"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
         />
+        <kbd className="header-search-kbd">Ctrl K</kbd>
       </div>
 
       <div className="header-actions">

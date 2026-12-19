@@ -1195,9 +1195,9 @@ select.filter-input option {
   height: 42px;
   padding: 0 14px;
   box-sizing: border-box;
-  background: var(--bg-card);
+  background: var(--bg-card) !important;
   color: var(--text-secondary);
-  border-bottom: 1px solid var(--border-glass);
+  border-bottom: 1px solid var(--border-glass) !important;
   white-space: nowrap;
 }
 
@@ -1205,8 +1205,8 @@ select.filter-input option {
   position: sticky;
   top: 42px;
   z-index: 19;
-  background: var(--bg-main);
-  border-bottom: 1px solid var(--border-glass);
+  background: var(--bg-main) !important;
+  border-bottom: 1px solid var(--border-glass) !important;
   vertical-align: middle;
 }
 
@@ -1223,6 +1223,49 @@ select.filter-input option {
   z-index: 25;
   background: var(--bg-card);
   border-top: 1px solid var(--border-glass);
+  padding-right: 76px !important;
+}
+
+/* Sticky Rightmost Actions Column on Wide Data Tables */
+.sticky-header-table th.sticky-action-col,
+.sticky-header-table td.sticky-action-col {
+  position: sticky;
+  right: 0;
+  white-space: nowrap;
+}
+
+.sticky-header-table tbody td.sticky-action-col {
+  z-index: 6;
+  background: var(--bg-card);
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='dark'] .sticky-header-table tbody td.sticky-action-col {
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.48);
+}
+
+.sticky-header-table tbody tr:hover td.sticky-action-col {
+  background: var(--bg-card-hover);
+}
+
+.sticky-header-table thead tr.sticky-col-header-row th.sticky-action-col {
+  z-index: 24;
+  background: var(--bg-card) !important;
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='dark'] .sticky-header-table thead tr.sticky-col-header-row th.sticky-action-col {
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.48);
+}
+
+.sticky-header-table thead tr.sticky-col-filter-row th.sticky-action-col {
+  z-index: 23;
+  background: var(--bg-main) !important;
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='dark'] .sticky-header-table thead tr.sticky-col-filter-row th.sticky-action-col {
+  box-shadow: -8px 0 14px -8px rgba(0, 0, 0, 0.48);
 }
 
 @media (max-width: 1024px) {
@@ -1241,6 +1284,11 @@ select.filter-input option {
 }
 
 @media (max-width: 768px) {
+  .sticky-header-table th.sticky-action-col,
+  .sticky-header-table td.sticky-action-col {
+    position: static !important;
+    box-shadow: none !important;
+  }
   .sticky-table-card {
     height: calc(100dvh - 64px - 20px);
     max-height: calc(100dvh - 64px - 16px);
@@ -1293,6 +1341,11 @@ select.filter-input option {
     max-height: none !important; 
     height: auto !important;
     width: 100% !important; 
+  }
+  .sticky-header-table th.sticky-action-col,
+  .sticky-header-table td.sticky-action-col {
+    position: static !important;
+    box-shadow: none !important;
   }
   .sticky-table-card {
     position: static !important;

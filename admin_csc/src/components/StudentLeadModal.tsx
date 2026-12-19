@@ -27,6 +27,7 @@ import {
   STUDENT_LEAD_STANDARD_LABELS,
   getClassPrefixFromStandard,
 } from '../constants/studentLeadClasses';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface StudentLeadModalProps {
   isOpen: boolean;
@@ -73,6 +74,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
   const isEditMode = Boolean(lead);
 
   const [formData, setFormData] = useState(createEmptyForm());
+  useEscapeKey(isOpen, onClose);
   const [siblings, setSiblings] = useState<Partial<StudentLeadSibling>[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Save, Clock, Plus, Search } from 'lucide-react';
 import type { PackageItem } from '../types';
 import { courseService } from '../services/courseService';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface PackageModalProps {
   show: boolean;
@@ -42,6 +43,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
   const [courseSearchTerm, setCourseSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<{id: string, name: string}[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  useEscapeKey(show, onClose);
 
   // Derived final amount
   const subtotal = Math.max(0, originalAmount - discountAmount);

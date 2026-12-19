@@ -670,7 +670,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                     <div style={{ marginBottom: '20px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                       <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '600' }}>Active API Keys ({geminiKeys.length})</label>
                       {geminiKeys.map((key, index) => (
-                        <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'rgba(255,255,255,0.02)', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-glass)' }}>
+                        <div key={index} style={{ display: 'flex', alignItems: 'center', gap: '12px', background: 'var(--bg-main)', padding: '10px 16px', borderRadius: '10px', border: '1px solid var(--border-glass)' }}>
                           <span style={{ color: 'var(--text-muted)', fontSize: '14px', flex: 1, fontFamily: 'monospace' }}>
                             {showKeyIndex === index ? key : '•'.repeat(Math.min(key.length, 30)) + key.slice(-4)}
                           </span>
@@ -1072,7 +1072,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                         <label style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>Currently Unlocked Past Dates:</label>
                         {localProfile.unlocked_attendance_dates.map(date => (
-                          <div key={date} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'rgba(255,255,255,0.02)', padding: '10px 16px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                          <div key={date} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', background: 'var(--bg-main)', padding: '10px 16px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                             <span style={{ color: 'var(--text-primary)', fontSize: '14px', fontWeight: '500' }}>{date}</span>
                             <button 
                               onClick={() => {

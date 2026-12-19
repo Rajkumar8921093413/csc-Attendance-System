@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { X, Save, Lock, Mail } from 'lucide-react';
 import type { StaffMember } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface ChangePasswordModalProps {
   show: boolean;
@@ -15,6 +16,7 @@ const ChangePasswordModal: React.FC<ChangePasswordModalProps> = ({ show, staff, 
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  useEscapeKey(show, onClose);
 
   useEffect(() => {
     if (show && staff) {

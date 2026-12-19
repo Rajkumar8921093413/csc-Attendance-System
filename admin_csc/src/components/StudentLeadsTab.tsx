@@ -23,6 +23,7 @@ import { studentLeadService } from '../services/studentLeadService';
 import StudentLeadModal from './StudentLeadModal';
 import StudentLeadImportModal from './StudentLeadImportModal';
 import StudentLeadViewModal from './StudentLeadViewModal';
+import ConfirmDialog from './ConfirmDialog';
 import { STUDENT_LEAD_STANDARD_LABELS } from '../constants/studentLeadClasses';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -80,6 +81,8 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
   const [viewingLead, setViewingLead] = useState<StudentLead | null>(null);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
   const hasSavedInModalRef = useRef(false);
   const tableCardRef = useRef<HTMLDivElement | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
@@ -266,17 +269,23 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     return created;
   };
 
-  const handleDeleteLead = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this student lead?')) {
-      return;
-    }
+  const handleDeleteLead = (id: number) => {
+    setConfirmDeleteId(id);
+  };
+
+  const executeDeleteLead = async () => {
+    if (confirmDeleteId === null) return;
+    setIsDeleting(true);
     try {
-      await studentLeadService.deleteLead(id);
+      await studentLeadService.deleteLead(confirmDeleteId);
       if (showToast) showToast('Student lead deleted successfully');
+      setConfirmDeleteId(null);
       fetchLeads(1, false);
       fetchSchoolsAndStandards();
     } catch (e: any) {
-      alert(e?.message || 'Failed to delete lead');
+      if (showToast) showToast(e?.message || 'Failed to delete lead', 'info');
+    } finally {
+      setIsDeleting(false);
     }
   };
 
@@ -669,7 +678,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                 <th>Contact & IG</th>
                 <th>Siblings</th>
                 <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
               </tr>
 
               {/* Clean Single-Line Per-Column Filter Row */}
@@ -767,7 +776,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                       <option value="Dropped">Dropped</option>
                     </select>
                   </th>
-                  <th style={{ padding: '7px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
+                  <th className="sticky-action-col" style={{ padding: '7px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
                     {totalLeads} found
                   </th>
                 </tr>
@@ -942,7 +951,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                       </td>
 
                       {/* 9. Action Buttons */}
-                      <td style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                      <td className="sticky-action-col" style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                           {!isAdmitted ? (
                             <button
@@ -1111,6 +1120,17 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         lead={viewingLead}
         onEdit={openEditModal}
         onConvertToAdmission={onConvertToAdmission}
+      />
+
+      <ConfirmDialog
+        isOpen={confirmDeleteId !== null}
+        title="Delete Student Lead"
+        message="Are you sure you want to delete this student lead? This action cannot be undone."
+        confirmLabel="Delete Lead"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={executeDeleteLead}
+        onCancel={() => { if (!isDeleting) setConfirmDeleteId(null); }}
       />
     </div>
   );

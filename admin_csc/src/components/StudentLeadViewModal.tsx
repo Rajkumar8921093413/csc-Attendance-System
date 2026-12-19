@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { X, School, User, Phone, Users, GraduationCap, Edit3, FileText, CheckCircle } from 'lucide-react';
 import type { StudentLead } from '../types';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface StudentLeadViewModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
   onEdit,
   onConvertToAdmission,
 }) => {
+  useEscapeKey(isOpen && !!lead, onClose);
+
   if (!isOpen || !lead) return null;
 
   const isAdmitted = lead.lead_status === 'Admitted';

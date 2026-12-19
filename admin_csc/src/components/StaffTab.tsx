@@ -31,13 +31,24 @@ interface StaffTabProps {
   onAddStaffTrigger: () => void;
   onEditStaffTrigger: (staff: StaffMember) => void;
   currentUser: any;
+  triggerToast?: (message: string, type?: 'success' | 'info' | 'warning') => void;
 }
 
-const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger, currentUser }) => {
+const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, loadMore, onAddStaffTrigger, onEditStaffTrigger, currentUser, triggerToast }) => {
   const [selectedStaff, setSelectedStaff] = useState<StaffMember | null>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [detailsLoading, setDetailsLoading] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [localToast, setLocalToast] = useState<string | null>(null);
+
+  const notify = (msg: string, type: 'success' | 'info' | 'warning' = 'info') => {
+    if (triggerToast) {
+      triggerToast(msg, type);
+    } else {
+      setLocalToast(msg);
+      setTimeout(() => setLocalToast(null), 3500);
+    }
+  };
 
   const observerTarget = useInfiniteScroll<HTMLDivElement>({
     hasMore: Boolean(hasMoreStaff),
@@ -611,14 +622,20 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
           try {
             await staffService.updateStaffCredentials(id, payload);
             setIsChangePasswordOpen(false);
-            alert('Credentials updated successfully!');
+            notify('Credentials updated successfully!', 'success');
             setSelectedStaff(prev => prev ? { ...prev, email: payload.email } : null);
           } catch (err: any) {
-            alert(err.message || 'Failed to update credentials.');
+            notify(err.message || 'Failed to update credentials.', 'warning');
           }
         }}
-        triggerToast={(msg) => alert(msg)}
+        triggerToast={(msg, type) => notify(msg, type === 'success' ? 'success' : 'info')}
       />
+
+      {localToast && (
+        <div className="toast" style={{ borderColor: 'var(--primary)' }}>
+          <span className="toast-msg">{localToast}</span>
+        </div>
+      )}
     </div>
   );
 };

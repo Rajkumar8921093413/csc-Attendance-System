@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { X, Receipt, CheckCircle, AlertCircle, Save } from 'lucide-react';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface ExpenseModalProps {
   isOpen: boolean;
@@ -40,6 +41,7 @@ const AddExpenseModal: React.FC<ExpenseModalProps> = ({
   });
 
   const [loading, setLoading] = useState(false);
+  useEscapeKey(isOpen, onClose);
 
   useEffect(() => {
     if (editingExpense) {

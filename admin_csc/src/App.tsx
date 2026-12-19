@@ -876,6 +876,7 @@ function App() {
                   onAddStaffTrigger={() => { setEditingStaff(null); setShowAddStaffModal(true); }}
                   onEditStaffTrigger={(stf) => { setEditingStaff(stf); setShowAddStaffModal(true); }}
                   currentUser={currentUser}
+                  triggerToast={triggerToast}
                 />
               )}
 

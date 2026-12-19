@@ -110,7 +110,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
   const renderPersonalTab = () => (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '24px', minWidth: 0 }}>
-        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', minWidth: 0 }}>
+        <div className="glass-panel" style={{ padding: '24px', minWidth: 0 }}>
           <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Contact Information</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
@@ -137,7 +137,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', minWidth: 0 }}>
+        <div className="glass-panel" style={{ padding: '24px', minWidth: 0 }}>
           <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Demographics</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px', minWidth: 0 }}>
@@ -163,7 +163,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', minWidth: 0 }}>
+        <div className="glass-panel" style={{ padding: '24px', minWidth: 0 }}>
           <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Education / Role</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', minWidth: 0 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px 16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px', minWidth: 0 }}>
@@ -206,7 +206,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: '24px', minWidth: 0 }}>
-        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', minWidth: 0 }}>
+        <div className="glass-panel" style={{ padding: '24px', minWidth: 0 }}>
           <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Parents & Guardian Information</h4>
           <div className="responsive-grid-2" style={{ gap: '20px', minWidth: 0 }}>
             <div className="text-wrap-safe">
@@ -232,7 +232,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           </div>
         </div>
 
-        <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', minWidth: 0 }}>
+        <div className="glass-panel" style={{ padding: '24px', minWidth: 0 }}>
           <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Account Status Details</h4>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div>
@@ -240,7 +240,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
               <span style={{ 
                 display: 'inline-flex', alignItems: 'center', gap: '6px', fontWeight: '600', fontSize: '14px',
                 color: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)', 
-                background: studentData.status === 'Completed' ? 'rgba(168, 85, 247, 0.1)' : studentData.status === 'Transfer' ? 'rgba(245, 158, 11, 0.1)' : studentData.status === 'Dropout' ? 'rgba(239, 68, 68, 0.1)' : studentData.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)',
+                background: studentData.status === 'Completed' ? 'rgba(168, 85, 247, 0.1)' : studentData.status === 'Transfer' ? 'rgba(245, 158, 11, 0.1)' : studentData.status === 'Dropout' ? 'rgba(239, 68, 68, 0.1)' : studentData.status === 'Active' ? 'rgba(16, 185, 129, 0.1)' : 'var(--bg-main)',
                 padding: '6px 12px', borderRadius: '8px'
               }}>
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: studentData.status === 'Completed' ? 'var(--accent-purple)' : studentData.status === 'Transfer' ? 'var(--accent-orange)' : studentData.status === 'Dropout' ? 'var(--accent-pink)' : studentData.status === 'Active' ? 'var(--success)' : 'var(--text-muted)' }}></span>
@@ -273,7 +273,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       </div>
 
       {/* Documents & Certificates */}
-      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', marginTop: '24px' }}>
+      <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
         <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Documents & Certificates</h4>
         {studentData.documents && studentData.documents.length > 0 ? (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px' }}>
@@ -313,7 +313,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       </div>
 
       {/* Siblings Information */}
-      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)', marginTop: '24px' }}>
+      <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
         <h4 style={{ fontSize: '13px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Siblings Information</h4>
         {studentData.siblings && studentData.siblings.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -358,7 +358,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         <div style={{ position: 'absolute', top: '-50px', right: '-50px', width: '200px', height: '200px', background: 'var(--primary)', filter: 'blur(100px)', opacity: 0.15, borderRadius: '50%' }}></div>
         
         <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap', marginBottom: '24px', position: 'relative', zIndex: 1 }}>
-          <div style={{ padding: '16px', background: 'var(--primary)', borderRadius: '16px', color: '#fff', boxShadow: '0 8px 16px rgba(109, 40, 217, 0.2)', flexShrink: 0 }}>
+          <div style={{ padding: '16px', background: 'var(--primary)', borderRadius: '16px', color: 'var(--btn-primary-text)', boxShadow: '0 8px 16px var(--primary-glow)', flexShrink: 0 }}>
             <Award size={32} />
           </div>
           <div className="text-wrap-safe" style={{ flex: 1 }}>
@@ -386,7 +386,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       </div>
 
       {/* Offer / Enrollment Configuration */}
-      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
+      <div className="glass-panel" style={{ padding: '24px' }}>
         <h4 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px', display: 'flex', alignItems: 'center', gap: '8px' }}>
           <Award size={16} color="var(--accent-purple)" /> Enrollment Configuration
         </h4>
@@ -428,7 +428,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                 <div style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}>Merit Brackets</div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {studentData.offer.merit_brackets.map((b: any, idx: number) => (
-                    <div key={idx} style={{ padding: '6px 10px', background: 'rgba(255,255,255,0.05)', borderRadius: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    <div key={idx} style={{ padding: '6px 10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '6px', fontSize: '12px', color: 'var(--text-secondary)' }}>
                       {b.from_mark} - {b.to_mark} : <strong style={{ color: 'var(--accent-cyan)' }}>{b.percentage}% OFF</strong>
                     </div>
                   ))}
@@ -443,18 +443,18 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         )}
       </div>
 
-      <div className="glass-panel" style={{ padding: '24px', background: 'rgba(255,255,255,0.02)' }}>
+      <div className="glass-panel" style={{ padding: '24px' }}>
         <h4 style={{ fontSize: '14px', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '20px' }}>Assigned Batches</h4>
         {studentData.batches && studentData.batches.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             {studentData.batches.map((batch: any) => (
-              <div key={batch.id} style={{ background: 'rgba(255,255,255,0.02)', borderRadius: '12px', padding: '20px', border: '1px solid var(--border-glass)', minWidth: 0 }}>
+              <div key={batch.id} style={{ background: 'var(--bg-main)', borderRadius: '12px', padding: '20px', border: '1px solid var(--border-glass)', minWidth: 0 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
                    <div className="text-wrap-safe">
                      <h5 style={{ margin: '0 0 4px 0', fontSize: '18px', fontWeight: '600', color: 'var(--text-primary)' }}>{batch.batch_name}</h5>
                      <div style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{batch.course?.course_name || 'No Course Selected'}</div>
                    </div>
-                   <span style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '600', background: batch.status === 'Running' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255,255,255,0.05)', color: batch.status === 'Running' ? 'var(--success)' : 'var(--text-secondary)', flexShrink: 0 }}>
+                   <span style={{ padding: '6px 12px', borderRadius: '8px', fontSize: '12px', fontWeight: '600', background: batch.status === 'Running' ? 'rgba(16, 185, 129, 0.1)' : 'var(--bg-card)', color: batch.status === 'Running' ? 'var(--success)' : 'var(--text-secondary)', border: batch.status === 'Running' ? 'none' : '1px solid var(--border-glass)', flexShrink: 0 }}>
                      {batch.status || 'Scheduled'}
                    </span>
                 </div>
@@ -541,15 +541,15 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '16px', marginBottom: '32px' }}>
-              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+              <div style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Base Amount</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{fee.total_amount}</div>
               </div>
-              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+              <div style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Discount</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--success)' }}>-₹{fee.discount}</div>
               </div>
-              <div style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
+              <div style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '4px' }}>Net Payable</div>
                 <div style={{ fontSize: '20px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{fee.final_amount}</div>
               </div>
@@ -571,7 +571,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
               <div className="table-responsive-wrapper">
                 <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', minWidth: '540px' }}>
                   <thead>
-                    <tr style={{ backgroundColor: 'rgba(255,255,255,0.02)' }}>
+                    <tr style={{ backgroundColor: 'var(--bg-main)' }}>
                       <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Date</th>
                       <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Amount</th>
                       <th style={{ padding: '12px 16px', color: 'var(--text-muted)', fontWeight: '500', fontSize: '12px', borderBottom: '1px solid var(--border-glass)' }}>Mode</th>
@@ -581,7 +581,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                   </thead>
                   <tbody>
                     {fee.payments.map((payment: any) => (
-                      <tr key={payment.id} className="hover-row" style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <tr key={payment.id} className="hover-row" style={{ borderBottom: '1px solid var(--border-subtle)' }}>
                         <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px', whiteSpace: 'nowrap' }}>{new Date(payment.payment_date).toLocaleDateString()}</td>
                         <td style={{ padding: '12px 16px', color: 'var(--success)', fontSize: '14px', fontWeight: '600', whiteSpace: 'nowrap' }}>₹{payment.amount}</td>
                         <td style={{ padding: '12px 16px', color: 'var(--text-secondary)', fontSize: '14px', whiteSpace: 'nowrap' }}>{payment.payment_mode}</td>

@@ -6,6 +6,7 @@ import {
   importBulkDirectEnquiries,
   parseSpreadsheetFile,
 } from '../services/directEnquiryService';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface DirectEnquiryImportModalProps {
   isOpen: boolean;
@@ -29,6 +30,7 @@ const DirectEnquiryImportModal: React.FC<DirectEnquiryImportModalProps> = ({
     errors: string[];
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  useEscapeKey(isOpen, onClose);
 
   if (!isOpen) return null;
 

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Plus, Edit2, Search, LayoutGrid, List as ListIcon, BookOpen, CheckCircle, XCircle } from 'lucide-react';
 import type { CourseItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface CoursesTabProps {
   courses: CourseItem[];
@@ -29,12 +30,21 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [sortBy, setSortBy] = useState('newest');
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(
+    tableCardRef,
+    tableScrollRef,
+    viewMode === 'list' && !coursesLoading && courses.length > 0
+  );
 
   const observerTarget = useInfiniteScroll<HTMLDivElement>({
     hasMore: Boolean(hasMoreCourses),
     isLoading: coursesLoading,
     onLoadMore: loadMore,
     enabled: !searchQuery,
+    rootRef: viewMode === 'list' ? tableScrollRef : undefined,
+    rootMargin: '160px',
   });
 
   const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
@@ -255,11 +265,14 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
               ))}
             </div>
           ) : (
-            <div className="glass-panel" style={{ overflow: 'hidden' }}>
-              <div className="table-responsive-wrapper">
-              <table className="glass-table" style={{ minWidth: '720px' }}>
+            <div ref={tableCardRef} className="glass-panel sticky-table-card">
+              <div
+                ref={tableScrollRef}
+                className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+              >
+              <table className="glass-table sticky-header-table" style={{ minWidth: '720px' }}>
                 <thead>
-                  <tr>
+                  <tr className="sticky-col-header-row">
                     <th style={{ width: '50px' }}>S.No</th>
                     <th>Course Name</th>
                     <th>Category</th>
@@ -319,14 +332,47 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                   ))}
                 </tbody>
               </table>
+
+                {hasMoreCourses && !searchQuery && (
+                  <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
+                    {coursesLoading ? (
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
+                        <span className="spinner spinner-sm" /> Loading more courses...
+                      </div>
+                    ) : (
+                      <span style={{ fontSize: '12px' }}>Scroll for more courses...</span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              <div
+                className="sticky-table-footer"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  padding: '12px 18px',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                }}
+              >
+                <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                  Showing {filteredCourses.length} courses
+                </span>
+                {!hasMoreCourses && (
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    All courses loaded
+                  </span>
+                )}
               </div>
             </div>
           )}
         </>
       )}
 
-      {/* Infinite Scroll Sentinel */}
-      {hasMoreCourses && !searchQuery && (
+      {/* Infinite Scroll Sentinel (Grid mode only; list mode sentinel is inside sticky-table-scroll) */}
+      {viewMode === 'grid' && hasMoreCourses && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {coursesLoading ? (
             <>

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Download, TrendingUp, Users } from 'lucide-react';
 import { apiFetch } from '../utils/api';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 const ReportsTab: React.FC = () => {
   // Custom Data Grid State
@@ -9,7 +10,10 @@ const ReportsTab: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const [hasMore, setHasMore] = useState(true);
   const [filters, setFilters] = useState<Record<string, string>>({});
-  const observerTarget = useRef(null);
+  const observerTarget = useRef<HTMLDivElement | null>(null);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
 
   useEffect(() => {
     if (reportRows.length === 0) {
@@ -36,7 +40,7 @@ const ReportsTab: React.FC = () => {
     return () => clearTimeout(timeout);
   }, [filters]);
 
-  // Infinite Scroll Observer
+  // Infinite Scroll Observer (bound to internal table scroll root)
   useEffect(() => {
     const observer = new IntersectionObserver(
       entries => {
@@ -46,18 +50,14 @@ const ReportsTab: React.FC = () => {
           fetchReportRows(nextPage, filters);
         }
       },
-      { threshold: 0.1 }
+      { root: tableScrollRef.current ?? null, rootMargin: '160px', threshold: 0.05 }
     );
     
     if (observerTarget.current) {
       observer.observe(observerTarget.current);
     }
     
-    return () => {
-      if (observerTarget.current) {
-        observer.unobserve(observerTarget.current);
-      }
-    };
+    return () => observer.disconnect();
   }, [hasMore, reportLoading, currentPage, filters]);
 
   const fetchReportRows = async (page: number, currentFilters: Record<string, string> = filters) => {
@@ -166,67 +166,70 @@ const ReportsTab: React.FC = () => {
 
   const renderDetailedReports = () => {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', height: '100%', minWidth: 0, paddingBottom: '20px' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0, paddingBottom: '20px' }}>
         
-        <div className="glass-panel" style={{ overflow: 'hidden', width: '100%', maxWidth: '100%' }}>
-          <div style={{ overflowX: 'auto', width: '100%', maxWidth: '100%', paddingBottom: '8px' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px', minWidth: '3500px' }}>
+        <div ref={tableCardRef} className="glass-panel sticky-table-card" style={{ width: '100%', maxWidth: '100%' }}>
+          <div
+            ref={tableScrollRef}
+            className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+          >
+            <table className="glass-table sticky-header-table" style={{ fontSize: '13px', minWidth: '3500px' }}>
                 <thead>
-                  <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
+                  <tr className="sticky-col-header-row">
                     {/* Enrollment Details */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>S.No</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Student Code</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Enrollment No</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Common Ent No</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Account Status</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Certificate Status</th>
+                    <th>S.No</th>
+                    <th>Student Code</th>
+                    <th>Enrollment No</th>
+                    <th>Common Ent No</th>
+                    <th>Account Status</th>
+                    <th>Certificate Status</th>
                     
                     {/* Personal Details */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Photo</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>First Name</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Last Name</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Gender</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Date of Birth</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Mobile Number</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Email Address</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Religion</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Community</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Aadhar Card No</th>
+                    <th>Photo</th>
+                    <th>First Name</th>
+                    <th>Last Name</th>
+                    <th>Gender</th>
+                    <th>Date of Birth</th>
+                    <th>Mobile Number</th>
+                    <th>Email Address</th>
+                    <th>Religion</th>
+                    <th>Community</th>
+                    <th>Aadhar Card No</th>
 
                     {/* Category & Education */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Student Category</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>College / School Name</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Department / Year</th>
+                    <th>Student Category</th>
+                    <th>College / School Name</th>
+                    <th>Department / Year</th>
 
                     {/* Enrollment Configuration */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Package / Course</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Assigned Batches</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Applied Offer</th>
+                    <th>Package / Course</th>
+                    <th>Assigned Batches</th>
+                    <th>Applied Offer</th>
                     
                     {/* Fee Details */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Base Amount</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Total Amount (Inc. GST)</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Paid</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Pending</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Fee Status</th>
+                    <th>Base Amount</th>
+                    <th>Total Amount (Inc. GST)</th>
+                    <th>Paid</th>
+                    <th>Pending</th>
+                    <th>Fee Status</th>
                     
                     {/* Parents & Guardian Details */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Father's Name</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Father's Mobile</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Guardian Name</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Guardian Occupation</th>
+                    <th>Father's Name</th>
+                    <th>Father's Mobile</th>
+                    <th>Guardian Name</th>
+                    <th>Guardian Occupation</th>
 
                     {/* Addresses */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Temporary Address</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Permanent Address</th>
+                    <th>Temporary Address</th>
+                    <th>Permanent Address</th>
 
                     {/* Documents & Siblings */}
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Documents</th>
-                    <th style={{ padding: '16px 20px', textAlign: 'left', fontWeight: '700', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Siblings</th>
+                    <th>Documents</th>
+                    <th>Siblings</th>
                   </tr>
                   
                   {/* Filter Row */}
-                  <tr style={{ background: 'rgba(255,255,255,0.01)', borderBottom: '2px solid var(--border-glass)' }}>
+                  <tr className="sticky-col-filter-row">
                     <th style={{ padding: '8px 20px' }}></th>
                     <th style={{ padding: '8px 20px' }}>
                       <input type="text" placeholder="Filter..." className="filter-input" value={filters.student_code || ''} onChange={(e) => handleFilterChange('student_code', e.target.value)} />
@@ -492,12 +495,40 @@ const ReportsTab: React.FC = () => {
                   )}
                 </tbody>
               </table>
+
+              {/* Load More Trigger (Infinite Scroll inside table scroll container) */}
+              {hasMore && (
+                <div ref={observerTarget} style={{ padding: '14px 16px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+                  {reportLoading && reportRows.length > 0 ? (
+                    <>
+                      <span className="spinner spinner-sm" />
+                      <span>Loading more records...</span>
+                    </>
+                  ) : (
+                    <span>Scroll down for more records...</span>
+                  )}
+                </div>
+              )}
             </div>
-            
-            {/* Load More Trigger (Infinite Scroll) */}
-            <div ref={observerTarget} style={{ height: '20px', margin: '16px 0', display: 'flex', justifyContent: 'center' }}>
-              {reportLoading && reportRows.length > 0 && (
-                <div className="pulse-indicator" style={{ width: '24px', height: '24px', borderTopColor: 'var(--primary)', borderStyle: 'solid', borderWidth: '2px', borderRadius: '50%', borderRightColor: 'transparent', animation: 'spin 1s linear infinite' }}></div>
+
+            <div
+              className="sticky-table-footer"
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                padding: '12px 18px',
+                flexWrap: 'wrap',
+                gap: '10px',
+              }}
+            >
+              <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                Showing {reportRows.length} student report records
+              </span>
+              {!hasMore && reportRows.length > 0 && (
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                  All records loaded
+                </span>
               )}
             </div>
           </div>
@@ -507,7 +538,7 @@ const ReportsTab: React.FC = () => {
   };
 
   return (
-    <div className="page-transition" style={{ display: 'flex', flexDirection: 'column', height: '100%', overflowY: 'auto', paddingRight: '8px', minWidth: 0 }}>
+    <div className="page-transition" style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
       
       {/* Page Header with Tabs */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>

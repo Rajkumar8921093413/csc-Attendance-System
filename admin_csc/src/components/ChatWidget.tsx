@@ -3,6 +3,7 @@ import { Sparkles, Send, Bot, User, Minimize2, MapPin, Trash2, Copy, Check, Down
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../utils/api';
+import ConfirmDialog from './ConfirmDialog';
 
 interface ChatMessage {
   id: string;
@@ -73,7 +74,7 @@ const ChatTable = ({ children, ...props }: any) => {
   };
 
   return (
-    <div style={{ position: 'relative', margin: '16px 0', border: '1px solid rgba(255,255,255,0.05)', borderRadius: '8px', padding: '8px', background: 'rgba(0,0,0,0.2)' }}>
+    <div style={{ position: 'relative', margin: '16px 0', border: '1px solid var(--border-glass)', borderRadius: '8px', padding: '8px', background: 'var(--bg-main)' }}>
       <div style={{ position: 'absolute', top: '-12px', right: '10px', display: 'flex', gap: '8px', zIndex: 10 }}>
         <button 
           onClick={handleCopy}
@@ -159,6 +160,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
   const [isLoading, setIsLoading] = useState(false);
   const [userLocation, setUserLocation] = useState<string | null>(null);
   const [isLocating, setIsLocating] = useState(false);
+  const [locationNotice, setLocationNotice] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{ type: 'delete_session' | 'clear_all'; sessionId?: string } | null>(null);
   
   // Editing state
   const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -228,7 +231,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
 
   const handleDeleteSession = (e: React.MouseEvent, sessionId: string) => {
     e.stopPropagation();
-    if (window.confirm('Are you sure you want to delete this chat session?')) {
+    setConfirmState({ type: 'delete_session', sessionId });
+  };
+
+  const executeConfirmAction = () => {
+    if (!confirmState) return;
+    if (confirmState.type === 'delete_session' && confirmState.sessionId) {
+      const sessionId = confirmState.sessionId;
       const newSessions = sessions.filter(s => s.id !== sessionId);
       if (newSessions.length === 0) {
         const fallbackSession = { id: Date.now().toString(), title: 'New Chat', updatedAt: Date.now(), messages: [] };
@@ -240,14 +249,21 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           setCurrentSessionId(newSessions[0].id);
         }
       }
+    } else if (confirmState.type === 'clear_all') {
+      localStorage.removeItem('ai_chat_sessions');
+      const newSession = { id: Date.now().toString(), title: 'New Chat', updatedAt: Date.now(), messages: [] };
+      setSessions([newSession]);
+      setCurrentSessionId(newSession.id);
     }
+    setConfirmState(null);
   };
 
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
-      alert("Geolocation is not supported by your browser");
+      setLocationNotice('Geolocation is not supported by your browser.');
       return;
     }
+    setLocationNotice(null);
     setIsLocating(true);
     navigator.geolocation.getCurrentPosition(async (position) => {
       try {
@@ -265,7 +281,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
         setIsLocating(false);
       }
     }, () => {
-      alert("Unable to retrieve your location. Please check browser permissions.");
+      setLocationNotice('Unable to retrieve your location. Please check browser permissions.');
       setIsLocating(false);
     });
   };
@@ -372,19 +388,19 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           className={`chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
           style={{
             position: 'fixed',
-            bottom: '24px',
-            right: '24px',
-            width: '60px',
-            height: '60px',
+            bottom: '18px',
+            right: '18px',
+            width: '48px',
+            height: '48px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--secondary), #f43f5e)',
+            background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))',
             border: 'none',
-            color: 'white',
+            color: 'var(--btn-primary-text)',
             display: 'flex',
             justifyContent: 'center',
             alignItems: 'center',
             cursor: geminiAiActive ? 'pointer' : 'not-allowed',
-            boxShadow: '0 8px 32px rgba(236, 72, 153, 0.4)',
+            boxShadow: '0 8px 24px var(--primary-glow)',
             zIndex: 9999,
             transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
             transform: 'scale(1)',
@@ -394,7 +410,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           onMouseLeave={(e) => { if (geminiAiActive) e.currentTarget.style.transform = 'scale(1)'; }}
           title={geminiAiActive ? 'Open AI Assistant' : 'AI Offline'}
         >
-          <Sparkles size={28} className={geminiAiActive ? 'pulse-indicator' : ''} />
+          <Sparkles size={22} className={geminiAiActive ? 'pulse-indicator' : ''} />
         </button>
       )}
 
@@ -448,8 +464,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
               style={{
                 width: '100%',
                 padding: '12px',
-                background: 'linear-gradient(135deg, var(--secondary), #f43f5e)',
-                color: 'white',
+                background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))',
+                color: 'var(--btn-primary-text)',
                 border: 'none',
                 borderRadius: '12px',
                 display: 'flex',
@@ -516,14 +532,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           </div>
           <div style={{ padding: '16px', borderTop: '1px solid var(--border-glass)' }}>
             <button 
-              onClick={() => {
-                if(window.confirm('Are you sure you want to clear ALL chat history?')) {
-                  localStorage.removeItem('ai_chat_sessions');
-                  const newSession = { id: Date.now().toString(), title: 'New Chat', updatedAt: Date.now(), messages: [] };
-                  setSessions([newSession]);
-                  setCurrentSessionId(newSession.id);
-                }
-              }}
+              onClick={() => setConfirmState({ type: 'clear_all' })}
               style={{
                 width: '100%',
                 padding: '12px',
@@ -550,7 +559,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
         {/* Header */}
         <div style={{
           padding: '20px',
-          background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.1), transparent)',
+          background: 'linear-gradient(135deg, var(--primary-muted), transparent)',
           borderBottom: '1px solid var(--border-glass)',
           display: 'flex',
           justifyContent: 'space-between',
@@ -563,13 +572,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
             >
               <Menu size={20} />
             </button>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, var(--secondary), #f43f5e)', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'white' }}>
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--btn-primary-text)' }}>
               <Sparkles size={20} />
             </div>
             <div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', color: 'var(--text-primary)', fontWeight: '700' }}>AI Assistant</h3>
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--text-muted)' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--secondary)', boxShadow: '0 0 8px var(--secondary-glow)', animation: 'pulse 2s infinite' }}></span>
+                <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--primary)', boxShadow: '0 0 8px var(--primary-glow)', animation: 'pulse 2s infinite' }}></span>
                 Online
               </div>
             </div>
@@ -664,8 +673,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
                     remarkPlugins={[remarkGfm]}
                     components={{
                       table: ChatTable,
-                      th: ({node, ...props}) => <th style={{ borderBottom: '1px solid var(--border-glass)', padding: '10px 8px', textAlign: 'left', color: 'var(--primary)', backgroundColor: 'rgba(6, 182, 212, 0.05)', whiteSpace: 'nowrap' }} {...props} />,
-                      td: ({node, ...props}) => <td style={{ borderBottom: '1px solid rgba(255,255,255,0.05)', padding: '10px 8px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }} {...props} />,
+                      th: ({node, ...props}) => <th style={{ borderBottom: '1px solid var(--border-glass)', padding: '10px 8px', textAlign: 'left', color: 'var(--primary)', backgroundColor: 'var(--primary-muted)', whiteSpace: 'nowrap' }} {...props} />,
+                      td: ({node, ...props}) => <td style={{ borderBottom: '1px solid var(--border-glass)', padding: '10px 8px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }} {...props} />,
                       p: ({node, ...props}) => <p style={{ margin: '0 0 10px 0' }} {...props} />,
                       ul: ({node, ...props}) => <ul style={{ margin: '0 0 10px 20px', padding: 0 }} {...props} />,
                       ol: ({node, ...props}) => <ol style={{ margin: '0 0 10px 20px', padding: 0 }} {...props} />,
@@ -729,6 +738,25 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           <div ref={messagesEndRef} />
         </div>
 
+        {locationNotice && (
+          <div style={{
+            padding: '8px 16px',
+            background: 'rgba(239, 68, 68, 0.1)',
+            borderTop: '1px solid rgba(239, 68, 68, 0.25)',
+            color: '#ef4444',
+            fontSize: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px'
+          }}>
+            <span>{locationNotice}</span>
+            <button onClick={() => setLocationNotice(null)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '2px', display: 'flex' }}>
+              <X size={14} />
+            </button>
+          </div>
+        )}
+
         {/* Input Area */}
         <div style={{
           padding: '20px',
@@ -780,15 +808,15 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
               width: '46px',
               height: '46px',
               borderRadius: '50%',
-              background: inputValue.trim() ? 'linear-gradient(135deg, var(--secondary), #f43f5e)' : 'var(--border-glass)',
+              background: inputValue.trim() ? 'linear-gradient(135deg, var(--primary), var(--primary-hover))' : 'var(--border-glass)',
               border: 'none',
-              color: inputValue.trim() ? 'white' : 'var(--text-muted)',
+              color: inputValue.trim() ? 'var(--btn-primary-text)' : 'var(--text-muted)',
               display: 'flex',
               justifyContent: 'center',
               alignItems: 'center',
               cursor: inputValue.trim() && !isLoading && geminiAiActive ? 'pointer' : 'not-allowed',
               transition: 'all 0.2s',
-              boxShadow: inputValue.trim() ? '0 4px 12px var(--secondary-glow)' : 'none'
+              boxShadow: inputValue.trim() ? '0 4px 12px var(--primary-glow)' : 'none'
             }}
           >
             <Send size={18} style={{ marginLeft: '2px' }} />
@@ -796,6 +824,20 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
         </div>
       </div>
       
+      <ConfirmDialog
+        isOpen={confirmState !== null}
+        title={confirmState?.type === 'clear_all' ? 'Clear All Chat History' : 'Delete Chat Session'}
+        message={
+          confirmState?.type === 'clear_all'
+            ? 'Are you sure you want to clear ALL chat history? This cannot be undone.'
+            : 'Are you sure you want to delete this chat session?'
+        }
+        confirmLabel={confirmState?.type === 'clear_all' ? 'Clear All' : 'Delete'}
+        variant="danger"
+        onConfirm={executeConfirmAction}
+        onCancel={() => setConfirmState(null)}
+      />
+
       <style>{`
         @keyframes bounce {
           0%, 80%, 100% { transform: scale(0); }
