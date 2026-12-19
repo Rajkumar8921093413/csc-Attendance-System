@@ -16,12 +16,13 @@ class StudentLeadController extends Controller
      */
     public function index(Request $request)
     {
-        $query = StudentLead::with(['siblings', 'convertedStudent']);
+        // Build shared non-status filtered query so KPI summary cards reflect active Search / School / Class / Column filters
+        $baseQuery = StudentLead::query();
 
         // Search across name, admit card, school, standard, father name, phone numbers, instagram
         if ($request->filled('search')) {
             $searchTerm = trim($request->search);
-            $query->where(function ($q) use ($searchTerm) {
+            $baseQuery->where(function ($q) use ($searchTerm) {
                 $q->where('name', 'like', "%{$searchTerm}%")
                   ->orWhere('admit_card_number', 'like', "%{$searchTerm}%")
                   ->orWhere('school_name', 'like', "%{$searchTerm}%")
@@ -36,33 +37,28 @@ class StudentLeadController extends Controller
 
         // Filter by school name
         if ($request->filled('school_name')) {
-            $query->where('school_name', $request->school_name);
+            $baseQuery->where('school_name', $request->school_name);
         }
 
         // Filter by standard / class
         if ($request->filled('standard')) {
-            $query->where('standard', $request->standard);
-        }
-
-        // Filter by lead status (New, Follow_up, Interested, Admitted, Dropped)
-        if ($request->filled('lead_status') && $request->lead_status !== 'All') {
-            $query->where('lead_status', $request->lead_status);
+            $baseQuery->where('standard', $request->standard);
         }
 
         // Filter by gender
         if ($request->filled('gender') && $request->gender !== 'All') {
-            $query->where('gender', $request->gender);
+            $baseQuery->where('gender', $request->gender);
         }
 
         // Per-column filters
         if ($request->filled('admit_card_number')) {
             $val = trim($request->admit_card_number);
-            $query->where('admit_card_number', 'like', "%{$val}%");
+            $baseQuery->where('admit_card_number', 'like', "%{$val}%");
         }
 
         if ($request->filled('student_query')) {
             $val = trim($request->student_query);
-            $query->where(function ($q) use ($val) {
+            $baseQuery->where(function ($q) use ($val) {
                 $q->where('name', 'like', "%{$val}%")
                   ->orWhere('dob', 'like', "%{$val}%");
             });
@@ -70,7 +66,7 @@ class StudentLeadController extends Controller
 
         if ($request->filled('school_query')) {
             $val = trim($request->school_query);
-            $query->where(function ($q) use ($val) {
+            $baseQuery->where(function ($q) use ($val) {
                 $q->where('school_name', 'like', "%{$val}%")
                   ->orWhere('section', 'like', "%{$val}%");
             });
@@ -78,12 +74,12 @@ class StudentLeadController extends Controller
 
         if ($request->filled('section')) {
             $val = trim($request->section);
-            $query->where('section', 'like', "%{$val}%");
+            $baseQuery->where('section', 'like', "%{$val}%");
         }
 
         if ($request->filled('parent_query')) {
             $val = trim($request->parent_query);
-            $query->where(function ($q) use ($val) {
+            $baseQuery->where(function ($q) use ($val) {
                 $q->where('father_guardian_name', 'like', "%{$val}%")
                   ->orWhere('father_guardian_mobile', 'like', "%{$val}%");
             });
@@ -91,7 +87,7 @@ class StudentLeadController extends Controller
 
         if ($request->filled('contact_query')) {
             $val = trim($request->contact_query);
-            $query->where(function ($q) use ($val) {
+            $baseQuery->where(function ($q) use ($val) {
                 $q->where('student_mobile_number', 'like', "%{$val}%")
                   ->orWhere('instagram_id', 'like', "%{$val}%")
                   ->orWhere('pincode', 'like', "%{$val}%")
@@ -101,31 +97,22 @@ class StudentLeadController extends Controller
 
         if ($request->filled('siblings_filter') && $request->siblings_filter !== 'All') {
             if ($request->siblings_filter === 'has') {
-                $query->has('siblings');
+                $baseQuery->has('siblings');
             } elseif ($request->siblings_filter === 'none') {
-                $query->doesntHave('siblings');
+                $baseQuery->doesntHave('siblings');
             }
         }
 
         if ($request->filled('sibling_name')) {
             $val = trim($request->sibling_name);
-            $query->whereHas('siblings', function ($q) use ($val) {
+            $baseQuery->whereHas('siblings', function ($q) use ($val) {
                 $q->where('sibling_name', 'like', "%{$val}%");
             });
         }
 
-        // Sorting
-        $sortField = $request->input('sortField', 'id');
-        $sortOrder = $request->input('sortOrder', 'desc');
-        $allowedSorts = ['id', 'name', 'admit_card_number', 'school_name', 'standard', 'lead_status', 'created_at', 'dob'];
-        if (in_array($sortField, $allowedSorts)) {
-            $query->orderBy($sortField, $sortOrder === 'asc' ? 'asc' : 'desc');
-        } else {
-            $query->orderBy('id', 'desc');
-        }
-
-        // Summary Counts (single aggregate query for performance)
-        $agg = StudentLead::selectRaw("
+        // Smart Status Breakdown: aggregate all non-status filters so clickable status KPI cards
+        // dynamically reflect the filtered School / Class / Search / Column subset without zeroing out sibling stages
+        $agg = (clone $baseQuery)->selectRaw("
             COUNT(*) as total,
             SUM(CASE WHEN lead_status = 'New' THEN 1 ELSE 0 END) as new_count,
             SUM(CASE WHEN lead_status = 'Follow_up' THEN 1 ELSE 0 END) as follow_up_count,
@@ -144,6 +131,23 @@ class StudentLeadController extends Controller
             'dropped' => (int) ($agg->dropped_count ?? 0),
             'schools_count' => (int) ($agg->schools_count ?? 0),
         ];
+
+        $query = (clone $baseQuery)->with(['siblings', 'convertedStudent']);
+
+        // Filter by lead status (New, Follow_up, Interested, Admitted, Dropped)
+        if ($request->filled('lead_status') && $request->lead_status !== 'All') {
+            $query->where('lead_status', $request->lead_status);
+        }
+
+        // Sorting
+        $sortField = $request->input('sortField', 'id');
+        $sortOrder = $request->input('sortOrder', 'desc');
+        $allowedSorts = ['id', 'name', 'admit_card_number', 'school_name', 'standard', 'lead_status', 'created_at', 'dob'];
+        if (in_array($sortField, $allowedSorts)) {
+            $query->orderBy($sortField, $sortOrder === 'asc' ? 'asc' : 'desc');
+        } else {
+            $query->orderBy('id', 'desc');
+        }
 
         $perPage = min(max((int) $request->input('per_page', 20), 1), 5000);
         $leads = $query->paginate($perPage);

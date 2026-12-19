@@ -85,9 +85,8 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     setColumnFilters(prev => ({ ...prev, [key]: value }));
   };
 
-  const activeFilterCount = [
+  const nonStatusFilterCount = [
     Boolean(search.trim()),
-    selectedStatus !== 'All',
     selectedStandard !== 'All',
     Boolean(columnFilters.admit_card_number.trim()),
     Boolean(columnFilters.student_query.trim()),
@@ -98,6 +97,8 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     columnFilters.siblings_filter !== 'All',
   ].filter(Boolean).length;
 
+  const activeFilterCount = nonStatusFilterCount + (selectedStatus !== 'All' ? 1 : 0);
+  const hasNonStatusFilters = nonStatusFilterCount > 0;
   const hasActiveFilters = activeFilterCount > 0;
 
   const clearAllFilters = () => {
@@ -213,20 +214,29 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     const created = await studentLeadService.createLead(data);
     hasSavedInModalRef.current = true;
 
-    // Instant local prepend & KPI update so 5+ concurrent users do not hammer DB on every entry
-    setLeads(prev => [created, ...prev.filter(item => item.id !== created.id)]);
-    setTotalLeads(prev => prev + 1);
-    setStats(prev => {
-      const statusKey = (created.lead_status || 'New').toLowerCase() as keyof LeadStats;
-      const nextStats: LeadStats = {
-        ...prev,
-        total: prev.total + 1,
-      };
-      if (statusKey in nextStats && statusKey !== 'total' && statusKey !== 'schools_count') {
-        nextStats[statusKey] = (nextStats[statusKey] as number) + 1;
-      }
-      return nextStats;
-    });
+    // Only apply instant optimistic prepend & KPI increment when no conflicting filters hide the new record;
+    // closing the modal still triggers a full filtered refresh via hasSavedInModalRef.
+    const matchesStatusFilter =
+      selectedStatus === 'All' || selectedStatus === (created.lead_status || 'New');
+
+    if (!hasNonStatusFilters && matchesStatusFilter) {
+      setLeads(prev => [created, ...prev.filter(item => item.id !== created.id)]);
+      setTotalLeads(prev => prev + 1);
+    }
+
+    if (!hasNonStatusFilters) {
+      setStats(prev => {
+        const statusKey = (created.lead_status || 'New').toLowerCase() as keyof LeadStats;
+        const nextStats: LeadStats = {
+          ...prev,
+          total: prev.total + 1,
+        };
+        if (statusKey in nextStats && statusKey !== 'total' && statusKey !== 'schools_count') {
+          nextStats[statusKey] = (nextStats[statusKey] as number) + 1;
+        }
+        return nextStats;
+      });
+    }
 
     if (created.school_name) {
       setSchoolsList(prev =>
@@ -488,8 +498,23 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                 <Icon size={18} />
               </div>
               <div style={{ minWidth: 0 }}>
-                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                  {card.label}
+                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <span>{card.label}</span>
+                  {card.statusKey === 'All' && hasNonStatusFilters && (
+                    <span
+                      style={{
+                        fontSize: '9.5px',
+                        fontWeight: 700,
+                        padding: '1px 6px',
+                        borderRadius: '9999px',
+                        background: 'var(--primary-muted)',
+                        color: 'var(--primary)',
+                        letterSpacing: '0.2px',
+                      }}
+                    >
+                      Filtered
+                    </span>
+                  )}
                 </div>
                 <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.2 }}>
                   {card.value}
