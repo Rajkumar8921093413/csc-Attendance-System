@@ -606,7 +606,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                 <span
                   style={{
                     background: 'var(--primary)',
-                    color: '#fff',
+                    color: 'var(--btn-primary-text)',
                     fontSize: '10.5px',
                     fontWeight: 700,
                     padding: '1px 6px',

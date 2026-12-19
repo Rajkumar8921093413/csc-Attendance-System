@@ -549,7 +549,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                 <span
                   style={{
                     background: 'var(--primary)',
-                    color: '#fff',
+                    color: 'var(--btn-primary-text)',
                     fontSize: '10.5px',
                     fontWeight: 700,
                     padding: '1px 6px',
@@ -926,7 +926,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                                 height: '30px',
                                 background: 'rgba(16, 185, 129, 0.12)',
                                 borderColor: 'rgba(16, 185, 129, 0.35)',
-                                color: '#10b981',
+                                color: 'var(--success)',
                               }}
                               title="Send / Resend Welcome WhatsApp"
                               onClick={() => handleSendWhatsApp(item)}

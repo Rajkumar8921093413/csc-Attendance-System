@@ -26,10 +26,13 @@ import {
   MessageCircle,
   Send,
   Globe,
-  RefreshCw
+  RefreshCw,
+  Palette,
+  Check
 } from 'lucide-react';
 
 import type { InstituteProfile } from '../types';
+import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 import RolesManager from './RolesManager';
 import { apiFetch } from '../utils/api';
 import {
@@ -41,8 +44,10 @@ import {
 } from '../services/whatsappService';
 
 interface SettingsTabProps {
-  theme: 'dark' | 'light';
-  setTheme: (theme: 'dark' | 'light') => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  palette: ThemePalette;
+  setPalette: (palette: ThemePalette) => void;
   biometricActive: boolean;
   setBiometricActive: (val: boolean) => void;
   faceAiActive: boolean;
@@ -55,6 +60,8 @@ interface SettingsTabProps {
 const SettingsTab: React.FC<SettingsTabProps> = ({
   theme,
   setTheme,
+  palette,
+  setPalette,
   biometricActive,
   setBiometricActive,
   faceAiActive,
@@ -1158,36 +1165,176 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                   </div>
                 </div>
 
-                {/* Appearance */}
+                {/* Royal Theme Studio (Day/Night Mode + 5 Royal Palettes = 10 Themes) */}
                 <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '16px', border: '1px solid var(--border-glass)' }}>
-                  <h4 style={{ margin: '0 0 20px 0', fontSize: '16px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Sun size={18} color="var(--accent-cyan)" /> Appearance (Theme)
-                  </h4>
-                  
-                  <div style={{ display: 'flex', gap: '16px' }}>
-                    <div 
-                      onClick={() => setTheme('dark')}
-                      style={{ 
-                        flex: 1, padding: '20px', borderRadius: '12px', textAlign: 'center', cursor: 'pointer', transition: 'all 0.2s',
-                        background: theme === 'dark' ? 'var(--border-glass)' : 'transparent',
-                        border: theme === 'dark' ? '1px solid var(--accent-cyan)' : '1px solid var(--border-glass)'
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
+                    <h4 style={{ margin: 0, fontSize: '16px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                      <Palette size={18} color="var(--primary)" /> Royal Theme Studio (10 Themes)
+                    </h4>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                      Instant two-tone Day &amp; luminous Night luxury palettes
+                    </span>
+                  </div>
+
+                  {/* Display Mode */}
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '10px' }}>
+                    1. Display Mode
+                  </div>
+                  <div className="responsive-grid-2" style={{ gap: '14px', marginBottom: '24px' }}>
+                    <div
+                      onClick={() => {
+                        setTheme('light');
+                        triggerToast('Switched to Bright Royal Day Mode', 'info');
+                      }}
+                      className="royal-theme-card"
+                      style={{
+                        padding: '18px',
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px',
+                        background: theme === 'light' ? 'var(--primary-muted)' : 'var(--bg-main)',
+                        border: theme === 'light' ? '1.5px solid var(--primary)' : '1px solid var(--border-glass)',
                       }}
                     >
-                      <Moon size={32} color={theme === 'dark' ? 'var(--accent-cyan)' : 'var(--text-muted)'} style={{ margin: '0 auto 12px' }} />
-                      <span style={{ fontSize: '14px', fontWeight: '600', color: theme === 'dark' ? 'var(--text-primary)' : 'var(--text-muted)' }}>Dark Mode</span>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'light' ? 'var(--primary)' : 'var(--bg-card)', color: theme === 'light' ? 'var(--btn-primary-text)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Sun size={22} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Bright Day Mode</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Two-tone pearl canvas &amp; jewel-tone sidebar</div>
+                      </div>
+                      {theme === 'light' && <Check size={18} color="var(--primary)" />}
                     </div>
-                    
-                    <div 
-                      onClick={() => setTheme('light')}
-                      style={{ 
-                        flex: 1, padding: '20px', borderRadius: '12px', textAlign: 'center', cursor: 'pointer', transition: 'all 0.2s',
-                        background: theme === 'light' ? 'var(--border-glass)' : 'transparent',
-                        border: theme === 'light' ? '1px solid var(--accent-orange)' : '1px solid var(--border-glass)'
+
+                    <div
+                      onClick={() => {
+                        setTheme('dark');
+                        triggerToast('Switched to Luminous Night Mode', 'info');
+                      }}
+                      className="royal-theme-card"
+                      style={{
+                        padding: '18px',
+                        borderRadius: '12px',
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '14px',
+                        background: theme === 'dark' ? 'var(--primary-muted)' : 'var(--bg-main)',
+                        border: theme === 'dark' ? '1.5px solid var(--primary)' : '1px solid var(--border-glass)',
                       }}
                     >
-                      <Sun size={32} color={theme === 'light' ? 'var(--accent-orange)' : 'var(--text-muted)'} style={{ margin: '0 auto 12px' }} />
-                      <span style={{ fontSize: '14px', fontWeight: '600', color: theme === 'light' ? 'var(--text-primary)' : 'var(--text-muted)' }}>Light Mode</span>
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'dark' ? 'var(--primary)' : 'var(--bg-card)', color: theme === 'dark' ? 'var(--btn-primary-text)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Moon size={22} />
+                      </div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Luminous Night Mode</div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Rich obsidian-jewel surfaces &amp; radiant accents</div>
+                      </div>
+                      {theme === 'dark' && <Check size={18} color="var(--primary)" />}
                     </div>
+                  </div>
+
+                  {/* Royal Color Palette */}
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '12px' }}>
+                    2. Royal Color Palette
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '14px' }}>
+                    {ROYAL_THEME_PALETTES.map(p => {
+                      const isActive = palette === p.id;
+                      const previewSidebar = theme === 'dark' ? p.nightSidebar : p.daySidebar;
+                      const previewCanvas = theme === 'dark' ? p.nightCanvas : p.dayCanvas;
+                      const previewAccent = theme === 'dark' ? p.nightAccent : p.dayAccent;
+
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setPalette(p.id);
+                            triggerToast(`Applied palette: ${p.name}`, 'success');
+                          }}
+                          className="royal-theme-card"
+                          style={{
+                            textAlign: 'left',
+                            padding: '12px',
+                            borderRadius: '12px',
+                            cursor: 'pointer',
+                            background: isActive ? 'var(--primary-muted)' : 'var(--bg-main)',
+                            border: isActive ? '1.5px solid var(--primary)' : '1px solid var(--border-glass)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '10px',
+                          }}
+                        >
+                          {/* Mini Dashboard Preview */}
+                          <div
+                            style={{
+                              height: '62px',
+                              borderRadius: '8px',
+                              overflow: 'hidden',
+                              display: 'flex',
+                              border: '1px solid var(--border-glass)',
+                              background: previewCanvas,
+                            }}
+                          >
+                            <div
+                              style={{
+                                width: '28%',
+                                background: previewSidebar,
+                                padding: '6px',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px',
+                              }}
+                            >
+                              <div style={{ width: '100%', height: '6px', borderRadius: '3px', background: previewAccent }} />
+                              <div style={{ width: '75%', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.35)' }} />
+                              <div style={{ width: '85%', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.22)' }} />
+                            </div>
+                            <div style={{ flex: 1, padding: '8px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                <span style={{ width: '40%', height: '6px', borderRadius: '3px', background: theme === 'dark' ? 'rgba(255,255,255,0.2)' : 'rgba(15,23,42,0.14)' }} />
+                                <span style={{ padding: '2px 7px', borderRadius: '9999px', background: previewAccent, fontSize: '9px', fontWeight: 700, color: theme === 'dark' ? '#0f172a' : '#ffffff' }}>
+                                  CSC
+                                </span>
+                              </div>
+                              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                                <div style={{ height: '18px', borderRadius: '4px', background: theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#ffffff', border: '1px solid rgba(128,128,128,0.15)' }} />
+                                <div style={{ height: '18px', borderRadius: '4px', background: theme === 'dark' ? 'rgba(255,255,255,0.08)' : '#ffffff', border: '1px solid rgba(128,128,128,0.15)' }} />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '6px' }}>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                {p.shortName}
+                              </div>
+                              <div style={{ fontSize: '11px', color: 'var(--text-muted)', lineHeight: 1.35, marginTop: '2px' }}>
+                                {p.tagline}
+                              </div>
+                            </div>
+                            {isActive && (
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '2px 7px',
+                                  borderRadius: '9999px',
+                                  background: 'var(--primary)',
+                                  color: 'var(--btn-primary-text)',
+                                  flexShrink: 0,
+                                }}
+                              >
+                                Active
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 

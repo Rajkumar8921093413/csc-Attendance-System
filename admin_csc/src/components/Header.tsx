@@ -1,6 +1,7 @@
-import React from 'react';
-import { Search, Fingerprint, Sun, Moon, Bell, Sparkles } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Search, Fingerprint, Sun, Moon, Bell, Sparkles, Palette, Check } from 'lucide-react';
 import type { User } from '../types';
+import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 
 interface HeaderProps {
   searchQuery: string;
@@ -10,8 +11,10 @@ interface HeaderProps {
 
   geminiAiActive: boolean;
   setGeminiAiActive: (active: boolean) => void;
-  theme: 'dark' | 'light';
-  setTheme: (theme: 'dark' | 'light') => void;
+  theme: ThemeMode;
+  setTheme: (theme: ThemeMode) => void;
+  palette: ThemePalette;
+  setPalette: (palette: ThemePalette) => void;
   currentUser: User | null;
   setActiveTab: (tab: string) => void;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
@@ -27,10 +30,41 @@ const Header: React.FC<HeaderProps> = ({
   setGeminiAiActive,
   theme,
   setTheme,
+  palette,
+  setPalette,
   currentUser,
   setActiveTab,
   triggerToast
 }) => {
+  const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!isThemeOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (themeMenuRef.current && !themeMenuRef.current.contains(event.target as Node)) {
+        setIsThemeOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsThemeOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isThemeOpen]);
+
+  const activePaletteMeta = ROYAL_THEME_PALETTES.find(p => p.id === palette) || ROYAL_THEME_PALETTES[0];
+  const activeDotColor = theme === 'dark' ? activePaletteMeta.nightAccent : activePaletteMeta.dayAccent;
+
   return (
     <header className="header">
       <div className="header-search">
@@ -74,10 +108,169 @@ const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Dark Mode Toggle */}
-        <button className="icon-button" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
+        {/* Royal Theme Palette Picker + Day/Night Toggle */}
+        <div ref={themeMenuRef} style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setIsThemeOpen(v => !v)}
+            title={`Royal Theme: ${activePaletteMeta.name}`}
+            aria-label="Choose Royal Theme Palette"
+            style={{
+              borderColor: isThemeOpen ? 'var(--primary)' : undefined,
+              color: isThemeOpen ? 'var(--primary)' : undefined,
+            }}
+          >
+            <Palette size={17} />
+            <span
+              style={{
+                position: 'absolute',
+                bottom: '5px',
+                right: '5px',
+                width: '8px',
+                height: '8px',
+                borderRadius: '50%',
+                background: activeDotColor,
+                border: '1.5px solid var(--bg-card)',
+              }}
+            />
+          </button>
+
+          <button
+            type="button"
+            className="icon-button"
+            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+            title={theme === 'dark' ? 'Switch to Bright Day Mode' : 'Switch to Luminous Night Mode'}
+            aria-label="Toggle Day / Night Mode"
+          >
+            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+
+          {isThemeOpen && (
+            <div className="theme-popover" role="dialog" aria-label="Royal Theme Selector">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: '10px',
+                  paddingBottom: '8px',
+                  borderBottom: '1px solid var(--border-glass)',
+                }}
+              >
+                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '0.2px' }}>
+                  Royal Theme Studio
+                </span>
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    background: 'var(--bg-main)',
+                    border: '1px solid var(--border-glass)',
+                    borderRadius: '9999px',
+                    padding: '2px',
+                    gap: '2px',
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setTheme('light')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '4px 9px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      background: theme === 'light' ? 'var(--primary)' : 'transparent',
+                      color: theme === 'light' ? 'var(--btn-primary-text)' : 'var(--text-muted)',
+                      transition: 'all 0.18s ease',
+                    }}
+                  >
+                    <Sun size={12} /> Day
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTheme('dark')}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '4px',
+                      padding: '4px 9px',
+                      borderRadius: '9999px',
+                      border: 'none',
+                      cursor: 'pointer',
+                      fontSize: '11px',
+                      fontWeight: 600,
+                      background: theme === 'dark' ? 'var(--primary)' : 'transparent',
+                      color: theme === 'dark' ? 'var(--btn-primary-text)' : 'var(--text-muted)',
+                      transition: 'all 0.18s ease',
+                    }}
+                  >
+                    <Moon size={12} /> Night
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {ROYAL_THEME_PALETTES.map(p => {
+                  const isActive = palette === p.id;
+                  const sidebarColor = theme === 'dark' ? p.nightSidebar : p.daySidebar;
+                  const accentColor = theme === 'dark' ? p.nightAccent : p.dayAccent;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className={`theme-swatch-item ${isActive ? 'active' : ''}`}
+                      onClick={() => {
+                        setPalette(p.id);
+                        setIsThemeOpen(false);
+                        triggerToast(`Switched palette to ${p.name}`, 'info');
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
+                          <span
+                            style={{
+                              width: '16px',
+                              height: '16px',
+                              borderRadius: '50%',
+                              background: sidebarColor,
+                              border: '1.5px solid var(--bg-card)',
+                              display: 'inline-block',
+                            }}
+                          />
+                          <span
+                            style={{
+                              width: '16px',
+                              height: '16px',
+                              borderRadius: '50%',
+                              background: accentColor,
+                              border: '1.5px solid var(--bg-card)',
+                              marginLeft: '-5px',
+                              display: 'inline-block',
+                            }}
+                          />
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {p.name}
+                          </div>
+                          <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            {p.tagline}
+                          </div>
+                        </div>
+                      </div>
+                      {isActive && <Check size={15} color="var(--primary)" style={{ flexShrink: 0 }} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Notifications Alert Bell */}
         <button className="icon-button" onClick={() => triggerToast('Check alerts logs in Broadcast module.', 'info')}>

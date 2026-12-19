@@ -78,7 +78,7 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoadi
           </div>
 
           <button type="submit" className="login-submit-btn" disabled={isLoading} style={{ opacity: isLoading ? 0.7 : 1, cursor: isLoading ? 'not-allowed' : 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            {isLoading && <span className="spinner spinner-sm" style={{ width: 15, height: 15, borderWidth: 2, borderTopColor: 'transparent', borderColor: '#ffffff' }} />}
+            {isLoading && <span className="spinner spinner-sm" style={{ width: 15, height: 15, borderWidth: 2, borderTopColor: 'transparent', borderColor: 'var(--btn-primary-text)' }} />}
             <span>{isLoading ? 'Authorizing...' : 'Secure Authorization'}</span>
           </button>
         </form>

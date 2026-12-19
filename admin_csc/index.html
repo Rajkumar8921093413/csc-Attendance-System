@@ -5,6 +5,20 @@
     <link rel="icon" type="image/jpeg" href="/favicon.jpg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>csc computer education - Attendance Management System</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('csc_theme_mode');
+          var palette = localStorage.getItem('csc_theme_palette');
+          var validPalettes = ['imperial-gold', 'sapphire-sky', 'royal-emerald', 'imperial-violet', 'peacock-teal'];
+          document.documentElement.setAttribute('data-theme', mode === 'dark' || mode === 'light' ? mode : 'light');
+          document.documentElement.setAttribute('data-palette', validPalettes.indexOf(palette) !== -1 ? palette : 'imperial-gold');
+        } catch (e) {
+          document.documentElement.setAttribute('data-theme', 'light');
+          document.documentElement.setAttribute('data-palette', 'imperial-gold');
+        }
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

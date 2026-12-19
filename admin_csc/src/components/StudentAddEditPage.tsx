@@ -1107,7 +1107,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                     style={{
                       padding: '10px 14px',
                       borderRadius: '8px',
-                      background: 'rgba(15, 23, 42, 0.55)',
+                      background: 'var(--bg-input)',
                       border: '1px solid var(--border-glass)',
                       fontSize: '12px',
                       lineHeight: 1.5,

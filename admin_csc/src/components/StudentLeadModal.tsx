@@ -291,7 +291,7 @@ const StudentLeadModal: React.FC<StudentLeadModalProps> = ({
         justifyContent: 'center',
         backdropFilter: 'blur(14px)',
         WebkitBackdropFilter: 'blur(14px)',
-        backgroundColor: 'rgba(6, 10, 22, 0.90)',
+        backgroundColor: 'var(--bg-modal-overlay)',
         padding: '16px',
       }}
     >

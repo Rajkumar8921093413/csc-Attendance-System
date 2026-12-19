@@ -100,7 +100,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           <p className="page-subtitle">Manage class schedules, trainers, and student capacity.</p>
         </div>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'rgba(15, 23, 42, 0.4)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
+          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'var(--bg-input)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
             <Search size={18} style={{ color: 'var(--text-muted)' }} />
             <input 
               type="text" 

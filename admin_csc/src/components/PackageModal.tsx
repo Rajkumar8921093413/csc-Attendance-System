@@ -281,7 +281,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
                 style={{
                   width: '100%',
                   padding: '6px 10px 6px 30px',
-                  background: 'rgba(0,0,0,0.2)',
+                  background: 'var(--bg-input)',
                   border: '1px solid var(--border-glass)',
                   borderRadius: '6px',
                   color: 'var(--text-primary)',
@@ -297,7 +297,7 @@ const PackageModal: React.FC<PackageModalProps> = ({
               gap: '8px', 
               maxHeight: '160px', 
               overflowY: 'auto', 
-              background: 'rgba(0,0,0,0.2)', 
+              background: 'var(--bg-input)', 
               padding: '12px', 
               borderRadius: '8px',
               border: '1px solid var(--border-glass)'

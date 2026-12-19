@@ -228,7 +228,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(6, 10, 22, 0.88)',
+        backgroundColor: 'var(--bg-modal-overlay)',
         backdropFilter: 'blur(10px)',
         display: 'flex',
         alignItems: 'center',
@@ -701,7 +701,7 @@ const DirectEnquiryModal: React.FC<DirectEnquiryModalProps> = ({
                     style={{
                       padding: '10px 12px',
                       borderRadius: '8px',
-                      background: 'rgba(15, 23, 42, 0.55)',
+                      background: 'var(--bg-input)',
                       border: '1px solid var(--border-glass)',
                       fontSize: '12px',
                       lineHeight: 1.5,

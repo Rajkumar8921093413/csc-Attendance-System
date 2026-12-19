@@ -158,11 +158,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
             <table className="data-table glass-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Package</th>
-                  <th style={{ textAlign: 'center', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Admissions</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Revenue</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Collected</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Pending</th>
+                  <th style={{ textAlign: 'left', padding: '12px', background: 'var(--bg-main)' }}>Package</th>
+                  <th style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-main)' }}>Admissions</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Revenue</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Collected</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Pending</th>
                 </tr>
               </thead>
               <tbody>
@@ -238,11 +238,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
             <table className="data-table glass-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Package</th>
-                  <th style={{ textAlign: 'center', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Admissions</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Revenue</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Collected</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Pending</th>
+                  <th style={{ textAlign: 'left', padding: '12px', background: 'var(--bg-main)' }}>Package</th>
+                  <th style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-main)' }}>Admissions</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Revenue</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Collected</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Pending</th>
                 </tr>
               </thead>
               <tbody>
@@ -318,11 +318,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
             <table className="data-table glass-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Package</th>
-                  <th style={{ textAlign: 'center', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Admissions</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Revenue</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Collected</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Pending</th>
+                  <th style={{ textAlign: 'left', padding: '12px', background: 'var(--bg-main)' }}>Package</th>
+                  <th style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-main)' }}>Admissions</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Revenue</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Collected</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Pending</th>
                 </tr>
               </thead>
               <tbody>
@@ -398,11 +398,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
             <table className="data-table glass-table" style={{ width: '100%' }}>
               <thead>
                 <tr>
-                  <th style={{ textAlign: 'left', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Package</th>
-                  <th style={{ textAlign: 'center', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Admissions</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Revenue</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Collected</th>
-                  <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Pending</th>
+                  <th style={{ textAlign: 'left', padding: '12px', background: 'var(--bg-main)' }}>Package</th>
+                  <th style={{ textAlign: 'center', padding: '12px', background: 'var(--bg-main)' }}>Admissions</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Revenue</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Collected</th>
+                  <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Pending</th>
                 </tr>
               </thead>
               <tbody>
@@ -465,10 +465,10 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
           <table className="data-table glass-table" style={{ width: '100%' }}>
             <thead>
               <tr>
-                <th style={{ textAlign: 'left', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Package</th>
-                <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Total Revenue</th>
-                <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Collected</th>
-                <th style={{ textAlign: 'right', padding: '12px', background: 'rgba(0,0,0,0.2)' }}>Pending</th>
+                <th style={{ textAlign: 'left', padding: '12px', background: 'var(--bg-main)' }}>Package</th>
+                <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Total Revenue</th>
+                <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Collected</th>
+                <th style={{ textAlign: 'right', padding: '12px', background: 'var(--bg-main)' }}>Pending</th>
               </tr>
             </thead>
             <tbody>

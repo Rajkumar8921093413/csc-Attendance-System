@@ -127,7 +127,7 @@ const ChatTable = ({ children, ...props }: any) => {
   );
 };
 
-const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
+const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   
@@ -408,7 +408,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme, geminiAiActive }) => {
           width: '400px',
           height: '600px',
           maxHeight: '85vh',
-          background: theme === 'dark' ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+          background: 'var(--bg-modal)',
           backdropFilter: 'blur(20px)',
           WebkitBackdropFilter: 'blur(20px)',
           border: '1px solid var(--border-glass)',

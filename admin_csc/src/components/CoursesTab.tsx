@@ -148,7 +148,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 9 6 6 6-6"/></svg>
           </div>
         </div>
-        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+        <div style={{ display: 'flex', background: 'var(--bg-main)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
           <button 
             onClick={() => setViewMode('grid')}
             style={{ 
@@ -156,7 +156,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
               borderRadius: '6px', 
               border: 'none', 
               background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
-              color: viewMode === 'grid' ? '#fff' : 'var(--text-secondary)',
+              color: viewMode === 'grid' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
@@ -175,7 +175,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
               borderRadius: '6px', 
               border: 'none', 
               background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
-              color: viewMode === 'list' ? '#fff' : 'var(--text-secondary)',
+              color: viewMode === 'list' ? 'var(--btn-primary-text)' : 'var(--text-secondary)',
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',

@@ -46,9 +46,18 @@ import InstallPwaModal from './components/InstallPwaModal';
 // Types
 import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead, DirectEnquiry } from './types';
 import { apiFetch } from './utils/api';
+import {
+  getStoredThemeMode,
+  getStoredThemePalette,
+  THEME_MODE_STORAGE_KEY,
+  THEME_PALETTE_STORAGE_KEY,
+  type ThemeMode,
+  type ThemePalette,
+} from './constants/themes';
 
 function App() {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
+  const [theme, setTheme] = useState<ThemeMode>(getStoredThemeMode);
+  const [palette, setPalette] = useState<ThemePalette>(getStoredThemePalette);
   const [activeTab, setActiveTab] = useState<string>(() => {
     return sessionStorage.getItem('csc_active_tab') || 'dashboard';
   });
@@ -242,10 +251,17 @@ function App() {
     }
   };
 
-  // Update theme tag in HTML element
+  // Sync theme mode and Royal palette to document root & localStorage
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
+    document.documentElement.setAttribute('data-palette', palette);
+    try {
+      localStorage.setItem(THEME_MODE_STORAGE_KEY, theme);
+      localStorage.setItem(THEME_PALETTE_STORAGE_KEY, palette);
+    } catch {
+      // ignore storage errors
+    }
+  }, [theme, palette]);
 
   // Persist active tab selection to sessionStorage
   useEffect(() => {
@@ -767,6 +783,8 @@ function App() {
               setGeminiAiActive={setGeminiAiActive}
               theme={theme}
               setTheme={setTheme}
+              palette={palette}
+              setPalette={setPalette}
               currentUser={currentUser}
               setActiveTab={setActiveTab}
               triggerToast={triggerToast}
@@ -964,6 +982,8 @@ function App() {
                   setBiometricActive={setBiometricActive}
                   theme={theme}
                   setTheme={setTheme}
+                  palette={palette}
+                  setPalette={setPalette}
                   faceAiActive={faceAiActive}
                   setFaceAiActive={setFaceAiActive}
                   triggerToast={triggerToast}

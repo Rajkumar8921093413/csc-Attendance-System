@@ -159,13 +159,13 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
         </div>
 
         {/* View Toggle */}
-        <div style={{ display: 'flex', background: 'rgba(0,0,0,0.2)', padding: '4px', borderRadius: '8px' }}>
+        <div style={{ display: 'flex', background: 'var(--bg-main)', padding: '4px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
           <button
             onClick={() => setViewMode('grid')}
             style={{
-              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '500', transition: 'all 0.2s',
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', transition: 'all 0.2s',
               background: viewMode === 'grid' ? 'var(--primary)' : 'transparent',
-              color: viewMode === 'grid' ? '#fff' : 'var(--text-muted)'
+              color: viewMode === 'grid' ? 'var(--btn-primary-text)' : 'var(--text-muted)'
             }}
           >
             <LayoutGrid size={16} /> Grid
@@ -173,9 +173,9 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           <button
             onClick={() => setViewMode('list')}
             style={{
-              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '500', transition: 'all 0.2s',
+              display: 'flex', alignItems: 'center', gap: '6px', padding: '8px 16px', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600', transition: 'all 0.2s',
               background: viewMode === 'list' ? 'var(--primary)' : 'transparent',
-              color: viewMode === 'list' ? '#fff' : 'var(--text-muted)'
+              color: viewMode === 'list' ? 'var(--btn-primary-text)' : 'var(--text-muted)'
             }}
           >
             <ListIcon size={16} /> List
@@ -185,7 +185,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
       {filteredPackages.length === 0 ? (
         <div className="glass-panel" style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <Package size={48} style={{ color: 'rgba(255,255,255,0.1)', margin: '0 auto 16px auto' }} />
+          <Package size={48} style={{ color: 'var(--border-glass)', margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Packages Created</h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Bundle courses together to create exciting learning paths for students.</p>
           {checkPermission('packages', 'add') && (
@@ -213,7 +213,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                 )}
               </div>
 
-              <div style={{ background: 'rgba(0,0,0,0.2)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
+              <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px', padding: '16px', marginBottom: '16px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Duration</span>
                   <div style={{ fontWeight: '600', fontSize: '13px' }}>{pkg.duration_hours} Hours ({pkg.daily_hours} hrs/day)</div>

@@ -167,7 +167,7 @@ const FeesTab: React.FC = () => {
             <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--accent-orange)' }}>{averageCollectionRate}%</span>
             <span style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>collected</span>
           </div>
-          <div style={{ width: '100%', height: '6px', background: 'rgba(255,255,255,0.05)', borderRadius: '3px', overflow: 'hidden', marginTop: 'auto' }}>
+          <div style={{ width: '100%', height: '6px', background: 'var(--border-glass)', borderRadius: '3px', overflow: 'hidden', marginTop: 'auto' }}>
             <div style={{ width: `${Math.min(100, parseFloat(averageCollectionRate))}%`, height: '100%', background: 'var(--accent-orange)', borderRadius: '3px', transition: 'width 1s ease-in-out' }} />
           </div>
         </div>

@@ -432,9 +432,9 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
         <div style={{ 
           position: 'absolute', top: '120px', right: '40px', width: '850px', maxWidth: '90%', 
           maxHeight: 'calc(100vh - 160px)', overflowY: 'auto',
-          background: 'rgba(15, 23, 42, 0.95)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)',
-          borderRadius: '24px', border: '1px solid rgba(255,255,255,0.1)', 
-          boxShadow: '0 24px 64px rgba(0,0,0,0.6)', zIndex: 100, padding: '24px'
+          background: 'var(--bg-modal)', backdropFilter: 'blur(32px)', WebkitBackdropFilter: 'blur(32px)',
+          borderRadius: '24px', border: '1px solid var(--border-glass)', 
+          boxShadow: 'var(--shadow-lg)', zIndex: 100, padding: '24px'
         }} className="fade-in">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '20px' }}>
@@ -500,7 +500,7 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
                       {stf.status === 'Available' && <span className="menu-badge-green" style={{ display: 'inline-block' }}>{stf.status}</span>}
                       {stf.status === 'Fully Booked' && <span className="menu-badge" style={{ background: 'rgba(245, 158, 11, 0.1)', color: '#f59e0b', border: '1px solid rgba(245, 158, 11, 0.2)', display: 'inline-block' }}>{stf.status}</span>}
                       {stf.status === 'Overloaded' && <span className="menu-badge-red" style={{ display: 'inline-block' }}>{stf.status}</span>}
-                      {stf.status === 'No Shift Configured' && <span className="menu-badge" style={{ background: 'rgba(100, 116, 139, 0.1)', color: '#94a3b8', border: '1px solid rgba(100, 116, 139, 0.2)', display: 'inline-block' }}>{stf.status}</span>}
+                      {stf.status === 'No Shift Configured' && <span className="menu-badge" style={{ background: 'var(--bg-main)', color: 'var(--text-secondary)', border: '1px solid var(--border-glass)', display: 'inline-block' }}>{stf.status}</span>}
                     </td>
                   </tr>
                 ))}

@@ -87,7 +87,7 @@ const DirectEnquiryImportModal: React.FC<DirectEnquiryImportModalProps> = ({
       style={{
         position: 'fixed',
         inset: 0,
-        backgroundColor: 'rgba(6, 10, 22, 0.88)',
+        backgroundColor: 'var(--bg-modal-overlay)',
         backdropFilter: 'blur(10px)',
         display: 'flex',
         alignItems: 'center',

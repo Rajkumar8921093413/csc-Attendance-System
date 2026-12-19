@@ -433,7 +433,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                       {displayBatches.length > 0 && (
                         <div style={{ marginTop: '8px', display: 'flex', flexDirection: 'column', gap: '8px', paddingLeft: '28px' }}>
                           {displayBatches.map((batch: any) => (
-                            <div key={batch.id} style={{ padding: '10px', background: 'rgba(0,0,0,0.2)', border: '1px solid rgba(255,255,255,0.03)', borderRadius: '6px', fontSize: '12px' }}>
+                            <div key={batch.id} style={{ padding: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '6px', fontSize: '12px' }}>
                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                                   <strong style={{ color: 'var(--text-primary)' }}>{batch.batch_name}</strong>
                                   <span style={{ color: batch.status === 'Active' ? 'var(--success)' : 'var(--primary)', fontSize: '10px', fontWeight: 'bold', textTransform: 'uppercase' }}>{batch.status}</span>
