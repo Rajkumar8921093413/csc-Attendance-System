@@ -25,6 +25,7 @@ import StudentLeadImportModal from './StudentLeadImportModal';
 import StudentLeadViewModal from './StudentLeadViewModal';
 import { STUDENT_LEAD_STANDARD_LABELS } from '../constants/studentLeadClasses';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
+import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface StudentLeadsTabProps {
   currentUser: User | null;
@@ -80,6 +81,9 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
   const hasSavedInModalRef = useRef(false);
+  const tableCardRef = useRef<HTMLDivElement | null>(null);
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
 
   const handleColumnFilterChange = (key: keyof typeof columnFilters, value: string) => {
     setColumnFilters(prev => ({ ...prev, [key]: value }));
@@ -188,6 +192,8 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     hasMore: page < lastPage,
     isLoading: isLoading || isLoadingMore,
     onLoadMore: () => fetchLeads(page + 1, true),
+    rootRef: tableScrollRef,
+    rootMargin: '160px',
   });
 
   useEffect(() => {
@@ -527,24 +533,22 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
 
       {/* UNIFIED DATA TABLE CARD (Hidden cleanly while add/edit modal is open) */}
       <div
-        className="glass-panel"
+        ref={tableCardRef}
+        className="glass-panel sticky-table-card"
         style={{
-          borderRadius: '14px',
-          overflow: 'hidden',
           visibility: isLeadModalOpen ? 'hidden' : 'visible',
         }}
       >
         {/* Sleek Single-Row Toolbar */}
         <div
+          className="sticky-table-toolbar"
           style={{
             padding: '14px 18px',
-            borderBottom: '1px solid var(--border-glass)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
             flexWrap: 'wrap',
             gap: '12px',
-            background: 'var(--bg-card)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px', maxWidth: '500px' }}>
@@ -649,25 +653,28 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
           </div>
         </div>
 
-        {/* Clean Responsive Table */}
-        <div style={{ overflowX: 'auto' }}>
-          <table className="glass-table" style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
+        {/* Clean Frozen-Header Scroll Area */}
+        <div
+          ref={tableScrollRef}
+          className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
+        >
+          <table className="glass-table sticky-header-table">
             <thead>
-              <tr>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Admit Card</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Student</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>School & Sec</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Class / Standard</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Parent / Guardian</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Contact & IG</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Siblings</th>
-                <th style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>Status</th>
-                <th style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>Actions</th>
+              <tr className="sticky-col-header-row">
+                <th>Admit Card</th>
+                <th>Student</th>
+                <th>School & Sec</th>
+                <th>Class / Standard</th>
+                <th>Parent / Guardian</th>
+                <th>Contact & IG</th>
+                <th>Siblings</th>
+                <th>Status</th>
+                <th style={{ textAlign: 'right' }}>Actions</th>
               </tr>
 
               {/* Clean Single-Line Per-Column Filter Row */}
               {showColumnFilters && (
-                <tr style={{ background: 'var(--bg-main)' }}>
+                <tr className="sticky-col-filter-row">
                   <th style={{ padding: '7px 10px', minWidth: '105px' }}>
                     <input
                       type="text"
@@ -1019,27 +1026,20 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
               )}
             </tbody>
           </table>
-        </div>
-
-        {/* Clean Infinite Scroll Footer */}
-        <div
-          style={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-            padding: '12px 18px',
-            borderTop: '1px solid var(--border-glass)',
-            background: 'var(--bg-card)',
-            flexWrap: 'wrap',
-            gap: '10px',
-          }}
-        >
-          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-            Showing {leads.length} of {totalLeads} leads
-          </span>
 
           {page < lastPage && (
-            <div ref={observerTarget} style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--text-muted)', fontSize: '12px' }}>
+            <div
+              ref={observerTarget}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '8px',
+                padding: '12px 16px',
+                color: 'var(--text-muted)',
+                fontSize: '12px',
+              }}
+            >
               {isLoadingMore ? (
                 <>
                   <span className="spinner spinner-sm" />
@@ -1049,6 +1049,29 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                 <span>Scroll down for more...</span>
               )}
             </div>
+          )}
+        </div>
+
+        {/* Clean Anchored Footer */}
+        <div
+          className="sticky-table-footer"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            padding: '12px 18px',
+            flexWrap: 'wrap',
+            gap: '10px',
+          }}
+        >
+          <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+            Showing {leads.length} of {totalLeads} leads
+          </span>
+
+          {page < lastPage && (
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              {isLoadingMore ? 'Loading more leads...' : 'More leads available on scroll'}
+            </span>
           )}
         </div>
       </div>
