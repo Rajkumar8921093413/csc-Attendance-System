@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Save, AlertTriangle } from 'lucide-react';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 import { batchService } from '../services/batchService';
 import SearchableSelect from './SearchableSelect';
 import ConfirmDialog from './ConfirmDialog';
@@ -44,6 +45,23 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoadingStudents, setIsLoadingStudents] = useState(false);
   const [pendingSwitchBatch, setPendingSwitchBatch] = useState<any | null>(null);
+  const batchNameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useFormHotkeys({
+    isOpen: true,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
+
+  useEffect(() => {
+    if (!editingBatch) {
+      const timer = window.setTimeout(() => {
+        batchNameInputRef.current?.focus();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, [editingBatch]);
   
   const [trainerActiveBatches, setTrainerActiveBatches] = useState<any[]>([]);
   const [isLoadingTrainerBatches, setIsLoadingTrainerBatches] = useState(false);
@@ -234,15 +252,15 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '20px', paddingBottom: '12px', borderBottom: '1px solid var(--border-glass)' }}>Batch Configuration</h3>
           
-          <form id="batch-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+          <form ref={formRef} id="batch-form" onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             <div className="form-group">
-              <label className="form-label">Batch Name / Code *</label>
-              <input type="text" name="batch_name" className="glass-input" value={formData.batch_name} onChange={handleChange} required placeholder="e.g. JAVA-MORN-B1" />
+              <label className="form-label">Batch Name / Code <span className="required-star">*</span></label>
+              <input ref={batchNameInputRef} type="text" name="batch_name" className="glass-input" value={formData.batch_name} onChange={handleChange} required placeholder="e.g. JAVA-MORN-B1" />
             </div>
 
             <div className="responsive-grid-2">
               <div className="form-group">
-                <label className="form-label">Course *</label>
+                <label className="form-label">Course <span className="required-star">*</span></label>
                 <SearchableSelect
                   name="course_id"
                   value={formData.course_id.toString()}
@@ -255,7 +273,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                 />
               </div>
               <div className="form-group">
-                <label className="form-label">Assigned Trainer *</label>
+                <label className="form-label">Assigned Trainer <span className="required-star">*</span></label>
                 <SearchableSelect
                   name="trainer_id"
                   value={formData.trainer_id.toString()}
@@ -303,7 +321,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
             <div className="responsive-grid-2">
               <div className="form-group">
-                <label className="form-label">Start Date *</label>
+                <label className="form-label">Start Date <span className="required-star">*</span></label>
                 <input type="date" name="start_date" className="glass-input" value={formData.start_date} onChange={handleChange} required />
               </div>
               <div className="form-group">
@@ -314,11 +332,11 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
             <div className="responsive-grid-2">
               <div className="form-group">
-                <label className="form-label">Start Time *</label>
+                <label className="form-label">Start Time <span className="required-star">*</span></label>
                 <input type="time" name="start_time" className="glass-input" value={formData.start_time} onChange={handleChange} required />
               </div>
               <div className="form-group">
-                <label className="form-label">End Time *</label>
+                <label className="form-label">End Time <span className="required-star">*</span></label>
                 <input type="time" name="end_time" className="glass-input" value={formData.end_time} onChange={handleChange} required />
               </div>
             </div>
@@ -343,16 +361,22 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
               </div>
             </div>
 
-            <div style={{ marginTop: '32px', paddingTop: '20px', display: 'flex', justifyContent: 'flex-end', gap: '16px', borderTop: '1px solid var(--border-glass)' }}>
-              <button type="button" onClick={onBack} className="tab-button" disabled={isSubmitting}>
-                Cancel
-              </button>
-              <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255, 255, 255, 0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
-                ) : <Save size={16} />}
-                {editingBatch ? 'Save Batch Changes' : 'Create & Assign Students'}
-              </button>
+            <div className="sticky-page-action-bar" style={{ marginTop: '12px' }}>
+              <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                <span className="required-star">*</span> Required schedule fields
+              </span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                <button type="button" onClick={onBack} className="btn-secondary" disabled={isSubmitting}>
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={isSubmitting}>
+                  {isSubmitting ? (
+                    <span className="spinner spinner-sm" />
+                  ) : <Save size={16} />}
+                  <span>{editingBatch ? 'Save Batch Changes' : 'Create & Assign Students'}</span>
+                  <kbd className="kbd-hint">Ctrl ↵</kbd>
+                </button>
+              </div>
             </div>
           </form>
         </div>

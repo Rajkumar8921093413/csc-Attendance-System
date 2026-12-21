@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, MessageCircle } from 'lucide-react';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
 import { getWhatsAppDefaults } from '../services/whatsappService';
@@ -30,6 +31,21 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'info'>('success');
+  const firstNameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useFormHotkeys({
+    isOpen: true,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      firstNameInputRef.current?.focus();
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   // Form State
   const [formData, setFormData] = useState({
@@ -496,7 +512,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form ref={formRef} onSubmit={handleSubmit}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
           
           {/* Personal Details Card */}
@@ -508,11 +524,11 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             
             <div className="responsive-grid-2">
               <div className="form-group">
-                <label>First Name <span style={{color: 'red'}}>*</span></label>
-                <input type="text" className="glass-input" name="first_name" required value={formData.first_name} onChange={handleChange} />
+                <label>First Name <span className="required-star">*</span></label>
+                <input ref={firstNameInputRef} type="text" className="glass-input" name="first_name" required value={formData.first_name} onChange={handleChange} />
               </div>
               <div className="form-group">
-                <label>Last Name <span style={{color: 'red'}}>*</span></label>
+                <label>Last Name <span className="required-star">*</span></label>
                 <input type="text" className="glass-input" name="last_name" required value={formData.last_name} onChange={handleChange} />
               </div>
               <div className="form-group">
@@ -1140,11 +1156,20 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             );
           })()}
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '16px' }}>
-            <button type="submit" className="btn-primary" disabled={isSubmitting} style={{ padding: '12px 32px', fontSize: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Save size={20} />
-              {isSubmitting ? 'Saving Student...' : 'Save Student Record'}
-            </button>
+          <div className="sticky-page-action-bar">
+            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+              Fields marked with <span className="required-star">*</span> are required
+            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <button type="button" onClick={onBack} className="btn-secondary" disabled={isSubmitting}>
+                <span>Cancel</span>
+              </button>
+              <button type="submit" className="btn-primary" disabled={isSubmitting} style={{ padding: '11px 26px', fontSize: '15px' }}>
+                <Save size={18} />
+                <span>{isSubmitting ? 'Saving Student...' : 'Save Student Record'}</span>
+                <kbd className="kbd-hint">Ctrl ↵</kbd>
+              </button>
+            </div>
           </div>
 
         </div>

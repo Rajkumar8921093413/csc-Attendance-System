@@ -18,6 +18,8 @@ import DirectEnquiryModal from './DirectEnquiryModal';
 import DirectEnquiryViewModal from './DirectEnquiryViewModal';
 import DirectEnquiryImportModal from './DirectEnquiryImportModal';
 import ConfirmDialog from './ConfirmDialog';
+import RowActionMenu from './RowActionMenu';
+import TableSkeleton from './TableSkeleton';
 import type {
   DirectEnquiry,
   DirectEnquiryStats,
@@ -623,7 +625,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                 <th>Source & Staff</th>
                 <th>Next Follow-up</th>
                 <th>Status</th>
-                <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
+                <th className="sticky-action-col sticky-action-col-compact">Actions</th>
               </tr>
 
               {showColumnFilters && (
@@ -720,8 +722,8 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                       <option value="Dropped">Dropped</option>
                     </select>
                   </th>
-                  <th className="sticky-action-col" style={{ padding: '8px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)' }}>
-                    Filters active
+                  <th className="sticky-action-col sticky-action-col-compact" style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {totalItems}
                   </th>
                 </tr>
               )}
@@ -729,14 +731,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
 
             <tbody>
               {isLoading && enquiries.length === 0 ? (
-                <tr>
-                  <td colSpan={9} style={{ padding: '48px', textAlign: 'center' }}>
-                    <div className="loading-container">
-                      <span className="spinner spinner-lg" />
-                      <span>Loading direct enquiries...</span>
-                    </div>
-                  </td>
-                </tr>
+                <TableSkeleton rows={6} columns={9} />
               ) : enquiries.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
@@ -920,89 +915,57 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                       </td>
 
                       {/* Actions */}
-                      <td className="sticky-action-col" style={{ padding: '12px 14px', textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          <button
-                            type="button"
-                            className="icon-button"
-                            style={{ width: '30px', height: '30px' }}
-                            title="View Full Details"
-                            onClick={() => {
-                              setViewingEnquiry(item);
-                              setIsViewOpen(true);
-                            }}
-                          >
-                            <Eye size={14} />
-                          </button>
-
-                          {checkPermission('students', 'edit') && (
-                            <button
-                              type="button"
-                              disabled={sendingWaId === item.id}
-                              className="icon-button"
-                              style={{
-                                width: '30px',
-                                height: '30px',
-                                background: 'rgba(16, 185, 129, 0.12)',
-                                borderColor: 'rgba(16, 185, 129, 0.35)',
-                                color: 'var(--success)',
-                              }}
-                              title="Send / Resend Welcome WhatsApp"
-                              onClick={() => handleSendWhatsApp(item)}
-                            >
-                              {sendingWaId === item.id ? (
-                                <span className="spinner spinner-sm" />
-                              ) : (
-                                <MessageCircle size={14} />
-                              )}
-                            </button>
-                          )}
-
-                          {checkPermission('students', 'edit') && (
-                            <button
-                              type="button"
-                              className="icon-button"
-                              style={{ width: '30px', height: '30px', color: 'var(--primary)' }}
-                              title="Edit Enquiry"
-                              onClick={() => {
+                      <td className="sticky-action-col sticky-action-col-compact">
+                        <RowActionMenu
+                          ariaLabel={`Actions for ${item.name}`}
+                          items={[
+                            {
+                              key: 'view',
+                              label: 'View Details',
+                              icon: <Eye size={15} />,
+                              onClick: () => {
+                                setViewingEnquiry(item);
+                                setIsViewOpen(true);
+                              },
+                            },
+                            {
+                              key: 'whatsapp',
+                              label: sendingWaId === item.id ? 'Sending WhatsApp...' : 'Send / Resend WhatsApp',
+                              icon: sendingWaId === item.id ? <span className="spinner spinner-sm" /> : <MessageCircle size={15} />,
+                              variant: 'success',
+                              loading: sendingWaId === item.id,
+                              hidden: !checkPermission('students', 'edit'),
+                              onClick: () => handleSendWhatsApp(item),
+                            },
+                            {
+                              key: 'admit',
+                              label: 'Convert to Admission',
+                              icon: <GraduationCap size={15} />,
+                              variant: 'primary',
+                              hidden: isAdmitted || !checkPermission('students', 'add'),
+                              onClick: () => onConvertToAdmission(item),
+                            },
+                            {
+                              key: 'edit',
+                              label: 'Edit Enquiry',
+                              icon: <Edit3 size={15} />,
+                              hidden: !checkPermission('students', 'edit'),
+                              onClick: () => {
                                 setEditingEnquiry(item);
                                 setIsAddEditOpen(true);
-                              }}
-                            >
-                              <Edit3 size={14} />
-                            </button>
-                          )}
-
-                          {!isAdmitted && checkPermission('students', 'add') && (
-                            <button
-                              type="button"
-                              className="icon-button"
-                              style={{
-                                width: '30px',
-                                height: '30px',
-                                background: 'var(--success-badge-bg)',
-                                borderColor: 'var(--success-badge-border)',
-                                color: 'var(--success)',
-                              }}
-                              title="Convert to Admission"
-                              onClick={() => onConvertToAdmission(item)}
-                            >
-                              <GraduationCap size={15} />
-                            </button>
-                          )}
-
-                          {checkPermission('students', 'delete') && (
-                            <button
-                              type="button"
-                              className="icon-button"
-                              style={{ width: '30px', height: '30px', color: 'var(--danger)' }}
-                              title="Delete Enquiry"
-                              onClick={() => handleDelete(item)}
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          )}
-                        </div>
+                              },
+                            },
+                            {
+                              key: 'delete',
+                              label: 'Delete Enquiry',
+                              icon: <Trash2 size={15} />,
+                              variant: 'danger',
+                              dividerBefore: true,
+                              hidden: !checkPermission('students', 'delete'),
+                              onClick: () => handleDelete(item),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

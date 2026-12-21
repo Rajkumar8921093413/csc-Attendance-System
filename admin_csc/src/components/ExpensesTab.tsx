@@ -5,6 +5,8 @@ import { expenseService } from '../services/expenseService';
 import type { ExpenseRecord, ExpenseAnalytics } from '../services/expenseService';
 import AddExpenseModal from './AddExpenseModal';
 import ConfirmDialog from './ConfirmDialog';
+import RowActionMenu from './RowActionMenu';
+import TableSkeleton from './TableSkeleton';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -97,7 +99,7 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters.month, filters.year, filters.category]);
 
-  const handleSaveExpense = async (data: any) => {
+  const handleSaveExpense = async (data: any, options?: { keepOpen?: boolean }) => {
     try {
       if (editingExpense) {
         await expenseService.updateExpense(editingExpense.id, data);
@@ -106,8 +108,10 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
         await expenseService.createExpense(data);
         triggerToast('Expense recorded successfully', 'success');
       }
-      setIsModalOpen(false);
-      setEditingExpense(null);
+      if (!options?.keepOpen) {
+        setIsModalOpen(false);
+        setEditingExpense(null);
+      }
       loadData();
     } catch (error) {
       triggerToast('Failed to save expense', 'error');
@@ -238,19 +242,12 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
                   <th>Method</th>
                   <th style={{ textAlign: 'right' }}>Amount</th>
                   <th style={{ textAlign: 'center' }}>Status</th>
-                  <th style={{ textAlign: 'center' }}>Actions</th>
+                  <th className="sticky-action-col sticky-action-col-compact">Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {loading ? (
-                  <tr>
-                    <td colSpan={7} style={{ padding: '40px', textAlign: 'center' }}>
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                        <div className="loading-spinner"></div>
-                        <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>Loading expenses...</span>
-                      </div>
-                    </td>
-                  </tr>
+                  <TableSkeleton rows={6} columns={7} />
                 ) : expenses.length === 0 ? (
                   <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>No expenses recorded for this period.</td></tr>
                 ) : (
@@ -262,11 +259,30 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
                       <td style={{ padding: '16px 12px', fontSize: '13px', color: 'var(--text-muted)' }}>{exp.payment_method || '-'}</td>
                       <td style={{ padding: '16px 12px', fontSize: '15px', fontWeight: 700, textAlign: 'right', color: 'var(--danger)' }}>₹{Number(exp.amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
                       <td style={{ padding: '16px 12px', textAlign: 'center' }}>{getStatusBadge(exp.status)}</td>
-                      <td style={{ padding: '16px 12px', textAlign: 'center' }}>
-                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
-                          <button onClick={() => { setEditingExpense(exp); setIsModalOpen(true); }} style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer' }}><Edit2 size={16} /></button>
-                          <button onClick={() => handleDelete(exp.id)} style={{ background: 'none', border: 'none', color: 'var(--danger)', cursor: 'pointer' }}><Trash2 size={16} /></button>
-                        </div>
+                      <td className="sticky-action-col sticky-action-col-compact">
+                        <RowActionMenu
+                          ariaLabel={`Actions for ${exp.category} expense`}
+                          items={[
+                            {
+                              key: 'edit',
+                              label: 'Edit Expense',
+                              icon: <Edit2 size={15} />,
+                              variant: 'primary',
+                              onClick: () => {
+                                setEditingExpense(exp);
+                                setIsModalOpen(true);
+                              },
+                            },
+                            {
+                              key: 'delete',
+                              label: 'Delete Expense',
+                              icon: <Trash2 size={15} />,
+                              variant: 'danger',
+                              dividerBefore: true,
+                              onClick: () => handleDelete(exp.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))

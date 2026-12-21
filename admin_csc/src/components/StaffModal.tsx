@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus, Save } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Plus, Save, UserCheck } from 'lucide-react';
 import type { StaffMember } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
 interface StaffModalProps {
   show: boolean;
@@ -57,6 +58,23 @@ const StaffModal: React.FC<StaffModalProps> = ({
   const [roleId, setRoleId] = useState<number>(0);
   const [roles, setRoles] = useState<any[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useFormHotkeys({
+    isOpen: show,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
+
+  useEffect(() => {
+    if (show) {
+      const timer = window.setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+  }, [show, editingStaff]);
 
   useEffect(() => {
     // Fetch roles
@@ -166,234 +184,256 @@ const StaffModal: React.FC<StaffModalProps> = ({
   };
 
   return (
-    <div className="forgot-overlay">
-      <div className="glass-panel page-transition" style={{ width: '560px', padding: '32px', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div className="forgot-header">
-          <h3 className="forgot-title">{editingStaff ? 'Edit Instructor Profile' : 'Add New Instructor'}</h3>
-          <button className="forgot-close" onClick={onClose}>
+    <div className="forgot-overlay" style={{ padding: '16px' }}>
+      <div className="modern-modal-shell page-transition" style={{ maxWidth: '580px' }}>
+        <div className="modern-modal-header">
+          <div className="modern-modal-title-group">
+            <div className="modern-modal-icon">
+              <UserCheck size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {editingStaff ? 'Edit Instructor Profile' : 'Add New Instructor'}
+              </h3>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                Configure staff role, shift timing, compensation, and contact details.
+              </p>
+            </div>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close staff modal">
             <X size={18} />
           </button>
         </div>
-        
-        <form onSubmit={handleSubmit} className="login-form" style={{ gap: '14px' }}>
-          <div className="login-form-group">
-            <label className="login-label">Full Name *</label>
-            <input 
-              type="text" 
-              placeholder="e.g. Dr. R. Vignesh" 
-              className="glass-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
 
-          <div className="login-form-group">
-            <label className="login-label">Assign Role *</label>
-            <select 
-              className="simulator-select" 
-              value={roleId} 
-              onChange={(e) => setRoleId(Number(e.target.value))}
-              required
-            >
-              <option value={0} disabled>Select Role...</option>
-              {roles.map(r => (
-                <option key={r.id} value={r.id}>{r.role_name}</option>
-              ))}
-            </select>
-            <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
-              This role determines sidebar access and permissions. A default password 'password' will be created.
-            </p>
-          </div>
-
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
+        <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+          <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="login-form-group">
-              <label className="login-label">Academic Email *</label>
+              <label className="login-label">Full Name <span className="required-star">*</span></label>
               <input 
-                type="email" 
-                placeholder="vignesh@example.com" 
-                className="glass-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-              />
-            </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Mobile Number *</label>
-              <input 
+                ref={nameInputRef}
                 type="text" 
-                placeholder="+91 99887 76655" 
+                placeholder="e.g. Dr. R. Vignesh" 
                 className="glass-input"
-                value={mobile}
-                onChange={(e) => setMobile(e.target.value)}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 required
               />
             </div>
-          </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
-              <label className="login-label">Gender *</label>
+              <label className="login-label">Assign Role <span className="required-star">*</span></label>
               <select 
                 className="simulator-select" 
-                value={gender} 
-                onChange={(e) => setGender(e.target.value)}
+                value={roleId} 
+                onChange={(e) => setRoleId(Number(e.target.value))}
+                required
               >
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-                <option value="Other">Other</option>
+                <option value={0} disabled>Select Role...</option>
+                {roles.map(r => (
+                  <option key={r.id} value={r.id}>{r.role_name}</option>
+                ))}
               </select>
+              <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px' }}>
+                This role determines sidebar access and permissions. A default password 'password' will be created.
+              </p>
             </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Date of Birth *</label>
-              <input 
-                type="date" 
-                className="glass-input"
-                value={dob}
-                onChange={(e) => setDob(e.target.value)}
-                required
-              />
-            </div>
-          </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Academic Email <span className="required-star">*</span></label>
+                <input 
+                  type="email" 
+                  placeholder="vignesh@example.com" 
+                  className="glass-input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                />
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Mobile Number <span className="required-star">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="+91 99887 76655" 
+                  className="glass-input"
+                  value={mobile}
+                  onChange={(e) => setMobile(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Gender <span className="required-star">*</span></label>
+                <select 
+                  className="simulator-select" 
+                  value={gender} 
+                  onChange={(e) => setGender(e.target.value)}
+                >
+                  <option value="Male">Male</option>
+                  <option value="Female">Female</option>
+                  <option value="Other">Other</option>
+                </select>
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Date of Birth <span className="required-star">*</span></label>
+                <input 
+                  type="date" 
+                  className="glass-input"
+                  value={dob}
+                  onChange={(e) => setDob(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Department <span className="required-star">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. Software Engineering" 
+                  className="glass-input"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  required
+                />
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Designation <span className="required-star">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. Senior Java Trainer" 
+                  className="glass-input"
+                  value={designation}
+                  onChange={(e) => setDesignation(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Qualification <span className="required-star">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. M.E. in Computer Science" 
+                  className="glass-input"
+                  value={qualification}
+                  onChange={(e) => setQualification(e.target.value)}
+                  required
+                />
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Experience (Optional)</label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. 5 Years" 
+                  className="glass-input"
+                  value={experience}
+                  onChange={(e) => setExperience(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Salary (Monthly INR) <span className="required-star">*</span></label>
+                <input 
+                  type="number" 
+                  className="glass-input"
+                  value={salary}
+                  onChange={(e) => setSalary(Number(e.target.value))}
+                  required
+                />
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Joining Date <span className="required-star">*</span></label>
+                <input 
+                  type="date" 
+                  className="glass-input"
+                  value={joiningDate}
+                  onChange={(e) => setJoiningDate(e.target.value)}
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Shift Start Time <span className="required-star">*</span></label>
+                <input 
+                  type="time" 
+                  className="glass-input"
+                  value={shiftTimeFrom}
+                  onChange={(e) => setShiftTimeFrom(e.target.value)}
+                />
+              </div>
+              
+              <div className="login-form-group">
+                <label className="login-label">Shift End Time <span className="required-star">*</span></label>
+                <input 
+                  type="time" 
+                  className="glass-input"
+                  value={shiftTimeTo}
+                  onChange={(e) => setShiftTimeTo(e.target.value)}
+                />
+              </div>
+            </div>
+
             <div className="login-form-group">
-              <label className="login-label">Department *</label>
+              <label className="login-label">Emergency Contact <span className="required-star">*</span></label>
               <input 
                 type="text" 
-                placeholder="e.g. Software Engineering" 
+                placeholder="e.g. Spouses No: +91 99887 76600" 
                 className="glass-input"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
+                value={emergencyContact}
+                onChange={(e) => setEmergencyContact(e.target.value)}
                 required
               />
             </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Designation *</label>
-              <input 
-                type="text" 
-                placeholder="e.g. Senior Java Trainer" 
-                className="glass-input"
-                value={designation}
-                onChange={(e) => setDesignation(e.target.value)}
-                required
-              />
-            </div>
-          </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
             <div className="login-form-group">
-              <label className="login-label">Qualification *</label>
-              <input 
-                type="text" 
-                placeholder="e.g. M.E. in Computer Science" 
+              <label className="login-label">Permanent Address <span className="required-star">*</span></label>
+              <textarea 
+                placeholder="Enter permanent house address..." 
                 className="glass-input"
-                value={qualification}
-                onChange={(e) => setQualification(e.target.value)}
-                required
-              />
-            </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Experience (Optional)</label>
-              <input 
-                type="text" 
-                placeholder="e.g. 5 Years" 
-                className="glass-input"
-                value={experience}
-                onChange={(e) => setExperience(e.target.value)}
-              />
-            </div>
-          </div>
-
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
-            <div className="login-form-group">
-              <label className="login-label">Salary (Monthly INR) *</label>
-              <input 
-                type="number" 
-                className="glass-input"
-                value={salary}
-                onChange={(e) => setSalary(Number(e.target.value))}
-                required
-              />
-            </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Joining Date *</label>
-              <input 
-                type="date" 
-                className="glass-input"
-                value={joiningDate}
-                onChange={(e) => setJoiningDate(e.target.value)}
+                style={{ minHeight: '60px', resize: 'vertical' }}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
                 required
               />
             </div>
           </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
-            <div className="login-form-group">
-              <label className="login-label">Shift Start Time <span style={{ color: 'var(--accent-pink)' }}>*</span></label>
-              <input 
-                type="time" 
-                className="glass-input"
-                value={shiftTimeFrom}
-                onChange={(e) => setShiftTimeFrom(e.target.value)}
-              />
-            </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Shift End Time <span style={{ color: 'var(--accent-pink)' }}>*</span></label>
-              <input 
-                type="time" 
-                className="glass-input"
-                value={shiftTimeTo}
-                onChange={(e) => setShiftTimeTo(e.target.value)}
-              />
-            </div>
+          <div className="modern-modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary" disabled={isSubmitting}>
+              <span>Cancel</span>
+              <kbd className="kbd-hint">Esc</kbd>
+            </button>
+            <button type="submit" className="btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <span className="spinner spinner-sm" />
+              ) : editingStaff ? (
+                <Save size={16} />
+              ) : (
+                <Plus size={16} />
+              )}
+              <span>
+                {isSubmitting 
+                  ? (editingStaff ? 'Saving Changes...' : 'Registering Instructor...') 
+                  : (editingStaff ? 'Save Changes' : 'Create & Register Instructor')
+                }
+              </span>
+              <kbd className="kbd-hint">Ctrl ↵</kbd>
+            </button>
           </div>
-
-          <div className="login-form-group">
-            <label className="login-label">Emergency Contact *</label>
-            <input 
-              type="text" 
-              placeholder="e.g. Spouses No: +91 99887 76600" 
-              className="glass-input"
-              value={emergencyContact}
-              onChange={(e) => setEmergencyContact(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="login-form-group">
-            <label className="login-label">Permanent Address *</label>
-            <textarea 
-              placeholder="Enter permanent house address..." 
-              className="glass-input"
-              style={{ minHeight: '60px', resize: 'vertical' }}
-              value={address}
-              onChange={(e) => setAddress(e.target.value)}
-              required
-            />
-          </div>
-
-          <button type="submit" className="login-submit-btn" style={{ marginTop: '6px' }} disabled={isSubmitting}>
-            {isSubmitting ? (
-              <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
-            ) : editingStaff ? (
-              <Save size={16} />
-            ) : (
-              <Plus size={16} />
-            )}
-            <span>
-              {isSubmitting 
-                ? (editingStaff ? 'Saving Changes...' : 'Registering Instructor...') 
-                : (editingStaff ? 'Save Changes' : 'Create & Register Instructor')
-              }
-            </span>
-          </button>
         </form>
       </div>
     </div>

@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { X, Plus } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Plus, BookOpen } from 'lucide-react';
 import type { CourseItem } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
 interface CourseModalProps {
   show: boolean;
@@ -30,7 +31,22 @@ const CourseModal: React.FC<CourseModalProps> = ({
   const [duration, setDuration] = useState('');
   const [hours, setHours] = useState<number>(3);
   const [topics, setTopics] = useState('');
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   useEscapeKey(show, onClose);
+  useFormHotkeys({
+    isOpen: show,
+    onSubmit: () => formRef.current?.requestSubmit(),
+  });
+
+  useEffect(() => {
+    if (show) {
+      const timer = window.setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+  }, [show, editingCourse]);
 
   useEffect(() => {
     if (editingCourse) {
@@ -78,93 +94,105 @@ const CourseModal: React.FC<CourseModalProps> = ({
   };
 
   return (
-    <div className="forgot-overlay">
-      <div className="glass-panel page-transition" style={{ width: '500px', padding: '32px' }}>
-        <div className="forgot-header">
-          <h3 className="forgot-title">{editingCourse ? 'Edit Course Details' : 'Add New Course'}</h3>
-          <button className="forgot-close" onClick={onClose}>
+    <div className="forgot-overlay" style={{ padding: '16px' }}>
+      <div className="modern-modal-shell page-transition" style={{ maxWidth: '520px' }}>
+        <div className="modern-modal-header">
+          <div className="modern-modal-title-group">
+            <div className="modern-modal-icon">
+              <BookOpen size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {editingCourse ? 'Edit Course Details' : 'Add New Course'}
+              </h3>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                Configure duration, daily hours, and curriculum topics.
+              </p>
+            </div>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close course modal">
             <X size={18} />
           </button>
         </div>
-        
-        <form onSubmit={handleSubmit} className="login-form" style={{ gap: '14px' }}>
-          <div className="login-form-group">
-            <label className="login-label">Course Name *</label>
-            <input 
-              type="text" 
-              placeholder="e.g. Advanced Java & Spring Boot" 
-              className="glass-input"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-          </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
+        <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+          <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
             <div className="login-form-group">
-              <label className="login-label">Duration *</label>
+              <label className="login-label">Course Name <span className="required-star">*</span></label>
               <input 
+                ref={nameInputRef}
                 type="text" 
-                placeholder="e.g. 45 Days, 3 Months" 
+                placeholder="e.g. Advanced Java & Spring Boot" 
                 className="glass-input"
-                value={duration}
-                onChange={(e) => setDuration(e.target.value)}
+                value={name}
+                onChange={(e) => setName(e.target.value)}
                 required
               />
             </div>
-          </div>
 
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
-            <div className="login-form-group">
-              <label className="login-label">Daily Hours (Hours/Day) *</label>
-              <input 
-                type="number" 
-                placeholder="e.g. 3" 
-                className="glass-input"
-                value={hours}
-                onChange={(e) => setHours(Number(e.target.value))}
-                required
-              />
-            </div>
-            
-            <div className="login-form-group">
-              <label className="login-label">Status</label>
-              <div style={{ color: 'var(--success)', fontWeight: '600', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px', height: '40px' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: '50%', backgroundColor: 'var(--success)' }}></span>
-                Active (Default)
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="login-form-group">
+                <label className="login-label">Duration <span className="required-star">*</span></label>
+                <input 
+                  type="text" 
+                  placeholder="e.g. 45 Days, 3 Months" 
+                  className="glass-input"
+                  value={duration}
+                  onChange={(e) => setDuration(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="login-form-group">
+                <label className="login-label">Daily Hours (Hours/Day) <span className="required-star">*</span></label>
+                <input 
+                  type="number" 
+                  placeholder="e.g. 3" 
+                  className="glass-input"
+                  value={hours}
+                  onChange={(e) => setHours(Number(e.target.value))}
+                  required
+                />
               </div>
             </div>
+
+            <div className="login-form-group">
+              <label className="login-label">Description <span className="required-star">*</span></label>
+              <textarea 
+                placeholder="Enter a brief syllabus outline..." 
+                className="glass-input"
+                style={{ minHeight: '64px', resize: 'vertical' }}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="login-form-group">
+              <label className="login-label">Topics Curriculum <span className="required-star">*</span> (Comma-separated)</label>
+              <input 
+                type="text" 
+                placeholder="e.g. OOP, Collections, Multi-threading, JPA, API" 
+                className="glass-input"
+                value={topics}
+                onChange={(e) => setTopics(e.target.value)}
+                required
+              />
+              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Enter topics separated by commas (e.g. Loop, Array, Class)</span>
+            </div>
           </div>
 
-          <div className="login-form-group">
-            <label className="login-label">Description *</label>
-            <textarea 
-              placeholder="Enter a brief syllabus outline..." 
-              className="glass-input"
-              style={{ minHeight: '60px', resize: 'vertical' }}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              required
-            />
+          <div className="modern-modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              <span>Cancel</span>
+              <kbd className="kbd-hint">Esc</kbd>
+            </button>
+            <button type="submit" className="btn-primary">
+              <Plus size={16} />
+              <span>{editingCourse ? 'Save Changes' : 'Create & Publish Course'}</span>
+              <kbd className="kbd-hint">Ctrl ↵</kbd>
+            </button>
           </div>
-
-          <div className="login-form-group">
-            <label className="login-label">Topics Curriculum * (Comma-separated)</label>
-            <input 
-              type="text" 
-              placeholder="e.g. OOP, Collections, Multi-threading, JPA, API" 
-              className="glass-input"
-              value={topics}
-              onChange={(e) => setTopics(e.target.value)}
-              required
-            />
-            <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>Enter topics separated by commas (e.g. Loop, Array, Class)</span>
-          </div>
-
-          <button type="submit" className="login-submit-btn" style={{ marginTop: '6px' }}>
-            <Plus size={16} />
-            <span>{editingCourse ? 'Save Changes' : 'Create & Publish Course'}</span>
-          </button>
         </form>
       </div>
     </div>

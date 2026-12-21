@@ -24,6 +24,8 @@ import StudentLeadModal from './StudentLeadModal';
 import StudentLeadImportModal from './StudentLeadImportModal';
 import StudentLeadViewModal from './StudentLeadViewModal';
 import ConfirmDialog from './ConfirmDialog';
+import RowActionMenu from './RowActionMenu';
+import TableSkeleton from './TableSkeleton';
 import { STUDENT_LEAD_STANDARD_LABELS } from '../constants/studentLeadClasses';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -678,7 +680,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                 <th>Contact & IG</th>
                 <th>Siblings</th>
                 <th>Status</th>
-                <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
+                <th className="sticky-action-col sticky-action-col-compact">Actions</th>
               </tr>
 
               {/* Clean Single-Line Per-Column Filter Row */}
@@ -776,8 +778,8 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                       <option value="Dropped">Dropped</option>
                     </select>
                   </th>
-                  <th className="sticky-action-col" style={{ padding: '7px 10px', textAlign: 'right', fontSize: '11px', color: 'var(--text-muted)', fontWeight: 500 }}>
-                    {totalLeads} found
+                  <th className="sticky-action-col sticky-action-col-compact" style={{ fontSize: '11px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {totalLeads}
                   </th>
                 </tr>
               )}
@@ -785,16 +787,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
 
             <tbody>
               {isLoading ? (
-                <tr>
-                  <td colSpan={9} style={{ padding: '56px 20px', textAlign: 'center' }}>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-                      <div className="loader" style={{ width: '36px', height: '36px', borderWidth: '3px' }}></div>
-                      <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-                        Loading prospective student leads...
-                      </span>
-                    </div>
-                  </td>
-                </tr>
+                <TableSkeleton rows={6} columns={9} />
               ) : leads.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ padding: '56px 20px', textAlign: 'center' }}>
@@ -951,83 +944,48 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                       </td>
 
                       {/* 9. Action Buttons */}
-                      <td className="sticky-action-col" style={{ padding: '12px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
-                          {!isAdmitted ? (
-                            <button
-                              type="button"
-                              onClick={() => onConvertToAdmission(lead)}
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '5px 10px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                background: 'var(--success-badge-bg)',
-                                color: 'var(--success)',
-                                border: '1px solid var(--success-badge-border)',
-                                borderRadius: '7px',
-                                cursor: 'pointer',
-                              }}
-                              title="Convert this lead into a regular student admission"
-                            >
-                              <GraduationCap size={14} /> Admit
-                            </button>
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '4px',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                color: 'var(--success)',
-                                padding: '4px 8px',
-                              }}
-                              title="Already converted to enrolled student"
-                            >
-                              <CheckCircle size={13} /> Done
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => setViewingLead(lead)}
-                            className="icon-button"
-                            style={{ width: '30px', height: '30px', borderRadius: '7px' }}
-                            title="View Details"
-                          >
-                            <Eye size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(lead)}
-                            className="icon-button"
-                            style={{ width: '30px', height: '30px', borderRadius: '7px' }}
-                            title="Edit Lead"
-                          >
-                            <Edit3 size={14} />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteLead(lead.id)}
-                            className="icon-button"
-                            style={{
-                              width: '30px',
-                              height: '30px',
-                              borderRadius: '7px',
-                              color: 'var(--danger)',
-                              borderColor: 'var(--danger-badge-border)',
-                              background: 'var(--danger-badge-bg)',
-                            }}
-                            title="Delete Lead"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+                      <td className="sticky-action-col sticky-action-col-compact">
+                        <RowActionMenu
+                          ariaLabel={`Actions for ${lead.name}`}
+                          items={[
+                            {
+                              key: 'view',
+                              label: 'View Details',
+                              icon: <Eye size={15} />,
+                              onClick: () => setViewingLead(lead),
+                            },
+                            !isAdmitted
+                              ? {
+                                  key: 'admit',
+                                  label: 'Convert to Admission',
+                                  icon: <GraduationCap size={15} />,
+                                  variant: 'success',
+                                  onClick: () => onConvertToAdmission(lead),
+                                }
+                              : {
+                                  key: 'admitted',
+                                  label: 'Already Admitted',
+                                  icon: <CheckCircle size={15} />,
+                                  variant: 'success',
+                                  disabled: true,
+                                },
+                            {
+                              key: 'edit',
+                              label: 'Edit Lead',
+                              icon: <Edit3 size={15} />,
+                              variant: 'primary',
+                              onClick: () => openEditModal(lead),
+                            },
+                            {
+                              key: 'delete',
+                              label: 'Delete Lead',
+                              icon: <Trash2 size={15} />,
+                              variant: 'danger',
+                              dividerBefore: true,
+                              onClick: () => handleDeleteLead(lead.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );

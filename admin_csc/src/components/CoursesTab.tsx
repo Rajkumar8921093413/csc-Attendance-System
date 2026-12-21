@@ -3,6 +3,7 @@ import { Plus, Edit2, Search, LayoutGrid, List as ListIcon, BookOpen, CheckCircl
 import type { CourseItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
+import TableSkeleton from './TableSkeleton';
 
 interface CoursesTabProps {
   courses: CourseItem[];
@@ -201,7 +202,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       </div>
       
       {/* COURSES DISPLAY */}
-      {coursesLoading && courses.length === 0 ? (
+      {coursesLoading && courses.length === 0 && viewMode === 'grid' ? (
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
           <div className="pulse-indicator" style={{ 
             width: '48px', 
@@ -217,7 +218,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
         </div>
       ) : (
         <>
-          {filteredCourses.length === 0 ? (
+          {!coursesLoading && filteredCourses.length === 0 ? (
             <div style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>
               No courses found matching your search.
             </div>
@@ -284,7 +285,10 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCourses.map((course, index) => (
+                  {coursesLoading && courses.length === 0 ? (
+                    <TableSkeleton rows={6} columns={8} />
+                  ) : (
+                    filteredCourses.map((course, index) => (
                     <tr key={course.id}>
                       <td style={{ color: 'var(--text-muted)', fontWeight: '600' }}>{index + 1}</td>
                       <td>
@@ -329,7 +333,8 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                         )}
                       </td>
                     </tr>
-                  ))}
+                    ))
+                  )}
                 </tbody>
               </table>
 

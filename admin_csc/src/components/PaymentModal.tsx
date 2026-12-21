@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, DollarSign, Calendar, CreditCard, Receipt } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import { calculateCustomGST } from '../utils/gst';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
 interface PaymentModalProps {
   feeId: number | string;
@@ -22,7 +23,37 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ feeId, studentName, pending
   });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const amountInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
   useEscapeKey(true, onClose);
+  useFormHotkeys({
+    isOpen: true,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      amountInputRef.current?.focus();
+      amountInputRef.current?.select();
+    }, 40);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  const maxAllowed = editPayment ? pendingAmount + Number(editPayment.amount) : pendingAmount;
+  const quickAmountChips = [
+    { label: 'Full Pending', value: maxAllowed },
+    { label: '50%', value: Math.round(maxAllowed / 2) },
+    { label: '₹1,000', value: 1000 },
+    { label: '₹2,000', value: 2000 },
+  ].filter(
+    (chip, idx, arr) =>
+      chip.value > 0 &&
+      chip.value <= maxAllowed &&
+      arr.findIndex((c) => c.value === chip.value) === idx
+  );
+  const paymentModes = ['Cash', 'UPI', 'Card', 'Bank Transfer'];
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
     setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
@@ -65,91 +96,136 @@ const PaymentModal: React.FC<PaymentModalProps> = ({ feeId, studentName, pending
   };
 
   return (
-    <div className="forgot-overlay" style={{ zIndex: 3000 }}>
-      <div className="glass-panel" style={{ width: '400px', padding: '24px', position: 'relative' }}>
-        <button onClick={onClose} style={{ position: 'absolute', top: '16px', right: '16px', background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-          <X size={20} />
-        </button>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', color: 'var(--primary)' }}>
-          <DollarSign size={24} />
-          <h2 style={{ fontSize: '20px', fontWeight: '700', marginBottom: '8px', color: 'var(--text-primary)' }}>
-            {editPayment ? 'Edit Payment' : 'Collect Payment'}
-          </h2>
+    <div className="forgot-overlay" style={{ zIndex: 3000, padding: '16px' }}>
+      <div className="modern-modal-shell" style={{ maxWidth: '470px' }}>
+        <div className="modern-modal-header">
+          <div className="modern-modal-title-group">
+            <div className="modern-modal-icon">
+              <DollarSign size={20} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                {editPayment ? 'Edit Payment' : 'Collect Payment'}
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                <strong style={{ color: 'var(--primary)' }}>{studentName}</strong> &bull; Pending:{' '}
+                <strong style={{ color: 'var(--danger)' }}>₹{pendingAmount.toLocaleString('en-IN')}</strong>
+              </p>
+            </div>
+          </div>
+          <button type="button" onClick={onClose} className="icon-button" aria-label="Close payment modal">
+            <X size={18} />
+          </button>
         </div>
 
-        <p style={{ color: 'var(--text-muted)', fontSize: '14px', marginBottom: '24px' }}>
-          {editPayment ? 'Update payment details for' : 'Record a new payment for'} <strong style={{ color: 'var(--primary)' }}>{studentName}</strong>. Pending balance: <strong style={{ color: 'var(--accent-pink)' }}>₹{pendingAmount}</strong>
-        </p>
+        <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+          <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            {error && (
+              <div style={{ background: 'var(--danger-badge-bg)', border: '1px solid var(--danger-badge-border)', color: 'var(--danger)', padding: '10px 14px', borderRadius: '8px', fontSize: '13px' }}>
+                {error}
+              </div>
+            )}
 
-        {error && (
-          <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: '#ef4444', padding: '12px 16px', borderRadius: '8px', marginBottom: '20px', fontSize: '13px' }}>
-            {error}
-          </div>
-        )}
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <DollarSign size={14} /> Amount to Pay (₹) <span className="required-star">*</span>
+              </label>
+              <input
+                ref={amountInputRef}
+                type="number"
+                name="amount"
+                className="glass-input"
+                max={maxAllowed}
+                min={1}
+                required
+                value={formData.amount}
+                onChange={handleChange}
+              />
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="form-group">
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <DollarSign size={14} /> Amount to Pay (₹)
-            </label>
-            <input type="number" name="amount" className="glass-input" max={pendingAmount} min={1} required value={formData.amount} onChange={handleChange} />
-            
-            {/* Reverse GST Breakdown */}
-            {Number(formData.amount) > 0 && (() => {
-              const { baseFee, cgst, sgst } = calculateCustomGST(formData.amount);
-              return (
-                <div style={{ marginTop: '12px', padding: '12px', background: 'rgba(16, 185, 129, 0.05)', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px', fontWeight: '600' }}>TAX BREAKDOWN (18% GST Included)</div>
-                  <div style={{ display: 'flex', gap: '16px', justifyContent: 'space-between' }}>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Base Fee</div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseFee.toLocaleString('en-IN')}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>CGST 9%</div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{cgst.toLocaleString('en-IN')}</div>
-                    </div>
-                    <div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>SGST 9%</div>
-                      <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{sgst.toLocaleString('en-IN')}</div>
+              {quickAmountChips.length > 0 && (
+                <div className="quick-pill-group" style={{ marginTop: '6px' }}>
+                  {quickAmountChips.map((chip) => {
+                    const isActive = Number(formData.amount) === chip.value;
+                    return (
+                      <button
+                        key={chip.label}
+                        type="button"
+                        className={`quick-pill${isActive ? ' active' : ''}`}
+                        onClick={() => setFormData((prev) => ({ ...prev, amount: chip.value.toString() }))}
+                      >
+                        {chip.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
+              {/* Reverse GST Breakdown */}
+              {Number(formData.amount) > 0 && (() => {
+                const { baseFee, cgst, sgst } = calculateCustomGST(formData.amount);
+                return (
+                  <div style={{ marginTop: '10px', padding: '12px', background: 'rgba(16, 185, 129, 0.05)', border: '1px dashed rgba(16, 185, 129, 0.3)', borderRadius: '8px' }}>
+                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px', fontWeight: '600' }}>TAX BREAKDOWN (18% GST Included)</div>
+                    <div style={{ display: 'flex', gap: '16px', justifyContent: 'space-between' }}>
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Base Fee</div>
+                        <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseFee.toLocaleString('en-IN')}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>CGST 9%</div>
+                        <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{cgst.toLocaleString('en-IN')}</div>
+                      </div>
+                      <div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>SGST 9%</div>
+                        <div style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-secondary)' }}>₹{sgst.toLocaleString('en-IN')}</div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })()}
+                );
+              })()}
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Calendar size={14} /> Payment Date <span className="required-star">*</span>
+              </label>
+              <input type="date" name="payment_date" className="glass-input" required value={formData.payment_date} onChange={handleChange} />
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <CreditCard size={14} /> Payment Mode
+              </label>
+              <div className="quick-pill-group">
+                {paymentModes.map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`quick-pill${formData.payment_mode === mode ? ' active' : ''}`}
+                    onClick={() => setFormData((prev) => ({ ...prev, payment_mode: mode }))}
+                  >
+                    {mode === 'Card' ? 'Credit/Debit Card' : mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="form-group">
+              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Receipt size={14} /> Reference No (Optional)
+              </label>
+              <input type="text" name="reference_no" className="glass-input" placeholder="Transaction ID, Cheque No, etc." value={formData.reference_no} onChange={handleChange} />
+            </div>
           </div>
 
-          <div className="form-group">
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Calendar size={14} /> Payment Date
-            </label>
-            <input type="date" name="payment_date" className="glass-input" required value={formData.payment_date} onChange={handleChange} />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <CreditCard size={14} /> Payment Mode
-            </label>
-            <select name="payment_mode" className="glass-input" value={formData.payment_mode} onChange={handleChange}>
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-              <option value="Card">Credit/Debit Card</option>
-              <option value="Bank Transfer">Bank Transfer</option>
-            </select>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <Receipt size={14} /> Reference No (Optional)
-            </label>
-            <input type="text" name="reference_no" className="glass-input" placeholder="Transaction ID, Cheque No, etc." value={formData.reference_no} onChange={handleChange} />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '12px', marginTop: '16px' }}>
-            <button type="button" onClick={onClose} className="btn-secondary" disabled={isSubmitting}>Cancel</button>
-            <button type="submit" className="glass-btn primary" disabled={isSubmitting} style={{ width: '100%', padding: '12px' }}>
-              {isSubmitting ? 'Processing...' : (editPayment ? 'Update Payment' : 'Confirm Payment')}
+          <div className="modern-modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary" disabled={isSubmitting}>
+              <span>Cancel</span>
+              <kbd className="kbd-hint">Esc</kbd>
+            </button>
+            <button type="submit" className="btn-primary" disabled={isSubmitting}>
+              <span>{isSubmitting ? 'Processing...' : (editPayment ? 'Update Payment' : 'Confirm Payment')}</span>
+              <kbd className="kbd-hint">Ctrl ↵</kbd>
             </button>
           </div>
         </form>

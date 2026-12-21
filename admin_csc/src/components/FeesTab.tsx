@@ -4,6 +4,7 @@ import { DollarSign, Printer } from 'lucide-react';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
+import TableSkeleton from './TableSkeleton';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -281,11 +282,7 @@ const FeesTab: React.FC = () => {
           </thead>
           <tbody>
             {loading ? (
-              <tr>
-                <td colSpan={7} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  Loading fee records...
-                </td>
-              </tr>
+              <TableSkeleton rows={6} columns={7} />
             ) : filteredFees.length === 0 ? (
               <tr>
                 <td colSpan={7} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>

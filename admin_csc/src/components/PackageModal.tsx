@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { X, Save, Clock, Plus, Search } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { X, Save, Clock, Plus, Search, Package } from 'lucide-react';
 import type { PackageItem } from '../types';
 import { courseService } from '../services/courseService';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
 interface PackageModalProps {
   show: boolean;
@@ -43,7 +44,23 @@ const PackageModal: React.FC<PackageModalProps> = ({
   const [courseSearchTerm, setCourseSearchTerm] = useState('');
   const [searchResults, setSearchResults] = useState<{id: string, name: string}[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement | null>(null);
+  const formRef = useRef<HTMLFormElement | null>(null);
   useEscapeKey(show, onClose);
+  useFormHotkeys({
+    isOpen: show,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
+
+  useEffect(() => {
+    if (show) {
+      const timer = window.setTimeout(() => {
+        nameInputRef.current?.focus();
+      }, 40);
+      return () => window.clearTimeout(timer);
+    }
+  }, [show, editingPackage]);
 
   // Derived final amount
   const subtotal = Math.max(0, originalAmount - discountAmount);
@@ -145,200 +162,217 @@ const PackageModal: React.FC<PackageModalProps> = ({
   ];
 
   return (
-    <div className="forgot-overlay">
-      <div className="glass-panel page-transition" style={{ width: '560px', padding: '32px', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div className="forgot-header">
-          <h3 className="forgot-title">{editingPackage ? 'Edit Package' : 'Create New Package'}</h3>
-          <button className="forgot-close" onClick={onClose}>
+    <div className="forgot-overlay" style={{ padding: '16px' }}>
+      <div className="modern-modal-shell page-transition" style={{ maxWidth: '580px' }}>
+        <div className="modern-modal-header">
+          <div className="modern-modal-title-group">
+            <div className="modern-modal-icon">
+              <Package size={20} />
+            </div>
+            <div>
+              <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                {editingPackage ? 'Edit Package' : 'Create New Package'}
+              </h3>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                Bundle multiple courses and configure pricing structure.
+              </p>
+            </div>
+          </div>
+          <button type="button" className="icon-button" onClick={onClose} aria-label="Close package modal">
             <X size={18} />
           </button>
         </div>
 
-        <p className="forgot-subtitle" style={{ marginBottom: '24px' }}>
-          Bundle multiple courses and configure the pricing structure.
-        </p>
-
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          
-          <div className="form-group">
-            <label className="form-label">Package Name <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-            <input 
-              type="text" 
-              className="glass-input" 
-              placeholder="e.g. Full Stack Masterclass"
-              value={packageName}
-              onChange={(e) => setPackageName(e.target.value)}
-              required
-            />
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Description</label>
-            <textarea 
-              className="glass-input" 
-              placeholder="Briefly describe what this package offers..."
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              style={{ resize: 'none' }}
-            />
-          </div>
-
-          {/* Pricing Row */}
-          <div className="responsive-grid-2" style={{ gap: '12px' }}>
+        <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', minHeight: 0, flex: 1 }}>
+          <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             <div className="form-group">
-              <label className="form-label">Original Fee (₹) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
+              <label className="form-label">Package Name <span className="required-star">*</span></label>
               <input 
-                type="number" 
+                ref={nameInputRef}
+                type="text" 
                 className="glass-input" 
-                value={originalAmount || ''}
-                onChange={(e) => setOriginalAmount(Number(e.target.value))}
-                min="0"
+                placeholder="e.g. Full Stack Masterclass"
+                value={packageName}
+                onChange={(e) => setPackageName(e.target.value)}
                 required
               />
             </div>
+
             <div className="form-group">
-              <label className="form-label">Discount (₹)</label>
-              <input 
-                type="number" 
+              <label className="form-label">Description</label>
+              <textarea 
                 className="glass-input" 
-                value={discountAmount || ''}
-                onChange={(e) => setDiscountAmount(Number(e.target.value))}
-                min="0"
+                placeholder="Briefly describe what this package offers..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                rows={2}
+                style={{ resize: 'none' }}
               />
             </div>
-            <div className="form-group">
-              <label className="form-label">GST (%)</label>
-              <input 
-                type="number" 
-                className="glass-input" 
-                value={gstPercentage || ''}
-                onChange={(e) => setGstPercentage(Number(e.target.value))}
-                min="0"
-                max="100"
-              />
+
+            {/* Pricing Row */}
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="form-group">
+                <label className="form-label">Original Fee (₹) <span className="required-star">*</span></label>
+                <input 
+                  type="number" 
+                  className="glass-input" 
+                  value={originalAmount || ''}
+                  onChange={(e) => setOriginalAmount(Number(e.target.value))}
+                  min="0"
+                  required
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Discount (₹)</label>
+                <input 
+                  type="number" 
+                  className="glass-input" 
+                  value={discountAmount || ''}
+                  onChange={(e) => setDiscountAmount(Number(e.target.value))}
+                  min="0"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label">GST (%)</label>
+                <input 
+                  type="number" 
+                  className="glass-input" 
+                  value={gstPercentage || ''}
+                  onChange={(e) => setGstPercentage(Number(e.target.value))}
+                  min="0"
+                  max="100"
+                />
+              </div>
+              <div className="form-group">
+                <label className="form-label" style={{ color: 'var(--primary)' }}>Final Fee (₹)</label>
+                <div className="glass-input" style={{ background: 'var(--primary-muted)', borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: '700', display: 'flex', alignItems: 'center' }}>
+                  ₹{finalAmount.toLocaleString()}
+                </div>
+              </div>
             </div>
+
+            {/* Duration & Daily Hours Row */}
+            <div className="responsive-grid-2">
+              <div className="form-group">
+                  <label className="form-label">Duration (Hours) <span className="required-star">*</span></label>
+                  <div className="input-wrapper" style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
+                    <Clock className="input-icon" size={18} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
+                    <input
+                      type="number"
+                      min="1"
+                      className="glass-input"
+                      style={{ paddingLeft: '35px' }}
+                      value={durationHours}
+                      onChange={(e) => setDurationHours(parseInt(e.target.value) || 1)}
+                      required
+                    />
+                  </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Daily Hours <span className="required-star">*</span></label>
+                <input 
+                  type="number" 
+                  className="glass-input" 
+                  value={dailyHours || ''}
+                  onChange={(e) => setDailyHours(Number(e.target.value))}
+                  min="0.5"
+                  step="0.5"
+                  required
+                />
+              </div>
+            </div>
+
             <div className="form-group">
-              <label className="form-label" style={{ color: 'var(--primary)' }}>Final Fee (₹)</label>
-              <div className="glass-input" style={{ background: 'rgba(56, 189, 248, 0.1)', borderColor: 'var(--primary)', color: 'var(--primary)', fontWeight: '700', display: 'flex', alignItems: 'center' }}>
-                ₹{finalAmount.toLocaleString()}
+              <label className="form-label">Status</label>
+              <select 
+                className="glass-input"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="Active">Active</option>
+                <option value="Inactive">Inactive</option>
+              </select>
+            </div>
+
+            <div className="form-group" style={{ marginTop: '4px' }}>
+              <label className="form-label">Included Courses <span className="required-star">*</span></label>
+              <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>Select the courses you want to bundle into this package.</p>
+              
+              <div style={{ position: 'relative', marginBottom: '8px' }}>
+                <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search courses..."
+                  value={courseSearchTerm}
+                  onChange={(e) => setCourseSearchTerm(e.target.value)}
+                  style={{
+                    width: '100%',
+                    padding: '6px 10px 6px 30px',
+                    background: 'var(--bg-input)',
+                    border: '1px solid var(--border-glass)',
+                    borderRadius: '6px',
+                    color: 'var(--text-primary)',
+                    fontSize: '13px',
+                    outline: 'none'
+                  }}
+                />
+              </div>
+
+              <div className="custom-scrollbar" style={{ 
+                display: 'flex', 
+                flexDirection: 'column', 
+                gap: '8px', 
+                maxHeight: '160px', 
+                overflowY: 'auto', 
+                background: 'var(--bg-input)', 
+                padding: '12px', 
+                borderRadius: '8px',
+                border: '1px solid var(--border-glass)'
+              }}>
+                {displayedCourses.length > 0 ? (
+                  displayedCourses.map(course => (
+                    <label key={course.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
+                      <input 
+                        type="checkbox" 
+                        checked={selectedCourseIds.includes(Number(course.id))}
+                        onChange={() => toggleCourseSelection(course)}
+                        style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
+                      />
+                      {course.name}
+                    </label>
+                  ))
+                ) : (
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '10px 0' }}>
+                    No courses match your search.
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Duration & Daily Hours Row */}
-          <div className="responsive-grid-2">
-            <div className="form-group">
-                <label className="form-label">Duration (Hours) <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-                <div className="input-wrapper" style={{ display: 'flex', alignItems: 'center', position: 'relative' }}>
-                  <Clock className="input-icon" size={18} style={{ position: 'absolute', left: '10px', color: 'var(--text-muted)' }} />
-                  <input
-                    type="number"
-                    min="1"
-                    className="glass-input"
-                    style={{ paddingLeft: '35px' }}
-                    value={durationHours}
-                    onChange={(e) => setDurationHours(parseInt(e.target.value) || 1)}
-                    required
-                  />
-                </div>
-            </div>
-            <div className="form-group">
-              <label className="form-label">Daily Hours <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-              <input 
-                type="number" 
-                className="glass-input" 
-                value={dailyHours || ''}
-                onChange={(e) => setDailyHours(Number(e.target.value))}
-                min="0.5"
-                step="0.5"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="form-group">
-            <label className="form-label">Status</label>
-            <select 
-              className="glass-input"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="Active">Active</option>
-              <option value="Inactive">Inactive</option>
-            </select>
-          </div>
-
-          <div className="form-group" style={{ marginTop: '8px' }}>
-            <label className="form-label">Included Courses <span style={{ color: 'var(--accent-red)' }}>*</span></label>
-            <p style={{ fontSize: '11px', color: 'var(--text-muted)', marginBottom: '8px' }}>Select the courses you want to bundle into this package.</p>
-            
-            <div style={{ position: 'relative', marginBottom: '8px' }}>
-              <Search size={14} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-              <input
-                type="text"
-                placeholder="Search courses..."
-                value={courseSearchTerm}
-                onChange={(e) => setCourseSearchTerm(e.target.value)}
-                style={{
-                  width: '100%',
-                  padding: '6px 10px 6px 30px',
-                  background: 'var(--bg-input)',
-                  border: '1px solid var(--border-glass)',
-                  borderRadius: '6px',
-                  color: 'var(--text-primary)',
-                  fontSize: '13px',
-                  outline: 'none'
-                }}
-              />
-            </div>
-
-            <div className="custom-scrollbar" style={{ 
-              display: 'flex', 
-              flexDirection: 'column', 
-              gap: '8px', 
-              maxHeight: '160px', 
-              overflowY: 'auto', 
-              background: 'var(--bg-input)', 
-              padding: '12px', 
-              borderRadius: '8px',
-              border: '1px solid var(--border-glass)'
-            }}>
-              {displayedCourses.length > 0 ? (
-                displayedCourses.map(course => (
-                  <label key={course.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', cursor: 'pointer', fontSize: '13px' }}>
-                    <input 
-                      type="checkbox" 
-                      checked={selectedCourseIds.includes(Number(course.id))}
-                      onChange={() => toggleCourseSelection(course)}
-                      style={{ accentColor: 'var(--primary)', cursor: 'pointer' }}
-                    />
-                    {course.name}
-                  </label>
-                ))
+          <div className="modern-modal-footer">
+            <button type="button" onClick={onClose} className="btn-secondary" disabled={isSubmitting}>
+              <span>Cancel</span>
+              <kbd className="kbd-hint">Esc</kbd>
+            </button>
+            <button type="submit" className="btn-primary" disabled={isSubmitting}>
+              {isSubmitting ? (
+                <span className="spinner spinner-sm" />
+              ) : editingPackage ? (
+                <Save size={16} />
               ) : (
-                <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontStyle: 'italic', textAlign: 'center', padding: '10px 0' }}>
-                  No courses match your search.
-                </div>
+                <Plus size={16} />
               )}
-            </div>
+              <span>
+                {isSubmitting 
+                  ? (editingPackage ? 'Saving...' : 'Creating...') 
+                  : (editingPackage ? 'Save Changes' : 'Create Package')
+                }
+              </span>
+              <kbd className="kbd-hint">Ctrl ↵</kbd>
+            </button>
           </div>
-
-          <button type="submit" className="login-submit-btn" style={{ marginTop: '16px' }} disabled={isSubmitting}>
-            {isSubmitting ? (
-              <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
-            ) : editingPackage ? (
-              <Save size={16} />
-            ) : (
-              <Plus size={16} />
-            )}
-            <span>
-              {isSubmitting 
-                ? (editingPackage ? 'Saving...' : 'Creating...') 
-                : (editingPackage ? 'Save Changes' : 'Create Package')
-              }
-            </span>
-          </button>
         </form>
       </div>
     </div>

@@ -3,6 +3,7 @@ import { Package, Plus, Edit, IndianRupee, Layers, Search, LayoutGrid, List as L
 import type { PackageItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
+import TableSkeleton from './TableSkeleton';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -74,7 +75,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
     return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
   };
 
-  if (packagesLoading && packages.length === 0) {
+  if (packagesLoading && packages.length === 0 && viewMode === 'grid') {
     return (
       <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
         <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
@@ -193,7 +194,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
         </div>
       </div>
 
-      {filteredPackages.length === 0 ? (
+      {!packagesLoading && filteredPackages.length === 0 ? (
         <div className="glass-panel" style={{ padding: '64px 24px', textAlign: 'center' }}>
           <Package size={48} style={{ color: 'var(--border-glass)', margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Packages Created</h3>
@@ -290,7 +291,10 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
               </tr>
             </thead>
             <tbody>
-              {filteredPackages.map((pkg, index) => (
+              {packagesLoading && packages.length === 0 ? (
+                <TableSkeleton rows={6} columns={8} />
+              ) : (
+                filteredPackages.map((pkg, index) => (
                 <tr key={pkg.id}>
                   <td style={{ color: 'var(--text-muted)', fontWeight: '600' }}>{index + 1}</td>
                   <td>
@@ -339,7 +343,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                     )}
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
 
