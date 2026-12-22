@@ -7,6 +7,7 @@ use App\Models\Payment;
 use App\Models\Package;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Carbon\Carbon;
 
 class AnalyticsController extends Controller
@@ -572,6 +573,273 @@ class AnalyticsController extends Controller
             ->limit(5)
             ->get();
 
+        // ----------------------------------------------------
+        // Executive Summary (Additive, Non-Breaking, Guarded)
+        // ----------------------------------------------------
+        $todayDateStr = Carbon::today()->toDateString();
+
+        $pipelineSummary = [
+            'school_leads_total' => 0,
+            'school_leads_new' => 0,
+            'direct_enquiries_total' => 0,
+            'direct_enquiries_open' => 0,
+            'follow_ups_due_today' => 0,
+            'total_admitted' => (int) ($totalAdmissions ?? 0),
+            'admitted_this_month' => (int) ($monthAdmissions ?? 0),
+        ];
+
+        try {
+            if (Schema::hasTable('student_leads')) {
+                $pipelineSummary['school_leads_total'] = (int) DB::table('student_leads')->count();
+                if (Schema::hasColumn('student_leads', 'lead_status')) {
+                    $pipelineSummary['school_leads_new'] = (int) DB::table('student_leads')
+                        ->where('lead_status', 'New')
+                        ->count();
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback on missing/incompatible lead schema
+        }
+
+        try {
+            if (Schema::hasTable('direct_enquiries')) {
+                $pipelineSummary['direct_enquiries_total'] = (int) DB::table('direct_enquiries')->count();
+                if (Schema::hasColumn('direct_enquiries', 'lead_status')) {
+                    $closedStatuses = ['Admitted', 'Lost', 'Closed', 'Dropped'];
+                    $pipelineSummary['direct_enquiries_open'] = (int) DB::table('direct_enquiries')
+                        ->where(function ($q) use ($closedStatuses) {
+                            $q->whereNull('lead_status')
+                              ->orWhereNotIn('lead_status', $closedStatuses);
+                        })
+                        ->count();
+
+                    if (Schema::hasColumn('direct_enquiries', 'next_follow_up_date')) {
+                        $pipelineSummary['follow_ups_due_today'] = (int) DB::table('direct_enquiries')
+                            ->whereNotNull('next_follow_up_date')
+                            ->where('next_follow_up_date', '<=', $todayDateStr)
+                            ->where(function ($q) use ($closedStatuses) {
+                                $q->whereNull('lead_status')
+                                  ->orWhereNotIn('lead_status', $closedStatuses);
+                            })
+                            ->count();
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        $attendanceToday = [
+            'students_present' => 0,
+            'students_late' => 0,
+            'students_absent' => 0,
+            'students_total_marked' => 0,
+            'staff_present' => 0,
+            'staff_total' => (int) ($totalStaff ?? 0),
+        ];
+
+        try {
+            if (Schema::hasTable('student_attendance') && Schema::hasColumn('student_attendance', 'attendance_date') && Schema::hasColumn('student_attendance', 'status')) {
+                $stuAtt = DB::table('student_attendance')
+                    ->whereDate('attendance_date', $todayDateStr)
+                    ->select('status', DB::raw('COUNT(*) as total'))
+                    ->groupBy('status')
+                    ->pluck('total', 'status');
+                $presentCount = (int) ($stuAtt['Present'] ?? 0);
+                $lateCount = (int) ($stuAtt['Late'] ?? 0);
+                $absentCount = (int) ($stuAtt['Absent'] ?? 0);
+                $attendanceToday['students_present'] = $presentCount;
+                $attendanceToday['students_late'] = $lateCount;
+                $attendanceToday['students_absent'] = $absentCount;
+                $attendanceToday['students_total_marked'] = (int) array_sum($stuAtt->toArray());
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        try {
+            if (Schema::hasTable('staff_attendance') && Schema::hasColumn('staff_attendance', 'attendance_date') && Schema::hasColumn('staff_attendance', 'status')) {
+                $attendanceToday['staff_present'] = (int) DB::table('staff_attendance')
+                    ->whereDate('attendance_date', $todayDateStr)
+                    ->whereIn('status', ['Present', 'Late', 'Half Day'])
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        $whatsappToday = [
+            'sent_today' => 0,
+            'failed_today' => 0,
+            'sent_this_month' => 0,
+        ];
+
+        try {
+            if (Schema::hasTable('whatsapp_logs') && Schema::hasColumn('whatsapp_logs', 'status') && Schema::hasColumn('whatsapp_logs', 'created_at')) {
+                $waSentStatuses = ['sent', 'delivered', 'read'];
+                $whatsappToday['sent_today'] = (int) DB::table('whatsapp_logs')
+                    ->where('created_at', '>=', $startOfDay)
+                    ->whereIn('status', $waSentStatuses)
+                    ->count();
+                $whatsappToday['failed_today'] = (int) DB::table('whatsapp_logs')
+                    ->where('created_at', '>=', $startOfDay)
+                    ->where('status', 'failed')
+                    ->count();
+                $whatsappToday['sent_this_month'] = (int) DB::table('whatsapp_logs')
+                    ->where('created_at', '>=', $startOfMonth)
+                    ->whereIn('status', $waSentStatuses)
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        $monthlyCashflow = [];
+        for ($i = 1; $i <= 12; $i++) {
+            $monthlyCashflow[$i] = [
+                'month' => Carbon::create()->month($i)->shortMonthName,
+                'collected' => 0.0,
+                'expenses' => 0.0,
+                'net' => 0.0,
+                'admissions' => 0,
+            ];
+        }
+
+        try {
+            if (Schema::hasTable('payments') && Schema::hasColumn('payments', 'payment_date') && Schema::hasColumn('payments', 'amount')) {
+                $paymentRows = DB::table('payments')
+                    ->where('payment_date', '>=', $startOfYear)
+                    ->get(['payment_date', 'amount']);
+                foreach ($paymentRows as $pRow) {
+                    if (!empty($pRow->payment_date)) {
+                        $m = (int) Carbon::parse($pRow->payment_date)->month;
+                        if (isset($monthlyCashflow[$m])) {
+                            $monthlyCashflow[$m]['collected'] += (float) ($pRow->amount ?? 0);
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        try {
+            if (Schema::hasTable('expenses') && Schema::hasColumn('expenses', 'expense_date') && Schema::hasColumn('expenses', 'amount')) {
+                $expenseRows = DB::table('expenses')
+                    ->where('expense_date', '>=', $startOfYear)
+                    ->get(['expense_date', 'amount']);
+                foreach ($expenseRows as $eRow) {
+                    if (!empty($eRow->expense_date)) {
+                        $m = (int) Carbon::parse($eRow->expense_date)->month;
+                        if (isset($monthlyCashflow[$m])) {
+                            $monthlyCashflow[$m]['expenses'] += (float) ($eRow->amount ?? 0);
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        try {
+            if (Schema::hasTable('students') && Schema::hasColumn('students', 'created_at')) {
+                $studentRows = DB::table('students')
+                    ->where('created_at', '>=', $startOfYear)
+                    ->get(['created_at']);
+                foreach ($studentRows as $sRow) {
+                    if (!empty($sRow->created_at)) {
+                        $m = (int) Carbon::parse($sRow->created_at)->month;
+                        if (isset($monthlyCashflow[$m])) {
+                            $monthlyCashflow[$m]['admissions']++;
+                        }
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        foreach ($monthlyCashflow as $idx => $row) {
+            $monthlyCashflow[$idx]['collected'] = round((float) $row['collected'], 2);
+            $monthlyCashflow[$idx]['expenses'] = round((float) $row['expenses'], 2);
+            $monthlyCashflow[$idx]['net'] = round((float) $row['collected'] - (float) $row['expenses'], 2);
+        }
+        $monthlyCashflow = array_values($monthlyCashflow);
+
+        $packageDistribution = [];
+        try {
+            if (Schema::hasTable('packages') && Schema::hasTable('students')) {
+                $stuCountsByPkg = DB::table('students')
+                    ->select('package_id', DB::raw('COUNT(*) as student_count'))
+                    ->whereNotNull('package_id')
+                    ->groupBy('package_id')
+                    ->pluck('student_count', 'package_id');
+
+                $revByPkg = [];
+                if (Schema::hasTable('fees')) {
+                    $revByPkg = DB::table('fees')
+                        ->select('package_id', DB::raw('COALESCE(SUM(paid_amount), 0) as revenue'))
+                        ->whereNotNull('package_id')
+                        ->groupBy('package_id')
+                        ->pluck('revenue', 'package_id')
+                        ->toArray();
+                }
+
+                $pkgRows = DB::table('packages')->select('id', 'package_name')->get();
+                $dist = [];
+                foreach ($pkgRows as $pkg) {
+                    $dist[] = [
+                        'name' => (string) $pkg->package_name,
+                        'students' => (int) ($stuCountsByPkg[$pkg->id] ?? 0),
+                        'revenue' => round((float) ($revByPkg[$pkg->id] ?? 0), 2),
+                    ];
+                }
+                usort($dist, function ($a, $b) {
+                    return $b['students'] <=> $a['students'];
+                });
+                $packageDistribution = array_slice($dist, 0, 6);
+            }
+        } catch (\Throwable $e) {
+            $packageDistribution = [];
+        }
+
+        $upcomingFollowups = [];
+        try {
+            if (Schema::hasTable('direct_enquiries')) {
+                $closedStatuses = ['Admitted', 'Lost', 'Closed', 'Dropped'];
+                $cols = ['id', 'enquiry_code', 'name', 'mobile', 'lead_status', 'next_follow_up_date', 'enquiry_source'];
+                $availableCols = array_values(array_filter($cols, fn ($c) => Schema::hasColumn('direct_enquiries', $c)));
+                if (!empty($availableCols)) {
+                    $query = DB::table('direct_enquiries')->select($availableCols);
+                    if (Schema::hasColumn('direct_enquiries', 'lead_status')) {
+                        $query->where(function ($q) use ($closedStatuses) {
+                            $q->whereNull('lead_status')
+                              ->orWhereNotIn('lead_status', $closedStatuses);
+                        });
+                    }
+                    if (Schema::hasColumn('direct_enquiries', 'next_follow_up_date')) {
+                        $query->orderByRaw('CASE WHEN next_follow_up_date IS NULL THEN 1 ELSE 0 END ASC')
+                              ->orderBy('next_follow_up_date', 'asc');
+                    }
+                    if (Schema::hasColumn('direct_enquiries', 'created_at')) {
+                        $query->orderBy('created_at', 'desc');
+                    }
+                    $upcomingFollowups = $query->limit(6)->get()->toArray();
+                }
+            }
+        } catch (\Throwable $e) {
+            $upcomingFollowups = [];
+        }
+
+        $defaultersCount = 0;
+        try {
+            if (Schema::hasTable('fees') && Schema::hasColumn('fees', 'pending_amount')) {
+                $defaultersCount = (int) DB::table('fees')->where('pending_amount', '>', 0)->count();
+            }
+        } catch (\Throwable $e) {
+            $defaultersCount = 0;
+        }
+
         return response()->json([
             'overall' => [
                 'revenue' => $overallRevenueQuery,
@@ -621,7 +889,16 @@ class AnalyticsController extends Controller
             ],
             'recent_admissions' => $recentAdmissions,
             'top_defaulters' => $topDefaulters,
-            'month_wise_performance' => $monthWisePerformance
+            'month_wise_performance' => $monthWisePerformance,
+            'executive_summary' => [
+                'pipeline' => $pipelineSummary,
+                'attendance_today' => $attendanceToday,
+                'whatsapp_today' => $whatsappToday,
+                'monthly_cashflow' => $monthlyCashflow,
+                'package_distribution' => $packageDistribution,
+                'upcoming_followups' => $upcomingFollowups,
+                'defaulters_count' => $defaultersCount,
+            ],
         ]);
     }
 }

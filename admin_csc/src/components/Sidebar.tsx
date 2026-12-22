@@ -79,6 +79,19 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
+        {hasPermission('dashboard') && (
+          <div
+            className={`menu-item ${activeTab === 'monitor' ? 'active' : ''}`}
+            onClick={() => setActiveTab('monitor')}
+            title="Performance Monitor"
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="combo-chart" size={22} className="menu-item-icon" />
+              <span>Performance Monitor</span>
+            </div>
+          </div>
+        )}
+
 
 
         <div className="menu-group-label">Academic Modules</div>

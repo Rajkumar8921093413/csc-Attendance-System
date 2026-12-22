@@ -16,6 +16,7 @@ import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 
 import OverviewTab from './components/OverviewTab';
+import PerformanceMonitorTab from './components/PerformanceMonitorTab';
 import StudentsTab from './components/StudentsTab';
 import StudentProfilePage from './components/StudentProfilePage';
 import StaffTab from './components/StaffTab';
@@ -287,8 +288,8 @@ function App() {
   // Redirect restricted tabs dynamically
   useEffect(() => {
     if (isLoggedIn && currentUser) {
-      const allowedModules = ['dashboard', 'students', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
-      const currentModule = activeTab === 'kiosk' ? 'kiosk' : activeTab; 
+      const allowedModules = ['dashboard', 'monitor', 'students', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
+      const currentModule = activeTab === 'kiosk' ? 'kiosk' : activeTab === 'monitor' ? 'dashboard' : activeTab; 
 
       // If activeTab is a core module and the user lacks view permission
       if (allowedModules.includes(currentModule) && !checkPermission(currentModule, 'view')) {
@@ -794,6 +795,14 @@ function App() {
               {activeTab === 'dashboard' && (
                 <OverviewTab 
                   triggerToast={triggerToast} 
+                  instituteProfile={instituteProfile}
+                  setActiveTab={setActiveTab}
+                  currentUser={currentUser}
+                />
+              )}
+              {activeTab === 'monitor' && (
+                <PerformanceMonitorTab
+                  triggerToast={triggerToast}
                   instituteProfile={instituteProfile}
                 />
               )}
