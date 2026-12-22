@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { Search, Plus, Users } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { Student, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -66,7 +66,12 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
     <div className="page-transition">
       <div className="page-title-section">
         <div>
-          <h1 className="page-title">Students Directory</h1>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="conference-call" size={28} />
+            </span>
+            <span>Students Directory</span>
+          </h1>
           <p className="page-subtitle">View, search, filter and manage admissions.</p>
         </div>
         {checkPermission('students', 'add') && (
@@ -76,7 +81,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
               onClick={onAddStudent} 
               style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
             >
-              <Plus size={16} /> New Admission
+              <App3DIcon name="plus" size={16} /> New Admission
             </button>
           </div>
         )}
@@ -85,7 +90,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
       {/* SEARCH & FILTERS */}
       <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '20px', flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input 
             type="text" 
             placeholder="Search by name, enrollment no (e.g. 7526) or common ent no (e.g. O127...)" 
@@ -107,14 +112,14 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
       {/* STUDENTS TABLE */}
       {students.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Users size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <App3DIcon name="conference-call" size={50} style={{ marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Students Enrolled</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             There are no student records in the database. Create your first student profile to begin tracking attendance, fees, and batch assignments.
           </p>
           {checkPermission('students', 'add') && (
             <button className="tab-button active" onClick={onAddStudent} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Plus size={16} /> Create First Student
+              <App3DIcon name="plus" size={16} /> Create First Student
             </button>
           )}
         </div>
@@ -211,7 +216,11 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                       borderRadius: '6px',
                       border: stu.certificate_status === 'Issued' ? '1px solid rgba(16, 185, 129, 0.2)' : '1px solid transparent'
                     }}>
-                      {stu.certificate_status === 'Issued' ? '✓ Issued' : 'Pending'}
+                      {stu.certificate_status === 'Issued' ? (
+                        <>
+                          <App3DIcon name="diploma" size={15} /> Issued
+                        </>
+                      ) : 'Pending'}
                     </span>
                   </td>
                 </tr>

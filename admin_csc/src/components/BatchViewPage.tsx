@@ -1,5 +1,6 @@
 import React from 'react';
-import { ArrowLeft, Users, Building, Calendar, Clock, BookOpen, UserSquare2 } from 'lucide-react';
+import { ArrowLeft, Users, Building, Clock, UserSquare2 } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 
 interface BatchViewPageProps {
   batch: any;
@@ -43,6 +44,9 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
         </button>
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="school" size={28} />
+            </span>
             <h2 className="page-title" style={{ margin: 0 }}>{batch.batch_name}</h2>
             <span style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: getStatusColor(batch.status), background: 'var(--bg-card)', border: '1px solid var(--border-glass)', padding: '4px 10px', borderRadius: '12px' }}>
               {batch.status}
@@ -57,7 +61,7 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
         {/* Academic Details Card */}
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '20px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <BookOpen size={16} className="text-primary" />
+            <App3DIcon name="books" size={18} />
             Academic Details
           </h3>
           
@@ -86,7 +90,7 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
         {/* Schedule Details Card */}
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ fontSize: '15px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '20px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Calendar size={16} className="text-primary" />
+            <App3DIcon name="calendar" size={18} />
             Schedule Details
           </h3>
           

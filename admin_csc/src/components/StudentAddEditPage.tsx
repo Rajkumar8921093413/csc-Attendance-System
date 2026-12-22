@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, MessageCircle } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
@@ -453,12 +454,17 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           <ArrowLeft size={20} />
         </button>
         <div>
-          <h2 className="page-title">
-            {initialLeadData
-              ? 'Convert School Lead to Admission'
-              : initialDirectEnquiryData
-              ? 'Convert Direct Enquiry to Admission'
-              : 'Add New Student'}
+          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="conference-call" size={28} />
+            </span>
+            <span>
+              {initialLeadData
+                ? 'Convert School Lead to Admission'
+                : initialDirectEnquiryData
+                ? 'Convert Direct Enquiry to Admission'
+                : 'Add New Student'}
+            </span>
           </h2>
           <p className="page-subtitle">
             {initialLeadData || initialDirectEnquiryData
@@ -1021,7 +1027,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                         flexShrink: 0,
                       }}
                     >
-                      <MessageCircle size={19} />
+                      <App3DIcon name="whatsapp" size={22} />
                     </div>
                     <div style={{ minWidth: 0 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>

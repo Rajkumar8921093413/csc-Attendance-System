@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Search, ChevronLeft, ChevronRight, UserCheck, AlertCircle, Lock, Unlock, X, Printer } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Lock, Unlock, X } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { staffAttendanceService, type StaffAttendance } from '../services/staffAttendanceService';
 
 const STATUS_COLORS: Record<string, { bg: string, text: string, code: string }> = {
@@ -120,18 +121,20 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
     <div className="page-transition" style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div>
-          <h1 style={{ fontSize: '24px', fontWeight: '700', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <UserCheck size={28} color="var(--primary)" />
-            Staff Attendance Sheet
+          <h1 style={{ fontSize: '24px', fontWeight: '700', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="checkmark" size={28} />
+            </span>
+            <span>Staff Attendance Sheet</span>
           </h1>
-          <p style={{ margin: 0, color: 'var(--text-muted)' }}>Manual attendance tracking & monitoring</p>
+          <p style={{ margin: 0, color: 'var(--text-muted)' }}>Manual attendance tracking &amp; monitoring</p>
         </div>
         <button 
           className="btn-primary" 
           onClick={() => window.print()}
           style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Printer size={18} /> Print Sheet
+          <App3DIcon name="print" size={18} /> Print Sheet
         </button>
       </div>
 
@@ -166,7 +169,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
         </div>
 
         <div style={{ position: 'relative', width: '300px' }}>
-          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input 
             type="text" 
             className="glass-input"
@@ -195,7 +198,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
         
         {staffList.length === 0 && !loading ? (
           <div style={{ padding: '60px', textAlign: 'center', color: 'var(--text-secondary)' }}>
-            <AlertCircle size={48} style={{ margin: '0 auto 16px auto', opacity: 0.5 }} />
+            <App3DIcon name="error" size={48} style={{ margin: '0 auto 16px auto' }} />
             <p>No active staff found for this criteria.</p>
           </div>
         ) : staffList.length > 0 ? (

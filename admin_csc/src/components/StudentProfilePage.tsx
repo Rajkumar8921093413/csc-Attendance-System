@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock, Edit, FileText, Download, Printer, MessageCircle } from 'lucide-react';
+import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
@@ -291,13 +292,13 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                 onMouseOver={(e) => { e.currentTarget.style.borderColor = 'var(--primary)'; e.currentTarget.style.transform = 'translateY(-2px)'; }}
                 onMouseOut={(e) => { e.currentTarget.style.borderColor = 'var(--border-glass)'; e.currentTarget.style.transform = 'translateY(0)'; }}
               >
-                <div style={{ padding: '12px', background: 'rgba(56, 189, 248, 0.1)', borderRadius: '8px', color: 'var(--primary)' }}>
-                  <FileText size={24} />
+                <div style={{ padding: '12px', background: 'var(--primary-muted)', borderRadius: '8px', display: 'flex' }}>
+                  <App3DIcon name="document" size={24} />
                 </div>
                 <div style={{ flex: 1, overflow: 'hidden' }}>
                   <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{doc.document_name}</div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    <Download size={12} /> Click to view
+                    <App3DIcon name="download" size={13} /> Click to view
                   </div>
                 </div>
               </a>
@@ -305,7 +306,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
           </div>
         ) : (
           <div style={{ padding: '32px', textAlign: 'center', background: 'var(--bg-card)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
-            <FileText size={32} color="var(--text-muted)" style={{ margin: '0 auto 12px auto', opacity: 0.5 }} />
+            <App3DIcon name="document" size={34} style={{ margin: '0 auto 12px auto' }} />
             <div style={{ color: 'var(--text-secondary)', fontSize: '14px', fontWeight: '500' }}>No documents uploaded</div>
             <div style={{ color: 'var(--text-muted)', fontSize: '13px', marginTop: '4px' }}>Documents and certificates will appear here</div>
           </div>
@@ -526,7 +527,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                   className="btn-secondary" 
                   style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
                 >
-                  <Printer size={16} /> Print Summary
+                  <App3DIcon name="print" size={17} /> Print Summary
                 </button>
                 {fee.payment_status !== 'Paid' && (
                   <button 
@@ -534,7 +535,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                     className="btn-primary" 
                     style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <DollarSign size={16} /> Collect Payment
+                    <App3DIcon name="money-bag" size={17} /> Collect Payment
                   </button>
                 )}
               </div>
@@ -594,13 +595,13 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                             }}
                             style={{ background: 'transparent', border: 'none', color: 'var(--warning)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600', marginRight: '12px' }}
                           >
-                            <Edit size={14} /> Edit
+                            <App3DIcon name="edit" size={15} /> Edit
                           </button>
                           <button 
                             onClick={() => handlePrint(fee, payment)}
                             style={{ background: 'transparent', border: 'none', color: 'var(--primary)', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', fontWeight: '600' }}
                           >
-                            <Printer size={14} /> Print Receipt
+                            <App3DIcon name="print" size={15} /> Print Receipt
                           </button>
                         </td>
                       </tr>
@@ -670,7 +671,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                   }}
                   title={studentData.latest_admission_whatsapp_log.error_message || 'Admission WhatsApp status'}
                 >
-                  <MessageCircle size={13} />
+                  <App3DIcon name="whatsapp" size={14} />
                   WA: {studentData.latest_admission_whatsapp_log.status === 'sent' ? 'Sent' : studentData.latest_admission_whatsapp_log.status}
                 </span>
               )}
@@ -694,7 +695,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
                 color: '#10b981',
               }}
             >
-              {sendingWa ? <span className="spinner spinner-sm" /> : <MessageCircle size={16} />}
+              {sendingWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={17} />}
               {sendingWa ? 'Sending...' : 'Resend Admission WhatsApp'}
             </button>
           )}
@@ -703,7 +704,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
             className="tab-button active"
             style={{ display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Edit size={16} /> Edit Profile
+            <App3DIcon name="edit" size={17} /> Edit Profile
           </button>
         </div>
       </div>

@@ -1,9 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import {
-  PhoneIncoming, Plus, Search, Upload, Download, Eye, Edit3, Trash2,
-  GraduationCap, RefreshCw, Sparkles, Clock, CheckCircle, XCircle,
-  Users, CalendarClock, SlidersHorizontal, RotateCcw, Phone, MapPin, MessageCircle
-} from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
+import App3DIcon, { type Icon3DName } from './App3DIcon';
 import {
   getDirectEnquiries,
   getDirectEnquiryMeta,
@@ -296,20 +293,28 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     }
   };
 
-  const kpiCards = [
+  const kpiCards: {
+    label: string;
+    value: number;
+    iconName: Icon3DName;
+    accent: string;
+    bg: string;
+    statusKey: string | null;
+    followUpKey: string | null;
+  }[] = [
     {
       label: 'Total Enquiries',
       value: stats.total,
-      icon: Users,
+      iconName: 'group',
       accent: 'var(--primary)',
       bg: 'var(--primary-muted)',
       statusKey: 'All',
-      followUpKey: null as string | null,
+      followUpKey: null,
     },
     {
       label: 'New',
       value: stats.new,
-      icon: Sparkles,
+      iconName: 'clock',
       accent: 'var(--primary)',
       bg: 'var(--primary-muted)',
       statusKey: 'New',
@@ -318,7 +323,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     {
       label: 'Follow-up',
       value: stats.follow_up,
-      icon: Clock,
+      iconName: 'phone',
       accent: 'var(--warning)',
       bg: 'var(--warning-badge-bg)',
       statusKey: 'Follow_up',
@@ -327,7 +332,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     {
       label: 'Interested',
       value: stats.interested,
-      icon: PhoneIncoming,
+      iconName: 'star',
       accent: 'var(--accent-cyan)',
       bg: 'var(--info-badge-bg)',
       statusKey: 'Interested',
@@ -336,7 +341,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     {
       label: 'Admitted',
       value: stats.admitted,
-      icon: CheckCircle,
+      iconName: 'ok',
       accent: 'var(--success)',
       bg: 'var(--success-badge-bg)',
       statusKey: 'Admitted',
@@ -345,7 +350,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     {
       label: 'Dropped',
       value: stats.dropped,
-      icon: XCircle,
+      iconName: 'error',
       accent: 'var(--danger)',
       bg: 'var(--danger-badge-bg)',
       statusKey: 'Dropped',
@@ -354,10 +359,10 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
     {
       label: 'Due Today',
       value: stats.today_followups,
-      icon: CalendarClock,
+      iconName: 'calendar',
       accent: 'var(--warning)',
       bg: 'var(--warning-badge-bg)',
-      statusKey: null as string | null,
+      statusKey: null,
       followUpKey: 'today',
     },
   ];
@@ -386,8 +391,13 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         }}
       >
         <div style={{ minWidth: 0 }}>
-          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-            <PhoneIncoming size={24} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: 0 }}>
+            <span
+              className="royal-icon-badge royal-icon-badge-md"
+              style={{ background: 'var(--primary-muted)' }}
+            >
+              <App3DIcon name="phone" size={28} />
+            </span>
             <span>Direct Enquiry Leads</span>
           </h1>
           <p className="page-subtitle" style={{ margin: '4px 0 0 0' }}>
@@ -397,12 +407,12 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
 
         <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
           <button type="button" className="btn-secondary" onClick={handleExport} disabled={isExporting}>
-            {isExporting ? <span className="spinner spinner-sm" /> : <Download size={15} />}
+            {isExporting ? <span className="spinner spinner-sm" /> : <App3DIcon name="table-1" size={18} />}
             {isExporting ? 'Exporting...' : 'Export Excel'}
           </button>
           {checkPermission('students', 'add') && (
             <button type="button" className="btn-secondary" onClick={() => setIsImportOpen(true)}>
-              <Upload size={15} /> Import Excel / CSV
+              <App3DIcon name="document" size={18} /> Import Excel / CSV
             </button>
           )}
           {checkPermission('students', 'add') && (
@@ -414,7 +424,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                 setIsAddEditOpen(true);
               }}
             >
-              <Plus size={16} /> Add Direct Enquiry
+              <App3DIcon name="plus" size={17} /> Add Direct Enquiry
             </button>
           )}
         </div>
@@ -430,7 +440,6 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         }}
       >
         {kpiCards.map(card => {
-          const Icon = card.icon;
           const isSelected =
             (card.statusKey !== null && selectedStatus === card.statusKey && columnFilters.follow_up_filter === 'All') ||
             (card.followUpKey !== null && columnFilters.follow_up_filter === card.followUpKey);
@@ -464,19 +473,12 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
               title={`Filter by ${card.label}`}
             >
               <div
+                className="royal-icon-badge royal-icon-badge-sm"
                 style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '9px',
                   background: card.bg,
-                  color: card.accent,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
                 }}
               >
-                <Icon size={18} />
+                <App3DIcon name={card.iconName} size={26} />
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
@@ -507,15 +509,14 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 260px', flexWrap: 'wrap', minWidth: 0 }}>
             <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '420px', minWidth: 0 }}>
-              <Search
+              <App3DIcon
+                name="search"
+                size={15}
                 style={{
                   position: 'absolute',
                   left: '11px',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                  width: '15px',
-                  height: '15px',
                   pointerEvents: 'none',
                 }}
               />
@@ -561,7 +562,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                 background: showColumnFilters ? 'var(--primary-muted)' : 'var(--bg-card)',
               }}
             >
-              <SlidersHorizontal size={14} />
+              <App3DIcon name="filter" size={16} />
               <span>Column Filters</span>
               {activeColumnFilterCount > 0 && (
                 <span
@@ -604,7 +605,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
               onClick={() => fetchEnquiries(1, false)}
               title="Refresh Enquiries"
             >
-              <RefreshCw size={15} className={isLoading ? 'spin' : ''} />
+              <App3DIcon name="refresh" size={17} className={isLoading ? 'spin' : ''} />
             </button>
           </div>
         </div>
@@ -735,7 +736,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
               ) : enquiries.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                    <PhoneIncoming size={36} style={{ opacity: 0.35, marginBottom: '10px' }} />
+                    <App3DIcon name="phone" size={40} style={{ marginBottom: '10px' }} />
                     <div style={{ fontSize: '15px', fontWeight: 600, color: 'var(--text-primary)' }}>
                       No Direct Enquiries Found
                     </div>
@@ -772,7 +773,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                           <span>{item.gender || '—'}</span>
                           {item.area_city && (
                             <span style={{ display: 'inline-flex', alignItems: 'center', gap: '2px' }}>
-                              • <MapPin size={10} /> {item.area_city}
+                              • <App3DIcon name="marker" size={12} /> {item.area_city}
                             </span>
                           )}
                         </div>
@@ -781,7 +782,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                       {/* Contact */}
                       <td style={{ padding: '12px 14px', whiteSpace: 'nowrap' }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 600, fontSize: '13px', color: 'var(--text-primary)' }}>
-                          <Phone size={12} color="var(--primary)" /> {item.mobile}
+                          <App3DIcon name="phone" size={14} /> {item.mobile}
                         </div>
                         {item.alternate_mobile && (
                           <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: '2px' }}>
@@ -903,7 +904,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            <MessageCircle size={11} />
+                            <App3DIcon name="whatsapp" size={14} />
                             <span>
                               WA:{' '}
                               {item.latest_whatsapp_log.status === 'sent'
@@ -922,7 +923,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {
                               key: 'view',
                               label: 'View Details',
-                              icon: <Eye size={15} />,
+                              icon: <App3DIcon name="visible" size={17} />,
                               onClick: () => {
                                 setViewingEnquiry(item);
                                 setIsViewOpen(true);
@@ -931,7 +932,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {
                               key: 'whatsapp',
                               label: sendingWaId === item.id ? 'Sending WhatsApp...' : 'Send / Resend WhatsApp',
-                              icon: sendingWaId === item.id ? <span className="spinner spinner-sm" /> : <MessageCircle size={15} />,
+                              icon: sendingWaId === item.id ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={17} />,
                               variant: 'success',
                               loading: sendingWaId === item.id,
                               hidden: !checkPermission('students', 'edit'),
@@ -940,7 +941,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {
                               key: 'admit',
                               label: 'Convert to Admission',
-                              icon: <GraduationCap size={15} />,
+                              icon: <App3DIcon name="graduation-cap" size={17} />,
                               variant: 'primary',
                               hidden: isAdmitted || !checkPermission('students', 'add'),
                               onClick: () => onConvertToAdmission(item),
@@ -948,7 +949,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {
                               key: 'edit',
                               label: 'Edit Enquiry',
-                              icon: <Edit3 size={15} />,
+                              icon: <App3DIcon name="edit" size={17} />,
                               hidden: !checkPermission('students', 'edit'),
                               onClick: () => {
                                 setEditingEnquiry(item);
@@ -958,7 +959,7 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
                             {
                               key: 'delete',
                               label: 'Delete Enquiry',
-                              icon: <Trash2 size={15} />,
+                              icon: <App3DIcon name="trash" size={17} />,
                               variant: 'danger',
                               dividerBefore: true,
                               hidden: !checkPermission('students', 'delete'),

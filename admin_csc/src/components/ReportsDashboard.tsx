@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Users, CheckCircle, XCircle, TrendingUp, Download, RefreshCw, Calendar } from 'lucide-react';
+import { RefreshCw } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const ReportsDashboard: React.FC = () => {
@@ -47,16 +48,19 @@ const ReportsDashboard: React.FC = () => {
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
         <div>
           <h1 style={{ fontSize: '28px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <TrendingUp color="var(--primary)" /> Analytics & Reports
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="combo-chart" size={28} />
+            </span>
+            <span>Analytics &amp; Reports</span>
           </h1>
           <p style={{ margin: 0, color: 'var(--text-secondary)' }}>Monitor attendance trends and overall student statistics.</p>
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button onClick={fetchReports} className="btn-secondary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <RefreshCw size={16} /> Refresh
+            <App3DIcon name="refresh" size={17} /> Refresh
           </button>
           <button className="btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Download size={16} /> Export CSV
+            <App3DIcon name="table-1" size={17} /> Export CSV
           </button>
         </div>
       </div>
@@ -65,8 +69,8 @@ const ReportsDashboard: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '24px', marginBottom: '32px' }}>
         
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ padding: '16px', background: 'rgba(109, 40, 217, 0.1)', borderRadius: '16px', color: 'var(--primary)' }}>
-            <Users size={28} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--primary-muted)' }}>
+            <App3DIcon name="conference-call" size={32} />
           </div>
           <div>
             <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Total Students</p>
@@ -75,8 +79,8 @@ const ReportsDashboard: React.FC = () => {
         </div>
 
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ padding: '16px', background: 'rgba(16, 185, 129, 0.1)', borderRadius: '16px', color: 'var(--success)' }}>
-            <CheckCircle size={28} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--success-badge-bg)' }}>
+            <App3DIcon name="ok" size={32} />
           </div>
           <div>
             <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Present Today</p>
@@ -85,8 +89,8 @@ const ReportsDashboard: React.FC = () => {
         </div>
 
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ padding: '16px', background: 'rgba(239, 68, 68, 0.1)', borderRadius: '16px', color: 'var(--accent-pink)' }}>
-            <XCircle size={28} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--danger-badge-bg)' }}>
+            <App3DIcon name="error" size={32} />
           </div>
           <div>
             <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Absent Today</p>
@@ -95,8 +99,8 @@ const ReportsDashboard: React.FC = () => {
         </div>
 
         <div className="glass-panel" style={{ padding: '24px', display: 'flex', alignItems: 'center', gap: '20px' }}>
-          <div style={{ padding: '16px', background: 'rgba(6, 182, 212, 0.1)', borderRadius: '16px', color: 'var(--accent-cyan)' }}>
-            <TrendingUp size={28} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--info-badge-bg)' }}>
+            <App3DIcon name="combo-chart" size={32} />
           </div>
           <div>
             <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Avg Attendance</p>
@@ -111,7 +115,7 @@ const ReportsDashboard: React.FC = () => {
         {/* Bar Chart */}
         <div className="glass-panel" style={{ padding: '24px' }}>
           <h3 style={{ margin: '0 0 24px 0', fontSize: '18px', fontWeight: '700', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Calendar size={18} color="var(--primary)" /> Weekly Attendance Trend
+            <App3DIcon name="calendar" size={20} /> Weekly Attendance Trend
           </h3>
           <div style={{ height: '300px', width: '100%' }}>
             <ResponsiveContainer width="100%" height="100%">

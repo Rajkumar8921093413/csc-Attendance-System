@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Save, Lock, Mail, ShieldAlert, User as UserIcon, LogIn, Activity } from 'lucide-react';
+import { Save, Lock, Mail, User as UserIcon, LogIn, Activity } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { User } from '../types';
 
 interface ProfileTabProps {
@@ -75,7 +76,12 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ currentUser, triggerToast }) =>
     <div className="page-transition" style={{ maxWidth: '1000px', margin: '0 auto' }}>
       <div className="page-title-section" style={{ borderBottom: '1px solid var(--border-glass)', paddingBottom: '24px', marginBottom: '32px' }}>
         <div>
-          <h1 className="page-title" style={{ fontSize: '28px' }}>Personal Profile</h1>
+          <h1 className="page-title" style={{ fontSize: '28px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="user-male-circle" size={28} />
+            </span>
+            <span>Personal Profile</span>
+          </h1>
           <p className="page-subtitle" style={{ fontSize: '14px', marginTop: '4px' }}>Manage your account settings, login details, and system security preferences.</p>
         </div>
       </div>
@@ -168,7 +174,7 @@ const ProfileTab: React.FC<ProfileTabProps> = ({ currentUser, triggerToast }) =>
           
           <div className="glass-panel" style={{ padding: '32px' }}>
             <h3 style={{ fontSize: '18px', fontWeight: '800', color: 'var(--text-primary)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <ShieldAlert size={20} color="var(--primary)" /> Security & Authentication
+              <App3DIcon name="lock" size={20} /> Security &amp; Authentication
             </h3>
             <p style={{ fontSize: '13px', color: 'var(--text-muted)', marginBottom: '28px' }}>
               Update your email address or password. For security reasons, you must provide your current password to make changes.

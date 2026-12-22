@@ -221,10 +221,10 @@
 }
 
 .menu-item-icon {
-  width: 17px;
-  height: 17px;
+  width: 18px;
+  height: 18px;
   flex-shrink: 0;
-  transition: transform 0.15s ease;
+  transition: transform 0.18s ease, color 0.18s ease;
 }
 
 .menu-item:hover {
@@ -235,6 +235,17 @@
 
 .menu-item:hover .menu-item-icon {
   transform: scale(1.08);
+}
+
+.menu-item:hover .app-3d-icon,
+.menu-item.active .app-3d-icon {
+  transform: scale(1.14);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.32));
+}
+
+.sidebar.collapsed .app-3d-icon {
+  width: 22px !important;
+  height: 22px !important;
 }
 
 .menu-item.active {

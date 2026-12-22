@@ -1,23 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import {
-  Search,
-  Plus,
-  Upload,
-  Download,
-  School,
-  Users,
-  GraduationCap,
-  Edit3,
-  Eye,
-  Trash2,
-  Phone,
-  CheckCircle,
-  Clock,
-  UserCheck,
-  RefreshCw,
-  RotateCcw,
-  SlidersHorizontal
-} from 'lucide-react';
+import { CheckCircle, RotateCcw } from 'lucide-react';
+import App3DIcon, { type Icon3DName } from './App3DIcon';
 import type { StudentLead, LeadStats, User } from '../types';
 import { studentLeadService } from '../services/studentLeadService';
 import StudentLeadModal from './StudentLeadModal';
@@ -353,12 +336,19 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
     }
   };
 
-  const kpiCards = [
+  const kpiCards: {
+    label: string;
+    value: number;
+    statusKey: string | null;
+    iconName: Icon3DName;
+    accent: string;
+    bg: string;
+  }[] = [
     {
       label: 'Total Leads',
       value: stats.total,
       statusKey: 'All',
-      icon: Users,
+      iconName: 'group',
       accent: 'var(--primary)',
       bg: 'var(--primary-muted)',
     },
@@ -366,7 +356,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       label: 'New',
       value: stats.new,
       statusKey: 'New',
-      icon: Clock,
+      iconName: 'clock',
       accent: 'var(--info)',
       bg: 'var(--info-muted)',
     },
@@ -374,7 +364,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       label: 'Follow-up',
       value: stats.follow_up,
       statusKey: 'Follow_up',
-      icon: Phone,
+      iconName: 'phone',
       accent: 'var(--warning)',
       bg: 'var(--warning-muted)',
     },
@@ -382,7 +372,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       label: 'Interested',
       value: stats.interested,
       statusKey: 'Interested',
-      icon: UserCheck,
+      iconName: 'star',
       accent: '#a855f7',
       bg: 'rgba(168, 85, 247, 0.14)',
     },
@@ -390,7 +380,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       label: 'Admitted',
       value: stats.admitted,
       statusKey: 'Admitted',
-      icon: GraduationCap,
+      iconName: 'graduation-cap',
       accent: 'var(--success)',
       bg: 'var(--success-muted)',
     },
@@ -398,7 +388,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       label: 'Schools',
       value: stats.schools_count,
       statusKey: null,
-      icon: School,
+      iconName: 'bank-building',
       accent: 'var(--accent-cyan)',
       bg: 'var(--accent-cyan-muted)',
     },
@@ -416,22 +406,16 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
       {/* CLEAN SAAS PAGE HEADER */}
       <div className="page-title-section" style={{ marginBottom: '20px' }}>
         <div>
-          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span
+              className="royal-icon-badge royal-icon-badge-md"
               style={{
-                width: '36px',
-                height: '36px',
-                borderRadius: '10px',
                 background: 'var(--primary-muted)',
-                color: 'var(--primary)',
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
               }}
             >
-              <School size={20} />
+              <App3DIcon name="graduation-cap" size={28} />
             </span>
-            School Leads & Inquiries
+            School Leads &amp; Inquiries
           </h1>
           <p className="page-subtitle">
             Pre-admission school student database with class-wise admit card generation.
@@ -445,7 +429,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
             onClick={handleExportLeads}
             disabled={isExporting}
           >
-            {isExporting ? <span className="spinner spinner-sm" /> : <Download size={15} />}
+            {isExporting ? <span className="spinner spinner-sm" /> : <App3DIcon name="table-1" size={18} />}
             {isExporting ? 'Exporting...' : 'Export Excel'}
           </button>
           <button
@@ -453,14 +437,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
             className="btn-secondary"
             onClick={() => setIsImportModalOpen(true)}
           >
-            <Upload size={15} /> Import CSV
+            <App3DIcon name="document" size={18} /> Import CSV
           </button>
           <button
             type="button"
             className="btn-primary"
             onClick={openCreateModal}
           >
-            <Plus size={16} /> Add Lead
+            <App3DIcon name="plus" size={17} /> Add Lead
           </button>
         </div>
       </div>
@@ -476,7 +460,6 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         }}
       >
         {kpiCards.map(card => {
-          const Icon = card.icon;
           const isSelected = card.statusKey !== null && selectedStatus === card.statusKey;
           return (
             <div
@@ -500,19 +483,12 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
               title={card.statusKey !== null ? `Filter by ${card.label}` : undefined}
             >
               <div
+                className="royal-icon-badge royal-icon-badge-sm"
                 style={{
-                  width: '36px',
-                  height: '36px',
-                  borderRadius: '9px',
                   background: card.bg,
-                  color: card.accent,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexShrink: 0,
                 }}
               >
-                <Icon size={18} />
+                <App3DIcon name={card.iconName} size={26} />
               </div>
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -564,15 +540,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: '240px', maxWidth: '500px' }}>
             <div style={{ position: 'relative', flex: 1 }}>
-              <Search
+              <App3DIcon
+                name="search"
+                size={15}
                 style={{
                   position: 'absolute',
                   left: '11px',
                   top: '50%',
                   transform: 'translateY(-50%)',
-                  color: 'var(--text-muted)',
-                  width: '15px',
-                  height: '15px',
                   pointerEvents: 'none',
                 }}
               />
@@ -615,7 +590,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
               }}
               title="Toggle per-column filters"
             >
-              <SlidersHorizontal size={14} />
+              <App3DIcon name="filter" size={16} />
               <span>Column Filters</span>
               {activeFilterCount > 0 && (
                 <span
@@ -659,7 +634,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
               onClick={() => fetchLeads(1, false)}
               title="Refresh Data"
             >
-              <RefreshCw size={15} className={isLoading ? 'spin' : ''} />
+              <App3DIcon name="refresh" size={17} className={isLoading ? 'spin' : ''} />
             </button>
           </div>
         </div>
@@ -791,7 +766,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
               ) : leads.length === 0 ? (
                 <tr>
                   <td colSpan={9} style={{ padding: '56px 20px', textAlign: 'center' }}>
-                    <School size={42} style={{ color: 'var(--text-muted)', opacity: 0.35, marginBottom: '12px' }} />
+                    <App3DIcon name="graduation-cap" size={44} style={{ marginBottom: '12px' }} />
                     <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '6px' }}>
                       No School Leads Found
                     </h3>
@@ -807,10 +782,10 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                         </button>
                       )}
                       <button type="button" className="btn-secondary" onClick={() => setIsImportModalOpen(true)}>
-                        <Upload size={14} /> Import CSV
+                        <App3DIcon name="document" size={16} /> Import CSV
                       </button>
                       <button type="button" className="btn-primary" onClick={openCreateModal}>
-                        <Plus size={15} /> Add Lead
+                        <App3DIcon name="plus" size={16} /> Add Lead
                       </button>
                     </div>
                   </td>
@@ -917,8 +892,9 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                           {lead.student_mobile_number || '—'}
                         </div>
                         {lead.instagram_id && (
-                          <div style={{ fontSize: '11.5px', color: 'var(--secondary)', marginTop: '2px' }}>
-                            {lead.instagram_id}
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '11.5px', color: 'var(--secondary)', marginTop: '2px' }}>
+                            <App3DIcon name="instagram-new" size={14} />
+                            <span>{lead.instagram_id}</span>
                           </div>
                         )}
                       </td>
@@ -931,7 +907,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                             className="status-pill status-info"
                             style={{ cursor: 'help', textTransform: 'none' }}
                           >
-                            <Users size={11} /> {siblingCount}
+                            <App3DIcon name="group" size={13} /> {siblingCount}
                           </span>
                         ) : (
                           <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>
@@ -951,14 +927,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                             {
                               key: 'view',
                               label: 'View Details',
-                              icon: <Eye size={15} />,
+                              icon: <App3DIcon name="visible" size={17} />,
                               onClick: () => setViewingLead(lead),
                             },
                             !isAdmitted
                               ? {
                                   key: 'admit',
                                   label: 'Convert to Admission',
-                                  icon: <GraduationCap size={15} />,
+                                  icon: <App3DIcon name="graduation-cap" size={17} />,
                                   variant: 'success',
                                   onClick: () => onConvertToAdmission(lead),
                                 }
@@ -972,14 +948,14 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                             {
                               key: 'edit',
                               label: 'Edit Lead',
-                              icon: <Edit3 size={15} />,
+                              icon: <App3DIcon name="edit" size={17} />,
                               variant: 'primary',
                               onClick: () => openEditModal(lead),
                             },
                             {
                               key: 'delete',
                               label: 'Delete Lead',
-                              icon: <Trash2 size={15} />,
+                              icon: <App3DIcon name="trash" size={17} />,
                               variant: 'danger',
                               dividerBefore: true,
                               onClick: () => handleDeleteLead(lead.id),

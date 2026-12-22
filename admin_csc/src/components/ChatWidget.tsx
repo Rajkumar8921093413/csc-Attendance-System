@@ -1,9 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sparkles, Send, Bot, User, Minimize2, MapPin, Trash2, Copy, Check, Download, Menu, Edit2, Plus, X, MessageSquare } from 'lucide-react';
+import { Send, Bot, User, Minimize2, MapPin, Trash2, Copy, Check, Download, Menu, Edit2, Plus, X, MessageSquare } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../utils/api';
 import ConfirmDialog from './ConfirmDialog';
+import App3DIcon from './App3DIcon';
 
 interface ChatMessage {
   id: string;
@@ -410,7 +411,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           onMouseLeave={(e) => { if (geminiAiActive) e.currentTarget.style.transform = 'scale(1)'; }}
           title={geminiAiActive ? 'Open AI Assistant' : 'AI Offline'}
         >
-          <Sparkles size={22} className={geminiAiActive ? 'pulse-indicator' : ''} />
+          <App3DIcon name="ai" size={26} className={geminiAiActive ? 'pulse-indicator' : ''} />
         </button>
       )}
 
@@ -572,8 +573,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
             >
               <Menu size={20} />
             </button>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))', display: 'flex', justifyContent: 'center', alignItems: 'center', color: 'var(--btn-primary-text)' }}>
-              <Sparkles size={20} />
+            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
+              <App3DIcon name="ai" size={24} />
             </div>
             <div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', color: 'var(--text-primary)', fontWeight: '700' }}>AI Assistant</h3>

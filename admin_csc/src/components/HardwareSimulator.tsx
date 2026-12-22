@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { Fingerprint, Eye, X, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Eye, X } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { Student, StaffMember } from '../types';
 import Webcam from 'react-webcam';
 import axios from 'axios';
@@ -238,7 +239,7 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
         }}
         title="Open Biometric Simulator"
       >
-        <Fingerprint size={20} />
+        <App3DIcon name="fingerprint" size={24} />
       </button>
     );
   }
@@ -251,7 +252,7 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
           onClick={() => triggerToast('Select an option to simulate hardware scan.', 'info')}
           style={{ cursor: 'pointer', flex: 1 }}
         >
-          <Fingerprint size={16} />
+          <App3DIcon name="fingerprint" size={18} />
           <span>Biometric Hardware Simulator</span>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -336,7 +337,7 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
             {simStatus === 'idle' ? (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                   <button className="sim-button fingerprint" onClick={() => handleSimulate('Fingerprint')}>
-                    <Fingerprint size={14} /> Scan Finger
+                    <App3DIcon name="fingerprint" size={16} /> Scan Finger
                   </button>
                   {onStartKiosk && (
                     <button className="sim-button face" onClick={onStartKiosk}>
@@ -346,17 +347,17 @@ const HardwareSimulator: React.FC<HardwareSimulatorProps> = ({
                 </div>
             ) : simStatus === 'scanning' ? (
               <div className="scan-indicator scanning">
-                <Clock size={16} className="pulse-indicator" />
+                <App3DIcon name="clock" size={18} className="pulse-indicator" />
                 <span>Simulating {simMethod} Scan...</span>
               </div>
             ) : simStatus === 'error' ? (
               <div className="scan-indicator" style={{ color: '#ef4444' }}>
-                <AlertCircle size={16} />
+                <App3DIcon name="error" size={18} />
                 <span>Simulation Failed!</span>
               </div>
             ) : (
               <div className="scan-indicator success">
-                <CheckCircle2 size={16} />
+                <App3DIcon name="ok" size={18} />
                 <span>Verified Successfully!</span>
               </div>
             )}

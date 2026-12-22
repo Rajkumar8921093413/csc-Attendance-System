@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { DollarSign, Printer } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
@@ -127,8 +127,13 @@ const FeesTab: React.FC = () => {
     <div style={{ padding: '4px 0 32px 0' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px', marginBottom: '28px' }}>
         <div>
-          <h1 style={{ fontSize: '28px', fontWeight: '700', margin: '0 0 8px 0', color: 'var(--text-primary)' }}>Fees Management</h1>
-          <p style={{ color: 'var(--text-muted)', margin: 0 }}>Track student fee ledgers and collect payments.</p>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px', margin: '0 0 6px 0' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="money-bag" size={28} />
+            </span>
+            <span>Fees Management</span>
+          </h1>
+          <p className="page-subtitle" style={{ margin: 0 }}>Track student fee ledgers and collect payments.</p>
         </div>
         <button 
           onClick={() => {
@@ -141,37 +146,48 @@ const FeesTab: React.FC = () => {
           className="btn-primary" 
           style={{ padding: '10px 20px', display: 'flex', alignItems: 'center', gap: '8px' }}
         >
-          <Printer size={18} /> Print Statement
+          <App3DIcon name="print" size={18} /> Print Statement
         </button>
       </div>
 
       {/* KPI Dashboard */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '20px', marginBottom: '32px' }}>
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--primary)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
-            <DollarSign size={120} />
+        <div className="glass-panel" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--primary)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Expected Fees</span>
+            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="wallet" size={26} />
+            </span>
           </div>
-          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Expected Fees</span>
-          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--text-primary)' }}>₹{totalExpected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <span className="tabular-nums" style={{ fontSize: '30px', fontWeight: '800', color: 'var(--text-primary)' }}>₹{totalExpected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--success)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
-            <DollarSign size={120} />
+        <div className="glass-panel" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--success)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Collected</span>
+            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--success-badge-bg)' }}>
+              <App3DIcon name="ok" size={26} />
+            </span>
           </div>
-          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Collected</span>
-          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--success)' }}>₹{totalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <span className="tabular-nums" style={{ fontSize: '30px', fontWeight: '800', color: 'var(--success)' }}>₹{totalCollected.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--danger)', position: 'relative', overflow: 'hidden' }}>
-          <div style={{ position: 'absolute', right: '-10%', top: '-20%', opacity: 0.05, transform: 'rotate(15deg)' }}>
-            <DollarSign size={120} />
+        <div className="glass-panel" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--danger)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Pending</span>
+            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--danger-badge-bg)' }}>
+              <App3DIcon name="error" size={26} />
+            </span>
           </div>
-          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Total Pending</span>
-          <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--danger)' }}>₹{totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+          <span className="tabular-nums" style={{ fontSize: '30px', fontWeight: '800', color: 'var(--danger)' }}>₹{totalPending.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
         </div>
-        <div className="glass-panel" style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--accent-orange)', position: 'relative', overflow: 'hidden' }}>
-          <span style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Collection Rate (Avg)</span>
+        <div className="glass-panel" style={{ padding: '22px', display: 'flex', flexDirection: 'column', gap: '12px', borderLeft: '4px solid var(--accent-orange)', position: 'relative', overflow: 'hidden' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
+            <span style={{ fontSize: '13px', fontWeight: '700', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Collection Rate (Avg)</span>
+            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--warning-badge-bg)' }}>
+              <App3DIcon name="combo-chart" size={26} />
+            </span>
+          </div>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
-            <span style={{ fontSize: '32px', fontWeight: '800', color: 'var(--accent-orange)' }}>{averageCollectionRate}%</span>
+            <span className="tabular-nums" style={{ fontSize: '30px', fontWeight: '800', color: 'var(--accent-orange)' }}>{averageCollectionRate}%</span>
             <span style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '6px', fontWeight: 600 }}>collected</span>
           </div>
           <div style={{ width: '100%', height: '6px', background: 'var(--border-glass)', borderRadius: '3px', overflow: 'hidden', marginTop: 'auto' }}>
@@ -311,7 +327,7 @@ const FeesTab: React.FC = () => {
                         className="btn-primary" 
                         style={{ padding: '6px 12px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                       >
-                        <DollarSign size={14} /> Collect
+                        <App3DIcon name="money-bag" size={15} /> Collect
                       </button>
                     )}
                   </td>

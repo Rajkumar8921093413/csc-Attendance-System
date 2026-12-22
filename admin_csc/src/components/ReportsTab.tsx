@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Download, TrendingUp, Users } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { apiFetch } from '../utils/api';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -374,7 +374,7 @@ const ReportsTab: React.FC = () => {
                     <tr>
                       <td colSpan={29} style={{ padding: '80px 20px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-                          <Users size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+                          <App3DIcon name="conference-call" size={48} style={{ marginBottom: '16px' }} />
                           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Data Found</h3>
                           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto', fontSize: '14px' }}>
                             There are no student records matching your current filter. Try adjusting your search criteria.
@@ -543,8 +543,10 @@ const ReportsTab: React.FC = () => {
       {/* Page Header with Tabs */}
       <div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <h2 className="page-title" style={{ fontSize: '24px', margin: 0, display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <TrendingUp size={24} color="var(--primary)" />
-          Reports & Analytics
+          <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+            <App3DIcon name="combo-chart" size={28} />
+          </span>
+          <span>Reports &amp; Analytics</span>
         </h2>
 
         {/* Sub-Tabs Navigation */}
@@ -554,7 +556,7 @@ const ReportsTab: React.FC = () => {
             onClick={handleDownloadExcel} 
             style={{ height: '36px', padding: '0 16px', display: 'flex', alignItems: 'center', gap: '8px' }}
           >
-            <Download size={16} /> Export Excel
+            <App3DIcon name="table-1" size={17} /> Export Excel
           </button>
         </div>
       </div>

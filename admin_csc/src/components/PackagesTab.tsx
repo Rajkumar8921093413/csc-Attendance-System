@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
-import { Package, Plus, Edit, IndianRupee, Layers, Search, LayoutGrid, List as ListIcon, CheckCircle, XCircle } from 'lucide-react';
+import { LayoutGrid, List as ListIcon } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { PackageItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -85,11 +86,13 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
   return (
     <div className="page-transition">
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2 className="text-xl" style={{ fontWeight: '600', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Package size={20} style={{ color: 'var(--primary)' }} />
-            Packages Management
+          <h2 className="page-title" style={{ fontWeight: '700', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="layers" size={28} />
+            </span>
+            <span>Packages Management</span>
           </h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '14px' }}>
             Bundle courses together and set discounted pricing for comprehensive training paths.
@@ -97,8 +100,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
         </div>
         
         {checkPermission('packages', 'add') && (
-          <button className="tab-button active" onClick={onAddPackageTrigger}>
-            <Plus size={16} /> Create Package
+          <button className="tab-button active" onClick={onAddPackageTrigger} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+            <App3DIcon name="plus" size={16} /> Create Package
           </button>
         )}
       </div>
@@ -107,8 +110,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
       {packageStats && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '16px', marginBottom: '24px' }}>
           <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ padding: '12px', background: 'rgba(56, 189, 248, 0.1)', borderRadius: '12px', color: 'var(--primary)' }}>
-              <Package size={24} />
+            <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="layers" size={30} />
             </div>
             <div>
               <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Total Packages</div>
@@ -117,8 +120,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           </div>
           
           <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ padding: '12px', background: 'rgba(52, 211, 153, 0.1)', borderRadius: '12px', color: 'var(--accent-green)' }}>
-              <CheckCircle size={24} />
+            <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--success-badge-bg)' }}>
+              <App3DIcon name="ok" size={30} />
             </div>
             <div>
               <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Active Packages</div>
@@ -127,8 +130,8 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
           </div>
           
           <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-            <div style={{ padding: '12px', background: 'rgba(248, 113, 113, 0.1)', borderRadius: '12px', color: 'var(--accent-red)' }}>
-              <XCircle size={24} />
+            <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--danger-badge-bg)' }}>
+              <App3DIcon name="error" size={30} />
             </div>
             <div>
               <div style={{ fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.5px', color: 'var(--text-muted)', fontWeight: '600', marginBottom: '4px' }}>Inactive Packages</div>
@@ -140,7 +143,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
       <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input 
             type="text" 
             placeholder="Search packages by name or description..." 
@@ -196,12 +199,12 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
       {!packagesLoading && filteredPackages.length === 0 ? (
         <div className="glass-panel" style={{ padding: '64px 24px', textAlign: 'center' }}>
-          <Package size={48} style={{ color: 'var(--border-glass)', margin: '0 auto 16px auto' }} />
+          <App3DIcon name="layers" size={50} style={{ margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Packages Created</h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Bundle courses together to create exciting learning paths for students.</p>
           {checkPermission('packages', 'add') && (
             <button className="tab-button" onClick={onAddPackageTrigger} style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)' }}>
-              <Plus size={16} /> Create First Package
+              <App3DIcon name="plus" size={16} /> Create First Package
             </button>
           )}
         </div>
@@ -219,7 +222,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                 </div>
                 {checkPermission('packages', 'edit') && (
                   <button onClick={() => onEditPackageTrigger(pkg)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
-                    <Edit size={16} />
+                    <App3DIcon name="edit" size={16} />
                   </button>
                 )}
               </div>
@@ -232,7 +235,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                 
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--text-muted)', fontSize: '13px' }}>
-                    <IndianRupee size={14} /> Pricing
+                    <App3DIcon name="money-bag" size={16} /> Pricing
                   </div>
                   <div style={{ textAlign: 'right' }}>
                     {pkg.discount_amount > 0 && (
@@ -254,7 +257,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
               <div style={{ marginTop: 'auto' }}>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <Layers size={12} /> Included Courses ({pkg.courses?.length || 0})
+                  <App3DIcon name="layers" size={14} /> Included Courses ({pkg.courses?.length || 0})
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
                   {pkg.courses && pkg.courses.length > 0 ? (
@@ -338,7 +341,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
                   <td>
                     {checkPermission('packages', 'edit') && (
                       <button onClick={() => onEditPackageTrigger(pkg)} style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
-                        <Edit size={16} />
+                        <App3DIcon name="edit" size={16} />
                       </button>
                     )}
                   </td>

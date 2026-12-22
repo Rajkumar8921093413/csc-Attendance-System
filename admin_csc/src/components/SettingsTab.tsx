@@ -8,12 +8,9 @@ import {
   Fingerprint,
   ScanFace,
   Save,
-  Moon,
-  Sun,
   Database,
   CloudLightning,
   Clock,
-  MapPin,
   Phone,
   Mail,
   FileText,
@@ -27,13 +24,13 @@ import {
   Send,
   Globe,
   RefreshCw,
-  Palette,
   Check
 } from 'lucide-react';
 
 import type { InstituteProfile } from '../types';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 import RolesManager from './RolesManager';
+import App3DIcon from './App3DIcon';
 import { apiFetch } from '../utils/api';
 import {
   getWhatsAppConfig,
@@ -331,8 +328,10 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <SettingsIcon size={28} className="text-gradient" /> 
+          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="gear" size={28} />
+            </span>
             <span className="text-gradient">Settings Hub</span>
           </h2>
           <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '15px' }}>
@@ -364,7 +363,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'profile' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <Building2 size={18} /> Institute Profile
+            <App3DIcon name="home" size={18} /> Institute Profile
           </button>
 
           <button
@@ -375,7 +374,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'config' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <Clock size={18} /> General Config
+            <App3DIcon name="clock" size={18} /> General Config
           </button>
 
           <button
@@ -386,7 +385,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'roles' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <ShieldCheck size={18} /> Roles & Permissions
+            <App3DIcon name="shield" size={18} /> Roles & Permissions
           </button>
           <button
             onClick={() => setActiveSubTab('config')}
@@ -396,7 +395,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'config' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <SettingsIcon size={18} /> System Preferences
+            <App3DIcon name="gear" size={18} /> System Preferences
           </button>
 
           <button
@@ -418,7 +417,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'ai_config' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <Sparkles size={18} /> AI Configuration
+            <App3DIcon name="ai" size={18} /> AI Configuration
           </button>
 
           <button
@@ -429,7 +428,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'whatsapp' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <MessageCircle size={18} /> WhatsApp Business
+            <App3DIcon name="whatsapp" size={18} /> WhatsApp Business
           </button>
 
           <button
@@ -440,7 +439,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'security' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <ShieldCheck size={18} /> Data & Security
+            <App3DIcon name="lock" size={18} /> Data &amp; Security
           </button>
 
         </div>
@@ -453,7 +452,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               <div style={{ position: 'absolute', top: -100, right: -100, width: 200, height: 200, background: 'var(--primary)', filter: 'blur(100px)', opacity: 0.1, borderRadius: '50%', pointerEvents: 'none' }}></div>
               
               <h3 style={{ margin: '0 0 24px 0', fontSize: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Building2 size={24} color="var(--primary)" /> Basic Information
+                <App3DIcon name="bank-building" size={24} /> Basic Information
               </h3>
               
               <div className="responsive-grid-1-2" style={{ marginBottom: '32px' }}>
@@ -518,7 +517,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                   <div style={{ gridColumn: 'span 2' }}>
                     <label style={{ display: 'block', fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '8px', fontWeight: '600' }}>Full Address</label>
                     <div style={{ position: 'relative' }}>
-                      <MapPin size={18} style={{ position: 'absolute', left: '16px', top: '16px', color: 'var(--text-muted)' }} />
+                      <App3DIcon name="marker" size={18} style={{ position: 'absolute', left: '16px', top: '16px', pointerEvents: 'none' }} />
                       <textarea className="glass-input" value={localProfile.address} onChange={(e) => setLocalProfile({...localProfile, address: e.target.value})} style={{ paddingLeft: '44px', width: '100%', minHeight: '80px', resize: 'vertical' }} />
                     </div>
                   </div>
@@ -725,8 +724,11 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
             <div className="fade-in">
               <div style={{ position: 'absolute', top: -100, right: -100, width: 250, height: 250, background: '#10b981', filter: 'blur(120px)', opacity: 0.14, borderRadius: '50%', pointerEvents: 'none' }}></div>
 
-              <h3 style={{ margin: '0 0 8px 0', fontSize: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <MessageCircle size={24} color="#10b981" /> WhatsApp Business API (Gateway v23.0)
+              <h3 style={{ margin: '0 0 8px 0', fontSize: '20px', display: 'flex', alignItems: 'center', gap: '12px' }}>
+                <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'rgba(16, 185, 129, 0.14)' }}>
+                  <App3DIcon name="whatsapp" size={24} />
+                </span>
+                WhatsApp Business API (Gateway v23.0)
               </h3>
               <p style={{ margin: '0 0 24px 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
                 Configure automated WhatsApp template alerts using approved templates (<code>csc_utility_update</code> &amp; <code>csc_greetings_offers</code>).
@@ -1169,7 +1171,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                 <div style={{ background: 'var(--bg-card)', padding: '24px', borderRadius: '16px', border: '1px solid var(--border-glass)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px', marginBottom: '20px' }}>
                     <h4 style={{ margin: 0, fontSize: '16px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <Palette size={18} color="var(--primary)" /> Royal Theme Studio (10 Themes)
+                      <App3DIcon name="paint-palette" size={20} /> Royal Theme Studio (10 Themes)
                     </h4>
                     <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                       Instant two-tone Day &amp; luminous Night luxury palettes
@@ -1198,8 +1200,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         border: theme === 'light' ? '1.5px solid var(--primary)' : '1px solid var(--border-glass)',
                       }}
                     >
-                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'light' ? 'var(--primary)' : 'var(--bg-card)', color: theme === 'light' ? 'var(--btn-primary-text)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Sun size={22} />
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'light' ? 'var(--primary-muted)' : 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <App3DIcon name="sun" size={24} />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Bright Day Mode</div>
@@ -1225,8 +1227,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         border: theme === 'dark' ? '1.5px solid var(--primary)' : '1px solid var(--border-glass)',
                       }}
                     >
-                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'dark' ? 'var(--primary)' : 'var(--bg-card)', color: theme === 'dark' ? 'var(--btn-primary-text)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <Moon size={22} />
+                      <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: theme === 'dark' ? 'var(--primary-muted)' : 'var(--bg-card)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <App3DIcon name="crescent-moon" size={24} />
                       </div>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>Luminous Night Mode</div>

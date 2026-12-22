@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { FolderGit2, Plus, Calendar, Clock, Users, Building, Search } from 'lucide-react';
+import { Calendar, Clock, Users, Building } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 
 import type { User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -93,15 +94,17 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
         <div>
-          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <FolderGit2 className="text-primary" />
-            Operational Batches
+          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="school" size={28} />
+            </span>
+            <span>Operational Batches</span>
           </h2>
           <p className="page-subtitle">Manage class schedules, trainers, and student capacity.</p>
         </div>
         <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
           <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'var(--bg-input)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
-            <Search size={18} style={{ color: 'var(--text-muted)' }} />
+            <App3DIcon name="search" size={18} />
             <input 
               type="text" 
               placeholder="Search batches..." 
@@ -112,7 +115,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           </div>
           {checkPermission('batches', 'add') && (
             <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0 }}>
-              <Plus size={16} /> New Batch
+              <App3DIcon name="plus" size={16} /> New Batch
             </button>
           )}
         </div>
@@ -120,20 +123,20 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
 
       {batches.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <FolderGit2 size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <App3DIcon name="school" size={50} style={{ marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Batches Configured</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             Create your first batch to start assigning students to courses and scheduling trainers.
           </p>
           {checkPermission('batches', 'add') && (
             <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <Plus size={16} /> Create First Batch
+              <App3DIcon name="plus" size={16} /> Create First Batch
             </button>
           )}
         </div>
       ) : processedBatches.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Search size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <App3DIcon name="search" size={48} style={{ marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Results Found</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             No batches match your search query "{searchQuery}".

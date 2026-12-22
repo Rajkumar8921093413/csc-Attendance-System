@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Mail, Lock, Eye, EyeOff, Fingerprint, BookOpen, MessageCircle } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import cscLogo from '../assets/csc-logo.png';
 
 interface LoginViewProps {
@@ -42,19 +43,19 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoadi
           <div className="login-highlights">
             <div className="login-highlight-item">
               <span className="login-highlight-icon">
-                <Fingerprint size={16} />
+                <App3DIcon name="fingerprint" size={22} />
               </span>
               <span>Biometric &amp; Smart Attendance</span>
             </div>
             <div className="login-highlight-item">
               <span className="login-highlight-icon">
-                <BookOpen size={16} />
+                <App3DIcon name="graduation-cap" size={22} />
               </span>
               <span>Leads, Admissions &amp; Fees Ledger</span>
             </div>
             <div className="login-highlight-item">
               <span className="login-highlight-icon">
-                <MessageCircle size={16} />
+                <App3DIcon name="whatsapp" size={22} />
               </span>
               <span>Automated WhatsApp Notifications</span>
             </div>
@@ -71,7 +72,7 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoadi
             <div className="login-form-group">
               <label className="login-label">Username / Email</label>
               <div className="login-input-wrapper">
-                <Mail className="login-input-icon" />
+                <App3DIcon name="mail" size={17} className="login-input-icon" />
                 <input
                   type="text"
                   placeholder="Enter admin or staff email"
@@ -87,7 +88,7 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoadi
             <div className="login-form-group">
               <label className="login-label">Password</label>
               <div className="login-input-wrapper">
-                <Lock className="login-input-icon" />
+                <App3DIcon name="lock" size={17} className="login-input-icon" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   placeholder="••••••••"

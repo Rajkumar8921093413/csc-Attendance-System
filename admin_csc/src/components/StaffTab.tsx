@@ -1,23 +1,6 @@
 import React, { useState } from 'react';
-import { 
-  Plus, 
-  ArrowLeft, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Calendar, 
-  Award, 
-  Briefcase, 
-  DollarSign, 
-  ShieldAlert, 
-  Clock, 
-  User, 
-  CheckCircle,
-  Edit,
-  Search,
-  ShieldCheck,
-  Key
-} from 'lucide-react';
+import { ArrowLeft, Mail, Phone, MapPin, Calendar, Award, Briefcase, DollarSign, ShieldAlert, Clock, User, CheckCircle, ShieldCheck } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
 import ChangePasswordModal from './ChangePasswordModal';
@@ -156,14 +139,14 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(239, 68, 68, 0.1)', color: 'var(--danger)', borderColor: 'rgba(239, 68, 68, 0.3)', cursor: 'pointer' }}
                   title="Change Staff Password"
                 >
-                  <Key size={14} /> Credentials
+                  <App3DIcon name="key" size={16} /> Credentials
                 </button>
                 <button 
                   className="tab-button" 
                   onClick={() => onEditStaffTrigger(selectedStaff)}
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'rgba(56, 189, 248, 0.1)', color: 'var(--accent-cyan)', borderColor: 'rgba(56, 189, 248, 0.3)', cursor: 'pointer' }}
                 >
-                  <Edit size={14} /> Edit Profile
+                  <App3DIcon name="edit" size={16} /> Edit Profile
                 </button>
               </>
             )}
@@ -455,12 +438,17 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
     <div className="page-transition">
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '16px', marginBottom: '32px' }}>
         <div>
-          <h1 className="page-title">Staff Management</h1>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="manager" size={28} />
+            </span>
+            <span>Staff Management</span>
+          </h1>
           <p className="page-subtitle">Manage system users, instructors, and permission grants.</p>
         </div>
         <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', maxWidth: '100%' }}>
           <div className="search-bar" style={{ margin: 0, flex: '1 1 220px', minWidth: '200px', maxWidth: '100%', backgroundColor: 'var(--bg-input)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
-            <Search size={18} style={{ color: 'var(--text-muted)' }} />
+            <App3DIcon name="search" size={18} />
             <input 
               type="text" 
               placeholder="Search staff..." 
@@ -475,7 +463,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
               onClick={onAddStaffTrigger} 
               style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0, cursor: 'pointer' }}
             >
-              <Plus size={16} /> Add Instructor
+              <App3DIcon name="plus" size={16} /> Add Instructor
             </button>
           )}
         </div>
@@ -498,7 +486,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
         </div>
       ) : processedStaff.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Search size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <App3DIcon name="search" size={48} style={{ marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Results Found</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             No staff members match your search query "{searchQuery}".

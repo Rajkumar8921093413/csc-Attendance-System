@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit2, Trash2, Calendar, Award, Search } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { offerService } from '../services/offerService';
 import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
@@ -119,14 +119,19 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
     <div className="fade-in" style={{ paddingBottom: '40px' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '32px', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 className="page-title">Special Offers</h1>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="discount" size={28} />
+            </span>
+            <span>Special Offers</span>
+          </h1>
           <p className="page-subtitle">Configure seasonal discounts and merit-based fee structures.</p>
         </div>
-        <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
-          <div className="search-bar" style={{ margin: 0, minWidth: '300px', backgroundColor: 'var(--bg-input)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
-            <Search size={18} style={{ color: 'var(--text-muted)' }} />
+        <div style={{ display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="search-bar" style={{ margin: 0, minWidth: '260px', backgroundColor: 'var(--bg-input)', borderRadius: '12px', border: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', padding: '0 16px', height: '44px' }}>
+            <App3DIcon name="search" size={18} />
             <input 
               type="text" 
               placeholder="Search offers..." 
@@ -137,7 +142,7 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
           </div>
           {checkPermission('offers', 'add') && (
             <button className="tab-button active" onClick={() => handleOpenModal()} style={{ display: 'flex', alignItems: 'center', gap: '6px', height: '44px' }}>
-              <Plus size={14} /> Create Offer
+              <App3DIcon name="plus" size={16} /> Create Offer
             </button>
           )}
         </div>
@@ -145,18 +150,18 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
 
       {offers.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Award size={48} style={{ color: 'rgba(255,255,255,0.1)', margin: '0 auto 16px auto' }} />
+          <App3DIcon name="discount" size={50} style={{ margin: '0 auto 16px auto' }} />
           <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Offers Created</h3>
           <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Create your first seasonal or merit-based discount offer.</p>
           {checkPermission('offers', 'add') && (
             <button className="tab-button" onClick={() => handleOpenModal()} style={{ background: 'rgba(168, 85, 247, 0.1)', color: 'var(--accent-purple)' }}>
-              <Plus size={16} /> Create First Offer
+              <App3DIcon name="plus" size={16} /> Create First Offer
             </button>
           )}
         </div>
       ) : filteredOffers.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <Search size={48} style={{ color: 'var(--text-muted)', opacity: 0.3, marginBottom: '16px' }} />
+          <App3DIcon name="search" size={48} style={{ marginBottom: '16px' }} />
           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Results Found</h3>
           <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
             No offers match your search query "{searchQuery}".
@@ -184,7 +189,7 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
                   
                   {offer.is_merit_based ? (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                      <Award size={18} style={{ color: 'var(--accent-purple)' }} />
+                      <App3DIcon name="trophy" size={20} />
                       <span style={{ fontSize: '16px', fontWeight: '700', color: 'var(--accent-purple)' }}>Merit Based Offer</span>
                     </div>
                   ) : (
@@ -198,28 +203,28 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
                 {/* Actions (Top Right alternative or keep at bottom) */}
                 <div style={{ position: 'absolute', bottom: '16px', right: '24px', display: 'flex', gap: '8px' }}>
                   {checkPermission('offers', 'edit') && (
-                    <button onClick={() => handleOpenModal(offer)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px' }}>
-                      <Edit2 size={14} />
+                    <button onClick={() => handleOpenModal(offer)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--text-muted)', cursor: 'pointer', padding: '6px', display: 'flex' }}>
+                      <App3DIcon name="edit" size={15} />
                     </button>
                   )}
                   {checkPermission('offers', 'delete') && (
-                    <button onClick={() => handleDelete(offer.id)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--accent-pink)', cursor: 'pointer', padding: '6px' }}>
-                      <Trash2 size={14} />
+                    <button onClick={() => handleDelete(offer.id)} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '6px', color: 'var(--accent-pink)', cursor: 'pointer', padding: '6px', display: 'flex' }}>
+                      <App3DIcon name="trash" size={15} />
                     </button>
                   )}
                 </div>
 
                 {/* Dates */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '24px', color: 'var(--text-secondary)', fontSize: '13px', opacity: offer.status === 'Inactive' ? 0.5 : 1 }}>
-                  <Calendar size={14} style={{ color: 'var(--primary)' }} />
+                  <App3DIcon name="calendar" size={16} />
                   <span>{new Date(offer.from_date).toLocaleDateString()} - {new Date(offer.to_date).toLocaleDateString()}</span>
                 </div>
                 <div style={{ marginTop: 'auto', display: 'flex', gap: '10px', paddingTop: '16px', borderTop: '1px solid var(--border-glass)' }}>
                   <button className="btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px' }} onClick={() => handleOpenModal(offer)}>
-                    <Edit2 size={14} /> Edit
+                    <App3DIcon name="edit" size={15} /> Edit
                   </button>
                   <button className="btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#ef4444', borderColor: 'rgba(239, 68, 68, 0.2)' }} onClick={() => handleDelete(offer.id)}>
-                    <Trash2 size={14} /> Delete
+                    <App3DIcon name="trash" size={15} /> Delete
                   </button>
                 </div>
               </div>

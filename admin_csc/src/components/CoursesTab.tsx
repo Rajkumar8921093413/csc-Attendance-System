@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Plus, Edit2, Search, LayoutGrid, List as ListIcon, BookOpen, CheckCircle, XCircle } from 'lucide-react';
+import { LayoutGrid, List as ListIcon } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { CourseItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -88,12 +89,17 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
     <div className="page-transition">
       <div className="page-title-section">
         <div>
-          <h1 className="page-title">Course Catalog</h1>
+          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="books" size={28} />
+            </span>
+            <span>Course Catalog</span>
+          </h1>
           <p className="page-subtitle">Configure syllabus, durations, hours and topic structures.</p>
         </div>
         {checkPermission('courses', 'add') && (
           <button className="tab-button active" onClick={onAddCourse} style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Plus size={14} /> Add New Course
+            <App3DIcon name="plus" size={16} /> Add New Course
           </button>
         )}
       </div>
@@ -101,8 +107,8 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       {/* STATS CARDS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '20px', marginBottom: '24px' }}>
         <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)' }}>
-            <BookOpen size={24} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--primary-muted)' }}>
+            <App3DIcon name="books" size={30} />
           </div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Total Courses</div>
@@ -110,8 +116,8 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
           </div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(16, 185, 129, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--success)' }}>
-            <CheckCircle size={24} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--success-badge-bg)' }}>
+            <App3DIcon name="ok" size={30} />
           </div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Active Courses</div>
@@ -119,8 +125,8 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
           </div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ width: '48px', height: '48px', borderRadius: '12px', background: 'rgba(239, 68, 68, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--danger)' }}>
-            <XCircle size={24} />
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--danger-badge-bg)' }}>
+            <App3DIcon name="error" size={30} />
           </div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600', textTransform: 'uppercase' }}>Inactive Courses</div>
@@ -131,7 +137,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
 
       <div className="glass-panel" style={{ padding: '16px', display: 'flex', gap: '12px', marginBottom: '24px', alignItems: 'center' }}>
         <div style={{ position: 'relative', flex: 1, minWidth: '240px' }}>
-          <Search style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', width: '16px', height: '16px' }} />
+          <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
           <input 
             type="text" 
             placeholder="Search courses by name or description..." 
@@ -240,7 +246,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                           onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
                           title="Edit Course"
                         >
-                          <Edit2 size={12} />
+                          <App3DIcon name="edit" size={14} />
                         </button>
                       )}
                     </div>
@@ -328,7 +334,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                             onMouseOver={(e) => (e.currentTarget.style.color = 'var(--primary)')}
                             onMouseOut={(e) => (e.currentTarget.style.color = 'var(--text-secondary)')}
                           >
-                            <Edit2 size={16} />
+                            <App3DIcon name="edit" size={16} />
                           </button>
                         )}
                       </td>

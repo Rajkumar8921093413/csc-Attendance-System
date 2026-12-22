@@ -1,20 +1,15 @@
 import React, { useState, useRef } from 'react';
 import { 
   Send, 
-  MessageCircle, 
-  MessageSquare, 
-  Mail, 
-  BellRing, 
   Users, 
   CheckCircle2, 
   Clock, 
   CalendarDays, 
   AlertTriangle,
   History,
-  Activity,
-  Zap,
-  Globe
+  Activity
 } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'info') => void }> = ({ triggerToast }) => {
@@ -64,14 +59,13 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
     { id: 3, title: 'Maintenance Window', audience: 'All Staff', date: 'Mon, 08:00 AM', status: 'Delivered', channels: ['email'] }
   ];
 
-  const getChannelIcon = (type: string, active: boolean, size = 18, activeColor = 'var(--text-primary)') => {
-    const props = { size, color: active ? activeColor : 'var(--text-muted)' };
+  const getChannelIcon = (type: string, _active: boolean, size = 18) => {
     switch(type) {
-      case 'whatsapp': return <MessageCircle {...props} />;
-      case 'sms': return <MessageSquare {...props} />;
-      case 'email': return <Mail {...props} />;
-      case 'push': return <BellRing {...props} />;
-      default: return <Globe {...props} />;
+      case 'whatsapp': return <App3DIcon name="whatsapp" size={size} />;
+      case 'sms': return <App3DIcon name="phone" size={size} />;
+      case 'email': return <App3DIcon name="mail" size={size} />;
+      case 'push': return <App3DIcon name="bell" size={size} />;
+      default: return <App3DIcon name="megaphone" size={size} />;
     }
   };
 
@@ -81,8 +75,10 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div>
-          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Zap size={28} className="text-gradient" /> 
+          <h2 style={{ fontSize: '24px', fontWeight: '800', margin: '0 0 8px 0', display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="megaphone" size={28} />
+            </span>
             <span className="text-gradient">Broadcast Center</span>
           </h2>
           <p style={{ color: 'var(--text-muted)', margin: 0, fontSize: '15px' }}>
@@ -140,7 +136,7 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
                     transition: 'all 0.2s ease'
                   }}
                 >
-                  {getChannelIcon(key, isActive, 18, 'var(--accent-cyan)')}
+                  {getChannelIcon(key, isActive, 18)}
                   <span style={{ textTransform: 'capitalize' }}>{key}</span>
                 </button>
               ))}
@@ -368,7 +364,7 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
                     <div style={{ display: 'flex', gap: '6px' }}>
                       {item.channels.map(ch => (
                         <div key={ch} style={{ width: '28px', height: '28px', borderRadius: '50%', background: 'var(--bg-card)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-                          {getChannelIcon(ch, true, 14, 'var(--primary)')}
+                          {getChannelIcon(ch, true, 16)}
                         </div>
                       ))}
                     </div>

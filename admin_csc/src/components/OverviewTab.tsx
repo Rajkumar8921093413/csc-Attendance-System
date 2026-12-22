@@ -1,16 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  Users, 
-  Layers, 
-  IndianRupee, 
-  TrendingUp, 
-  TrendingDown,
-  Calendar,
-  Clock,
-  AlertCircle,
-  Wallet,
-  CheckCircle2
-} from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { InstituteProfile } from '../types';
 
 interface OverviewTabProps {
@@ -60,7 +49,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
   if (accessDenied) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '500px', gap: '16px' }}>
-        <AlertCircle size={48} color="var(--danger)" />
+        <App3DIcon name="error" size={48} />
         <h2 style={{ color: 'var(--text-primary)' }}>Access Denied</h2>
         <p style={{ color: 'var(--text-secondary)' }}>You do not have permission to view the analytics dashboard.</p>
       </div>
@@ -89,28 +78,28 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       {/* QUICK STATS */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginBottom: '32px' }}>
         <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', padding: '12px', borderRadius: '12px' }}><Users size={24} /></div>
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--primary-muted)' }}><App3DIcon name="conference-call" size={36} /></div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE STUDENTS</div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{quick_stats.active_students}</div>
           </div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', padding: '12px', borderRadius: '12px' }}><Layers size={24} /></div>
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--success-badge-bg)' }}><App3DIcon name="school" size={36} /></div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>ACTIVE BATCHES</div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{quick_stats.active_batches}</div>
           </div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', padding: '12px', borderRadius: '12px' }}><TrendingUp size={24} /></div>
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--success-badge-bg)' }}><App3DIcon name="money-bag" size={36} /></div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>THIS WEEK INCOME</div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(current_week.income)}</div>
           </div>
         </div>
         <div className="glass-panel" style={{ padding: '20px', borderRadius: '16px', display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)', padding: '12px', borderRadius: '12px' }}><TrendingDown size={24} /></div>
+          <div className="royal-icon-badge royal-icon-badge-lg" style={{ background: 'var(--danger-badge-bg)' }}><App3DIcon name="receipt" size={36} /></div>
           <div>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: 600 }}>THIS WEEK EXPENSE</div>
             <div style={{ fontSize: '24px', fontWeight: 800, color: 'var(--text-primary)' }}>{formatCurrency(current_week.expenses)}</div>
@@ -119,8 +108,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       </div>
 
       {/* TODAY OVERVIEW */}
-      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Clock size={20} color="var(--accent-cyan)" /> Today's Overview
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--info-badge-bg)' }}>
+          <App3DIcon name="clock" size={24} />
+        </span>
+        Today's Overview
       </h2>
       <div className="overview-grid-2" style={{ marginBottom: '40px' }}>
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
@@ -141,15 +133,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Today's Financials</h3>
           <div className="overview-flex" style={{ marginBottom: '24px' }}>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><Wallet size={16} color="var(--primary)" /> Generated Revenue</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="wallet" size={18} /> Generated Revenue</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(today.revenue?.total || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><CheckCircle2 size={16} color="var(--success)" /> Total Collected</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="ok" size={18} /> Total Collected</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(today.revenue?.collected || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><AlertCircle size={16} color="var(--accent-pink)" /> Pending Dues</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="error" size={18} /> Pending Dues</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--accent-pink)' }}>{formatCurrency(today.revenue?.pending || 0)}</div>
             </div>
           </div>
@@ -202,8 +194,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       </div>
 
       {/* CURRENT WEEK */}
-      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Calendar size={20} color="var(--primary)" /> Current Week Overview
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+          <App3DIcon name="calendar" size={24} />
+        </span>
+        Current Week Overview
       </h2>
       <div className="overview-grid-2" style={{ marginBottom: '40px' }}>
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
@@ -221,15 +216,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Weekly Financials</h3>
           <div className="overview-flex" style={{ marginBottom: '24px' }}>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><Wallet size={16} color="var(--primary)" /> Generated Revenue</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="wallet" size={18} /> Generated Revenue</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(current_week.revenue?.total || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><CheckCircle2 size={16} color="var(--success)" /> Total Collected</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="ok" size={18} /> Total Collected</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(current_week.revenue?.collected || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><AlertCircle size={16} color="var(--accent-pink)" /> Pending Dues</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="error" size={18} /> Pending Dues</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--accent-pink)' }}>{formatCurrency(current_week.revenue?.pending || 0)}</div>
             </div>
           </div>
@@ -282,8 +277,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       </div>
 
       {/* CURRENT MONTH */}
-      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Calendar size={20} color="var(--primary)" /> Current Month Overview
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+          <App3DIcon name="calendar" size={24} />
+        </span>
+        Current Month Overview
       </h2>
       <div className="overview-grid-2" style={{ marginBottom: '40px' }}>
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
@@ -301,15 +299,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Monthly Financials</h3>
           <div className="overview-flex" style={{ marginBottom: '24px' }}>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><Wallet size={16} color="var(--primary)" /> Generated Revenue</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="wallet" size={18} /> Generated Revenue</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(current_month.revenue?.total || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><CheckCircle2 size={16} color="var(--success)" /> Total Collected</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="ok" size={18} /> Total Collected</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(current_month.revenue?.collected || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><AlertCircle size={16} color="var(--accent-pink)" /> Pending Dues</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="error" size={18} /> Pending Dues</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--accent-pink)' }}>{formatCurrency(current_month.revenue?.pending || 0)}</div>
             </div>
           </div>
@@ -362,8 +360,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       </div>
 
       {/* CURRENT YEAR */}
-      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Calendar size={20} color="var(--accent-purple)" /> Current Year Overview
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'rgba(168, 85, 247, 0.14)' }}>
+          <App3DIcon name="combo-chart" size={24} />
+        </span>
+        Current Year Overview
       </h2>
       <div className="overview-grid-2" style={{ marginBottom: '40px' }}>
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
@@ -381,15 +382,15 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Yearly Financials</h3>
           <div className="overview-flex" style={{ marginBottom: '24px' }}>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><Wallet size={16} color="var(--primary)" /> Generated Revenue</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="wallet" size={18} /> Generated Revenue</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--primary)' }}>{formatCurrency(current_year.revenue?.total || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><CheckCircle2 size={16} color="var(--success)" /> Total Collected</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="ok" size={18} /> Total Collected</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--success)' }}>{formatCurrency(current_year.revenue?.collected || 0)}</div>
             </div>
             <div style={{ flex: 1, padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><AlertCircle size={16} color="var(--accent-pink)" /> Pending Dues</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="error" size={18} /> Pending Dues</div>
               <div style={{ fontSize: '26px', fontWeight: 700, color: 'var(--accent-pink)' }}>{formatCurrency(current_year.revenue?.pending || 0)}</div>
             </div>
           </div>
@@ -442,21 +443,24 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       </div>
 
       {/* OVERALL LIFETIME */}
-      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <IndianRupee size={20} color="var(--secondary)" /> Overall Lifetime Financials
+      <h2 style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+          <App3DIcon name="money-bag" size={24} />
+        </span>
+        Overall Lifetime Financials
       </h2>
       <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px', marginBottom: '40px' }}>
         <div className="overview-flex" style={{ marginBottom: '24px' }}>
           <div style={{ flex: 1, padding: '16px', background: 'rgba(56, 189, 248, 0.05)', border: '1px solid rgba(56, 189, 248, 0.2)', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><Wallet size={16} color="var(--primary)" /> Total Revenue</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="wallet" size={18} /> Total Revenue</div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--primary)' }}>{formatCurrency(overall.revenue?.total || 0)}</div>
           </div>
           <div style={{ flex: 1, padding: '16px', background: 'rgba(16, 185, 129, 0.05)', border: '1px solid rgba(16, 185, 129, 0.2)', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><CheckCircle2 size={16} color="var(--success)" /> Total Collected</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="ok" size={18} /> Total Collected</div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--success)' }}>{formatCurrency(overall.revenue?.collected || 0)}</div>
           </div>
           <div style={{ flex: 1, padding: '16px', background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.2)', borderRadius: '12px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><AlertCircle size={16} color="var(--accent-pink)" /> Total Pending</div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px', color: 'var(--text-muted)', marginBottom: '8px' }}><App3DIcon name="error" size={18} /> Total Pending</div>
             <div style={{ fontSize: '28px', fontWeight: 800, color: 'var(--accent-pink)' }}>{formatCurrency(overall.revenue?.pending || 0)}</div>
           </div>
         </div>
@@ -502,7 +506,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
       <div className="overview-grid-half">
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Clock size={18} color="var(--accent-cyan)" /> Recent Admissions
+            <App3DIcon name="clock" size={20} /> Recent Admissions
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {recent_admissions.length > 0 ? recent_admissions.map((adm: any, idx: number) => (
@@ -521,7 +525,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({ triggerToast }) => {
 
         <div className="glass-panel" style={{ padding: '24px', borderRadius: '16px' }}>
           <h3 style={{ fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <AlertCircle size={18} color="var(--accent-pink)" /> Top Pending Dues
+            <App3DIcon name="error" size={20} /> Top Pending Dues
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {top_defaulters.length > 0 ? top_defaulters.map((def: any, idx: number) => (

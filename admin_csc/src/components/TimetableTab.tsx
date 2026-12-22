@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { Filter, MapPin, UserSquare2, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from 'lucide-react';
+import { Filter, MapPin, UserSquare2, ChevronLeft, ChevronRight } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import { batchService } from '../services/batchService';
 import { staffService } from '../services/staffService';
 
@@ -249,7 +250,12 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
       {/* Header & Filters */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '24px' }}>
         <div>
-          <h2 className="page-title">Weekly Timetable</h2>
+          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="calendar" size={28} />
+            </span>
+            <span>Weekly Timetable</span>
+          </h2>
           <p className="page-subtitle">Real-time schedule of all active batches.</p>
         </div>
 
@@ -260,7 +266,7 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
               <ChevronLeft size={16} />
             </button>
             <div style={{ display: 'flex', alignItems: 'center', padding: '0 12px', gap: '8px', cursor: 'pointer', position: 'relative' }}>
-              <CalendarIcon size={16} className="text-primary" />
+              <App3DIcon name="calendar" size={17} />
               <span style={{ fontSize: '13px', fontWeight: '600', color: 'var(--text-primary)', whiteSpace: 'nowrap' }}>
                 {weekDaysInfo[0].dateStr} - {weekDaysInfo[6].dateStr}
               </span>

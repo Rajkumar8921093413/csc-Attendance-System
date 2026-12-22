@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { Shield, Plus, Save, Trash2, Edit } from 'lucide-react';
+import { Save } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 
 interface Permission {
   id?: number;
@@ -174,9 +175,14 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
       {!isEditing ? (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '18px' }}>Roles & Permissions</h3>
+            <h3 style={{ margin: 0, color: 'var(--text-primary)', fontSize: '18px', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+                <App3DIcon name="shield" size={22} />
+              </span>
+              <span>Roles &amp; Permissions</span>
+            </h3>
             <button className="btn-primary" onClick={handleAddNew} style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px 16px', borderRadius: '8px' }}>
-              <Plus size={16} /> Create Role
+              <App3DIcon name="plus" size={16} /> Create Role
             </button>
           </div>
           <div className="glass-panel" style={{ padding: '0', overflow: 'hidden' }}>
@@ -194,7 +200,7 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
                   <tr key={role.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                     <td style={{ padding: '16px', color: 'var(--text-primary)', fontWeight: '600' }}>
                       {role.role_name}
-                      {role.role_name === 'Super Admin' && <Shield size={14} style={{ display: 'inline', marginLeft: '8px', color: 'var(--warning)' }} />}
+                      {role.role_name === 'Super Admin' && <App3DIcon name="shield" size={15} style={{ marginLeft: '8px' }} />}
                     </td>
                     <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>
                       {role.permissions.length} modules
@@ -203,16 +209,16 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
                       <button 
                         onClick={() => handleEdit(role)}
                         disabled={role.role_name === 'Super Admin'}
-                        style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', border: 'none', padding: '8px', borderRadius: '8px', cursor: role.role_name === 'Super Admin' ? 'not-allowed' : 'pointer', opacity: role.role_name === 'Super Admin' ? 0.5 : 1 }}
+                        style={{ background: 'rgba(56, 189, 248, 0.1)', color: 'var(--primary)', border: 'none', padding: '8px', borderRadius: '8px', cursor: role.role_name === 'Super Admin' ? 'not-allowed' : 'pointer', opacity: role.role_name === 'Super Admin' ? 0.5 : 1, display: 'inline-flex' }}
                       >
-                        <Edit size={16} />
+                        <App3DIcon name="edit" size={16} />
                       </button>
                       <button 
                         onClick={() => handleDelete(role)}
                         disabled={role.role_name === 'Super Admin' || role.role_name === 'Admin'}
-                        style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)', border: 'none', padding: '8px', borderRadius: '8px', cursor: (role.role_name === 'Super Admin' || role.role_name === 'Admin') ? 'not-allowed' : 'pointer', opacity: (role.role_name === 'Super Admin' || role.role_name === 'Admin') ? 0.5 : 1 }}
+                        style={{ background: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)', border: 'none', padding: '8px', borderRadius: '8px', cursor: (role.role_name === 'Super Admin' || role.role_name === 'Admin') ? 'not-allowed' : 'pointer', opacity: (role.role_name === 'Super Admin' || role.role_name === 'Admin') ? 0.5 : 1, display: 'inline-flex' }}
                       >
-                        <Trash2 size={16} />
+                        <App3DIcon name="trash" size={16} />
                       </button>
                     </td>
                   </tr>

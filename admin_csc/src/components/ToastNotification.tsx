@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, AlertCircle, Info } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { ToastConfig } from '../types';
 
 interface ToastNotificationProps {
@@ -16,16 +16,17 @@ const ToastNotification: React.FC<ToastNotificationProps> = ({ toast }) => {
       ? 'toast-warning'
       : 'toast-info';
 
+  const iconName =
+    toast.type === 'success'
+      ? 'ok'
+      : toast.type === 'warning'
+      ? 'error'
+      : 'info';
+
   return (
     <div className={`toast ${variantClass}`} role="status" aria-live="polite">
-      <span className="toast-icon-badge">
-        {toast.type === 'success' ? (
-          <CheckCircle2 size={16} />
-        ) : toast.type === 'warning' ? (
-          <AlertCircle size={16} />
-        ) : (
-          <Info size={16} />
-        )}
+      <span className="toast-icon-badge" style={{ background: 'transparent' }}>
+        <App3DIcon name={iconName} size={20} />
       </span>
       <span className="toast-msg">{toast.message}</span>
       <span key={`${toast.type}-${toast.message}`} className="toast-progress" />

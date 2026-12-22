@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Fingerprint, Sun, Moon, Bell, Sparkles, Palette, Check } from 'lucide-react';
+import { Sun, Moon, Check } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { User } from '../types';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 
@@ -93,7 +94,7 @@ const Header: React.FC<HeaderProps> = ({
   return (
     <header className="header">
       <div className="header-search">
-        <Search className="header-search-icon" />
+        <App3DIcon name="search" size={17} className="header-search-icon" />
         <input 
           ref={searchInputRef}
           type="text" 
@@ -116,7 +117,7 @@ const Header: React.FC<HeaderProps> = ({
             }}
             style={{ cursor: 'pointer' }}
           >
-            <Fingerprint size={14} className={biometricActive ? 'pulse-indicator' : ''} />
+            <App3DIcon name="fingerprint" size={18} className={biometricActive ? 'pulse-indicator' : ''} />
             <span>Biometric: {biometricActive ? 'Online' : 'Offline'}</span>
             <span className={`status-dot ${biometricActive ? 'active' : ''}`}></span>
           </div>
@@ -129,7 +130,7 @@ const Header: React.FC<HeaderProps> = ({
             }}
             style={{ cursor: 'pointer' }}
           >
-            <Sparkles size={14} className={geminiAiActive ? 'pulse-indicator' : ''} />
+            <App3DIcon name="ai" size={18} className={geminiAiActive ? 'pulse-indicator' : ''} />
             <span>Gemini: {geminiAiActive ? 'Online' : 'Offline'}</span>
             <span className={`status-dot ${geminiAiActive ? 'active' : ''}`}></span>
           </div>
@@ -148,7 +149,7 @@ const Header: React.FC<HeaderProps> = ({
               color: isThemeOpen ? 'var(--primary)' : undefined,
             }}
           >
-            <Palette size={17} />
+            <App3DIcon name="paint-palette" size={21} />
             <span
               style={{
                 position: 'absolute',
@@ -170,7 +171,7 @@ const Header: React.FC<HeaderProps> = ({
             title={theme === 'dark' ? 'Switch to Bright Day Mode' : 'Switch to Luminous Night Mode'}
             aria-label="Toggle Day / Night Mode"
           >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+            <App3DIcon name={theme === 'dark' ? 'sun' : 'crescent-moon'} size={21} />
           </button>
 
           {isThemeOpen && (
@@ -301,7 +302,7 @@ const Header: React.FC<HeaderProps> = ({
 
         {/* Notifications Alert Bell */}
         <button className="icon-button" onClick={() => triggerToast('Check alerts logs in Broadcast module.', 'info')}>
-          <Bell size={18} />
+          <App3DIcon name="bell" size={21} />
           <span className="badge-dot"></span>
         </button>
 

@@ -1,26 +1,10 @@
 import React, { useState } from 'react';
-import { 
-  LayoutDashboard, 
-  Users, 
-  UserSquare2, 
-  BookOpen, 
-  Layers, 
-  FolderGit2, 
-  Calendar, 
-  IndianRupee, 
-  TrendingUp, 
-  Bell, 
-  Settings, 
-  User as UserIcon, 
-  LogOut,
-  Tag,
+import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Receipt,
-  School,
-  PhoneIncoming
 } from 'lucide-react';
+import App3DIcon from './App3DIcon';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
 
@@ -89,7 +73,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('dashboard')}
           >
             <div className="menu-item-left">
-              <LayoutDashboard className="menu-item-icon" />
+              <App3DIcon name="control-panel" size={22} className="menu-item-icon" />
               <span>Overview</span>
             </div>
           </div>
@@ -104,7 +88,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('student_leads')}
           >
             <div className="menu-item-left">
-              <School className="menu-item-icon" />
+              <App3DIcon name="graduation-cap" size={22} className="menu-item-icon" />
               <span>School Leads</span>
             </div>
             {leadsCount > 0 && (
@@ -119,7 +103,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('direct_enquiries')}
           >
             <div className="menu-item-left">
-              <PhoneIncoming className="menu-item-icon" />
+              <App3DIcon name="phone" size={22} className="menu-item-icon" />
               <span>Direct Enquiries</span>
             </div>
             {directEnquiriesCount > 0 && (
@@ -134,7 +118,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('students')}
           >
             <div className="menu-item-left">
-              <Users className="menu-item-icon" />
+              <App3DIcon name="conference-call" size={22} className="menu-item-icon" />
               <span>Students Directory</span>
             </div>
             <span className="menu-badge">{studentsCount}</span>
@@ -147,7 +131,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('attendance')}
           >
             <div className="menu-item-left">
-              <Calendar className="menu-item-icon" />
+              <App3DIcon name="fingerprint" size={22} className="menu-item-icon" />
               <span>Attendance Logs</span>
             </div>
           </div>
@@ -161,7 +145,7 @@ const Sidebar: React.FC<SidebarProps> = ({
               style={{ justifyContent: 'space-between' }}
             >
               <div className="menu-item-left">
-                <UserSquare2 className="menu-item-icon" />
+                <App3DIcon name="manager" size={22} className="menu-item-icon" />
                 <span>Staff Management</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -179,7 +163,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     style={{ padding: '8px 12px', minHeight: '36px' }}
                   >
                     <div className="menu-item-left">
-                      <Users className="menu-item-icon" style={{ width: '16px', height: '16px' }} />
+                      <App3DIcon name="group" size={19} className="menu-item-icon" />
                       <span style={{ fontSize: '13px' }}>Staff List</span>
                     </div>
                   </div>
@@ -192,7 +176,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                     style={{ padding: '8px 12px', minHeight: '36px' }}
                   >
                     <div className="menu-item-left">
-                      <Calendar className="menu-item-icon" style={{ width: '16px', height: '16px' }} />
+                      <App3DIcon name="checkmark" size={19} className="menu-item-icon" />
                       <span style={{ fontSize: '13px' }}>Staff Attendance</span>
                     </div>
                   </div>
@@ -208,7 +192,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('courses')}
           >
             <div className="menu-item-left">
-              <BookOpen className="menu-item-icon" />
+              <App3DIcon name="books" size={22} className="menu-item-icon" />
               <span>Course Catalog</span>
             </div>
           </div>
@@ -220,7 +204,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('packages')}
           >
             <div className="menu-item-left">
-              <Layers className="menu-item-icon" />
+              <App3DIcon name="layers" size={22} className="menu-item-icon" />
               <span>Packages Details</span>
             </div>
           </div>
@@ -232,7 +216,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('offers')}
           >
             <div className="menu-item-left">
-              <Tag className="menu-item-icon" />
+              <App3DIcon name="discount" size={22} className="menu-item-icon" />
               <span>Offers</span>
             </div>
           </div>
@@ -244,7 +228,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('batches')}
           >
             <div className="menu-item-left">
-              <FolderGit2 className="menu-item-icon" />
+              <App3DIcon name="school" size={22} className="menu-item-icon" />
               <span>Batches Setup</span>
             </div>
           </div>
@@ -258,7 +242,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('timetable')}
           >
             <div className="menu-item-left">
-              <Calendar className="menu-item-icon" />
+              <App3DIcon name="calendar" size={22} className="menu-item-icon" />
               <span>Timetable Schedules</span>
             </div>
           </div>
@@ -270,7 +254,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('fees')}
           >
             <div className="menu-item-left">
-              <IndianRupee className="menu-item-icon" />
+              <App3DIcon name="money-bag" size={22} className="menu-item-icon" />
               <span>Fees Ledger</span>
             </div>
           </div>
@@ -282,7 +266,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('expenses')}
           >
             <div className="menu-item-left">
-              <Receipt className="menu-item-icon" />
+              <App3DIcon name="receipt" size={22} className="menu-item-icon" />
               <span>Expenses Tracking</span>
             </div>
           </div>
@@ -295,7 +279,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('reports')}
           >
             <div className="menu-item-left">
-              <TrendingUp className="menu-item-icon" />
+              <App3DIcon name="combo-chart" size={22} className="menu-item-icon" />
               <span>Full Reports</span>
             </div>
           </div>
@@ -307,7 +291,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('notifications')}
           >
             <div className="menu-item-left">
-              <Bell className="menu-item-icon" />
+              <App3DIcon name="megaphone" size={22} className="menu-item-icon" />
               <span>Broadcast Alerts</span>
             </div>
           </div>
@@ -320,7 +304,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('settings')}
           >
             <div className="menu-item-left">
-              <Settings className="menu-item-icon" />
+              <App3DIcon name="gear" size={22} className="menu-item-icon" />
               <span>Settings Hub</span>
             </div>
           </div>
@@ -331,7 +315,7 @@ const Sidebar: React.FC<SidebarProps> = ({
             onClick={() => setActiveTab('profile')}
           >
             <div className="menu-item-left">
-              <UserIcon className="menu-item-icon" />
+              <App3DIcon name="user-male-circle" size={22} className="menu-item-icon" />
               <span>User Profile</span>
             </div>
           </div>
@@ -341,7 +325,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-footer">
         <div className="menu-item" onClick={onLogout}>
           <div className="menu-item-left">
-            <LogOut className="menu-item-icon" />
+            <App3DIcon name="shutdown" size={22} className="menu-item-icon" />
             <span>Sign Out</span>
           </div>
         </div>
