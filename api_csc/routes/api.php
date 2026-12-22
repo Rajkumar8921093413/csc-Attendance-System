@@ -13,8 +13,9 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\RoleController;
 use Illuminate\Support\Facades\Route;
 
-// Public Auth & Webhooks
+// Public Auth, Branding & Webhooks
 Route::post('/login', [AuthController::class, 'login']);
+Route::get('/public/branding', [\App\Http\Controllers\SettingController::class, 'getProfile']);
 Route::get('/whatsapp/webhook', [\App\Http\Controllers\WhatsAppController::class, 'verifyWebhook']);
 Route::post('/whatsapp/webhook', [\App\Http\Controllers\WhatsAppController::class, 'receiveWebhook']);
 
@@ -26,9 +27,12 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/me', [AuthController::class, 'me']);
     Route::put('/me/credentials', [AuthController::class, 'updateCredentials']);
 
-    // Analytics Dashboard
+    // Analytics Dashboard & Birthdays
     Route::get('/analytics', [AnalyticsController::class, 'index'])->middleware('check.permission:analytics,view');
     Route::get('/overview-dashboard', [AnalyticsController::class, 'overviewDashboard'])->middleware('check.permission:dashboard,view');
+    Route::get('/birthdays/today', [AnalyticsController::class, 'todayBirthdays']);
+    Route::post('/birthdays/send-whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'sendBirthdayWish']);
+    Route::post('/birthdays/send-all-whatsapp', [\App\Http\Controllers\WhatsAppController::class, 'sendAllBirthdays']);
 
     // Attendance
     Route::prefix('attendance')->middleware('check.permission:attendance,view')->group(function() {

@@ -3,6 +3,7 @@ import { RotateCcw } from 'lucide-react';
 import App3DIcon, { type Icon3DName } from './App3DIcon';
 import {
   getDirectEnquiries,
+  getDirectEnquiry,
   getDirectEnquiryMeta,
   updateDirectEnquiry,
   deleteDirectEnquiry,
@@ -29,6 +30,10 @@ interface DirectEnquiriesTabProps {
   packages: PackageItem[];
   triggerToast: (msg: string, type?: 'success' | 'info' | 'error') => void;
   checkPermission: (module: string, action: 'view' | 'add' | 'edit' | 'delete') => boolean;
+  initialViewEnquiryId?: number | null;
+  onClearInitialViewEnquiry?: () => void;
+  instituteName?: string;
+  onRefreshBirthdays?: () => Promise<void> | void;
 }
 
 const getStatusStyle = (status: string) => {
@@ -67,6 +72,10 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
   packages,
   triggerToast,
   checkPermission,
+  initialViewEnquiryId,
+  onClearInitialViewEnquiry,
+  instituteName,
+  onRefreshBirthdays,
 }) => {
   const [enquiries, setEnquiries] = useState<DirectEnquiry[]>([]);
   const [stats, setStats] = useState<DirectEnquiryStats>({
@@ -109,6 +118,31 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
   const tableCardRef = useRef<HTMLDivElement | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
+
+  useEffect(() => {
+    if (!initialViewEnquiryId) return;
+    let active = true;
+    getDirectEnquiry(initialViewEnquiryId)
+      .then((res) => {
+        if (active && res?.enquiry) {
+          setViewingEnquiry(res.enquiry);
+          setIsViewOpen(true);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          triggerToast('Unable to load enquiry profile details.', 'info');
+        }
+      })
+      .finally(() => {
+        if (active && onClearInitialViewEnquiry) {
+          onClearInitialViewEnquiry();
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialViewEnquiryId, onClearInitialViewEnquiry, triggerToast]);
 
   // Debounce search
   useEffect(() => {
@@ -1054,6 +1088,9 @@ const DirectEnquiriesTab: React.FC<DirectEnquiriesTabProps> = ({
         onConvertToAdmission={onConvertToAdmission}
         onSendWhatsApp={checkPermission('students', 'edit') ? handleSendWhatsApp : undefined}
         isSendingWhatsApp={Boolean(viewingEnquiry && sendingWaId === viewingEnquiry.id)}
+        instituteName={instituteName}
+        onNotify={(msg, type) => triggerToast(msg, type || 'info')}
+        onRefreshBirthdays={onRefreshBirthdays}
       />
 
       <DirectEnquiryImportModal

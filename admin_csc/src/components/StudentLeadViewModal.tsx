@@ -1,8 +1,11 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { X, School, User, Phone, Users, GraduationCap, Edit3, FileText, CheckCircle } from 'lucide-react';
 import type { StudentLead } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import App3DIcon from './App3DIcon';
+import { buildBirthdayWhatsAppUrl, isBirthdayToday } from '../utils/whatsappDirect';
+import { sendBirthdayWhatsApp } from '../services/whatsappService';
 
 interface StudentLeadViewModalProps {
   isOpen: boolean;
@@ -10,6 +13,9 @@ interface StudentLeadViewModalProps {
   lead: StudentLead | null;
   onEdit: (lead: StudentLead) => void;
   onConvertToAdmission: (lead: StudentLead) => void;
+  instituteName?: string;
+  onNotify?: (message: string, type?: 'success' | 'info') => void;
+  onRefreshBirthdays?: () => Promise<void> | void;
 }
 
 const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
@@ -18,10 +24,37 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
   lead,
   onEdit,
   onConvertToAdmission,
+  instituteName,
+  onNotify,
+  onRefreshBirthdays,
 }) => {
+  const [sendingBdayWa, setSendingBdayWa] = useState(false);
+  const [bdayWished, setBdayWished] = useState(false);
   useEscapeKey(isOpen && !!lead, onClose);
 
+  useEffect(() => {
+    setBdayWished(false);
+  }, [lead?.id]);
+
   if (!isOpen || !lead) return null;
+
+  const handleAutoBirthdayWish = async () => {
+    if (sendingBdayWa) return;
+    setSendingBdayWa(true);
+    try {
+      const res = await sendBirthdayWhatsApp('school_lead', lead.id);
+      onNotify?.(
+        res.message || `Birthday wish sent to ${lead.name}!`,
+        res.whatsapp?.status === 'already_sent' ? 'info' : 'success'
+      );
+      setBdayWished(true);
+      await onRefreshBirthdays?.();
+    } catch (err: any) {
+      onNotify?.(err?.message || 'Failed to send birthday wish.', 'info');
+    } finally {
+      setSendingBdayWa(false);
+    }
+  };
 
   const isAdmitted = lead.lead_status === 'Admitted';
   const siblings = lead.siblings || [];
@@ -249,6 +282,63 @@ const StudentLeadViewModal: React.FC<StudentLeadViewModalProps> = ({
             Close
           </button>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {isBirthdayToday(lead.dob) && (lead.student_mobile_number || lead.father_guardian_mobile) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const phone = lead.student_mobile_number || lead.father_guardian_mobile || '';
+                    const waUrl = buildBirthdayWhatsAppUrl(lead.name, phone, instituteName);
+                    if (waUrl) window.open(waUrl, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="btn-secondary"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <App3DIcon name="whatsapp" size={16} /> Manual WhatsApp
+                </button>
+                {bdayWished ? (
+                  <span
+                    title="Already wished via Auto WhatsApp today"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      background: 'var(--success-badge-bg)',
+                      border: '1px solid var(--success-badge-border)',
+                      color: 'var(--success)',
+                    }}
+                  >
+                    Wished ✓
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={sendingBdayWa}
+                    onClick={handleAutoBirthdayWish}
+                    className="btn-secondary"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      borderColor: 'rgba(16, 185, 129, 0.5)',
+                      background: 'linear-gradient(135deg, #10b981, #059669)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {sendingBdayWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={16} />}
+                    {sendingBdayWa ? 'Sending...' : 'Auto Send Wish'}
+                  </button>
+                )}
+              </>
+            )}
             <button
               type="button"
               onClick={() => {

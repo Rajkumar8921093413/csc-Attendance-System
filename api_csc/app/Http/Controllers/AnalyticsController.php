@@ -901,4 +901,210 @@ class AnalyticsController extends Controller
             ],
         ]);
     }
+
+    public function todayBirthdays()
+    {
+        $birthdays = $this->getTodayBirthdaysList();
+
+        return response()->json([
+            'date' => Carbon::today()->toDateString(),
+            'count' => count($birthdays),
+            'birthdays' => $birthdays,
+        ]);
+    }
+
+    public function getTodayBirthdaysList(): array
+    {
+        $today = Carbon::today();
+        $month = (int) $today->month;
+        $day = (int) $today->day;
+        $year = (int) $today->year;
+
+        $normalizeKey = function (?string $name, ?string $phone): string {
+            $cleanName = strtolower(preg_replace('/\s+/', ' ', trim((string) $name)));
+            $digits = preg_replace('/\D+/', '', (string) $phone);
+            $last10 = strlen($digits) > 10 ? substr($digits, -10) : $digits;
+            return $cleanName . '|' . $last10;
+        };
+
+        $birthdays = [];
+        $studentKeys = [];
+
+        // 1. Enrolled Students
+        try {
+            if (Schema::hasTable('students') && Schema::hasColumn('students', 'dob')) {
+                $students = DB::table('students')
+                    ->whereNotNull('dob')
+                    ->whereMonth('dob', $month)
+                    ->whereDay('dob', $day)
+                    ->get([
+                        'id',
+                        'first_name',
+                        'last_name',
+                        'enrollment_no',
+                        'student_code',
+                        'mobile',
+                        'father_mobile',
+                        'guardian_mobile',
+                        'dob',
+                        'status',
+                    ]);
+
+                foreach ($students as $stu) {
+                    $name = trim(($stu->first_name ?? '') . ' ' . ($stu->last_name ?? ''));
+                    if ($name === '') {
+                        $name = 'Student #' . $stu->id;
+                    }
+                    $phone = $stu->mobile ?: ($stu->father_mobile ?: $stu->guardian_mobile);
+                    $code = $stu->enrollment_no ?: ($stu->student_code ?: ('STU-' . $stu->id));
+                    $ageTurning = null;
+                    try {
+                        $ageTurning = max(0, $year - Carbon::parse($stu->dob)->year);
+                    } catch (\Throwable $e) {
+                        $ageTurning = null;
+                    }
+
+                    $studentKeys[$normalizeKey($name, $phone)] = true;
+                    $birthdays[] = [
+                        'type' => 'student',
+                        'id' => (int) $stu->id,
+                        'name' => $name,
+                        'code' => (string) $code,
+                        'phone' => $phone ? (string) $phone : null,
+                        'dob' => Carbon::parse($stu->dob)->toDateString(),
+                        'age_turning' => $ageTurning,
+                        'status' => $stu->status ? (string) $stu->status : 'Active',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        // 2. School Leads
+        try {
+            if (Schema::hasTable('student_leads') && Schema::hasColumn('student_leads', 'dob')) {
+                $leads = DB::table('student_leads')
+                    ->whereNotNull('dob')
+                    ->whereMonth('dob', $month)
+                    ->whereDay('dob', $day)
+                    ->get([
+                        'id',
+                        'name',
+                        'admit_card_number',
+                        'student_mobile_number',
+                        'father_guardian_mobile',
+                        'dob',
+                        'lead_status',
+                        'converted_student_id',
+                    ]);
+
+                foreach ($leads as $lead) {
+                    $name = trim((string) ($lead->name ?? ''));
+                    $phone = $lead->student_mobile_number ?: $lead->father_guardian_mobile;
+                    if (!empty($lead->converted_student_id) || isset($studentKeys[$normalizeKey($name, $phone)])) {
+                        continue;
+                    }
+                    $ageTurning = null;
+                    try {
+                        $ageTurning = max(0, $year - Carbon::parse($lead->dob)->year);
+                    } catch (\Throwable $e) {
+                        $ageTurning = null;
+                    }
+
+                    $birthdays[] = [
+                        'type' => 'school_lead',
+                        'id' => (int) $lead->id,
+                        'name' => $name !== '' ? $name : ('Lead #' . $lead->id),
+                        'code' => $lead->admit_card_number ? (string) $lead->admit_card_number : ('LEAD-' . $lead->id),
+                        'phone' => $phone ? (string) $phone : null,
+                        'dob' => Carbon::parse($lead->dob)->toDateString(),
+                        'age_turning' => $ageTurning,
+                        'status' => $lead->lead_status ? (string) $lead->lead_status : 'New',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        // 3. Direct Enquiries
+        try {
+            if (Schema::hasTable('direct_enquiries') && Schema::hasColumn('direct_enquiries', 'dob')) {
+                $enquiries = DB::table('direct_enquiries')
+                    ->whereNotNull('dob')
+                    ->whereMonth('dob', $month)
+                    ->whereDay('dob', $day)
+                    ->get([
+                        'id',
+                        'name',
+                        'enquiry_code',
+                        'mobile',
+                        'father_guardian_mobile',
+                        'dob',
+                        'lead_status',
+                        'converted_student_id',
+                    ]);
+
+                foreach ($enquiries as $enq) {
+                    $name = trim((string) ($enq->name ?? ''));
+                    $phone = $enq->mobile ?: $enq->father_guardian_mobile;
+                    if (!empty($enq->converted_student_id) || isset($studentKeys[$normalizeKey($name, $phone)])) {
+                        continue;
+                    }
+                    $ageTurning = null;
+                    try {
+                        $ageTurning = max(0, $year - Carbon::parse($enq->dob)->year);
+                    } catch (\Throwable $e) {
+                        $ageTurning = null;
+                    }
+
+                    $birthdays[] = [
+                        'type' => 'direct_enquiry',
+                        'id' => (int) $enq->id,
+                        'name' => $name !== '' ? $name : ('Enquiry #' . $enq->id),
+                        'code' => $enq->enquiry_code ? (string) $enq->enquiry_code : ('ENQ-' . $enq->id),
+                        'phone' => $phone ? (string) $phone : null,
+                        'dob' => Carbon::parse($enq->dob)->toDateString(),
+                        'age_turning' => $ageTurning,
+                        'status' => $enq->lead_status ? (string) $enq->lead_status : 'New',
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback
+        }
+
+        // Attach today's Auto-WhatsApp birthday wish status
+        $wishedMap = [];
+        try {
+            if (Schema::hasTable('whatsapp_logs') && Schema::hasColumn('whatsapp_logs', 'module') && Schema::hasColumn('whatsapp_logs', 'reference_id')) {
+                $todayLogs = DB::table('whatsapp_logs')
+                    ->where('module', 'birthday_wish')
+                    ->whereDate('created_at', $today->toDateString())
+                    ->whereIn('status', ['sent', 'delivered', 'read'])
+                    ->get(['reference_id', 'reference_code']);
+
+                foreach ($todayLogs as $log) {
+                    $refCode = (string) ($log->reference_code ?? '');
+                    $prefix = str_contains($refCode, ':') ? explode(':', $refCode, 2)[0] : '';
+                    if ($prefix !== '' && $log->reference_id !== null) {
+                        $wishedMap[$prefix . ':' . (int) $log->reference_id] = true;
+                    } elseif ($log->reference_id !== null) {
+                        $wishedMap['id:' . (int) $log->reference_id] = true;
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $wishedMap = [];
+        }
+
+        foreach ($birthdays as $idx => $item) {
+            $typedKey = $item['type'] . ':' . $item['id'];
+            $fallbackKey = 'id:' . $item['id'];
+            $birthdays[$idx]['wished_today'] = isset($wishedMap[$typedKey]) || isset($wishedMap[$fallbackKey]);
+        }
+
+        return $birthdays;
+    }
 }

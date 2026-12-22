@@ -120,6 +120,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   const [waEnabled, setWaEnabled] = useState(true);
   const [waAutoDirectEnquiry, setWaAutoDirectEnquiry] = useState(true);
   const [waAutoNewAdmission, setWaAutoNewAdmission] = useState(true);
+  const [waAutoBirthdayWish, setWaAutoBirthdayWish] = useState(false);
   const [waApiUrl, setWaApiUrl] = useState('http://180.179.15.197/v23.0');
   const [waPhoneNumberId, setWaPhoneNumberId] = useState('1040462359151663');
   const [waSenderNumber, setWaSenderNumber] = useState('+91 75984 61840');
@@ -156,6 +157,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
           setWaEnabled(res.config.whatsapp_enabled);
           setWaAutoDirectEnquiry(res.config.whatsapp_auto_direct_enquiry);
           setWaAutoNewAdmission(res.config.whatsapp_auto_new_admission ?? true);
+          setWaAutoBirthdayWish(res.config.whatsapp_auto_birthday_wish ?? false);
           setWaApiUrl(res.config.whatsapp_api_url || 'http://180.179.15.197/v23.0');
           setWaPhoneNumberId(res.config.whatsapp_phone_number_id || '1040462359151663');
           setWaSenderNumber(res.config.whatsapp_sender_number || '+91 75984 61840');
@@ -179,6 +181,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
         whatsapp_enabled: waEnabled,
         whatsapp_auto_direct_enquiry: waAutoDirectEnquiry,
         whatsapp_auto_new_admission: waAutoNewAdmission,
+        whatsapp_auto_birthday_wish: waAutoBirthdayWish,
         whatsapp_api_url: waApiUrl.trim(),
         whatsapp_phone_number_id: waPhoneNumberId.trim(),
         whatsapp_sender_number: waSenderNumber.trim(),
@@ -795,6 +798,27 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                       <div style={{
                         width: '22px', height: '22px', borderRadius: '50%', background: '#ffffff',
                         position: 'absolute', top: '4px', left: waAutoNewAdmission ? '30px' : '4px',
+                        transition: 'left 0.25s ease', boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
+                      }} />
+                    </div>
+                  </div>
+
+                  <div style={{ borderTop: '1px dashed var(--border-glass)', paddingTop: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
+                    <div>
+                      <div style={{ fontSize: '14.5px', fontWeight: 600, color: 'var(--text-primary)' }}>Auto-Send Daily Birthday Wishes (09:00 AM)</div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>Uses approved csc_greetings_offers template daily for Students, School Leads &amp; Direct Enquiries with today&apos;s DOB.</div>
+                    </div>
+                    <div
+                      onClick={() => setWaAutoBirthdayWish(v => !v)}
+                      style={{
+                        width: '56px', height: '30px', borderRadius: '16px',
+                        background: waAutoBirthdayWish ? 'var(--primary)' : 'var(--border-glass-hover)',
+                        position: 'relative', cursor: 'pointer', transition: 'background 0.25s ease', flexShrink: 0,
+                      }}
+                    >
+                      <div style={{
+                        width: '22px', height: '22px', borderRadius: '50%', background: '#ffffff',
+                        position: 'absolute', top: '4px', left: waAutoBirthdayWish ? '30px' : '4px',
                         transition: 'left 0.25s ease', boxShadow: '0 2px 6px rgba(0,0,0,0.25)',
                       }} />
                     </div>

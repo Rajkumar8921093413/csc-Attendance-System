@@ -2,14 +2,16 @@ import React, { useState } from 'react';
 import { Eye, EyeOff } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import cscLogo from '../assets/csc-logo.png';
+import type { InstituteProfile } from '../types';
 
 interface LoginViewProps {
   onLogin: (email: string, password: string) => void;
   onForgotTrigger: () => void;
   isLoading?: boolean;
+  instituteProfile?: InstituteProfile;
 }
 
-const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoading }) => {
+const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoading, instituteProfile }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -31,10 +33,18 @@ const LoginView: React.FC<LoginViewProps> = ({ onLogin, onForgotTrigger, isLoadi
         <div className="login-brand-panel">
           <div className="login-brand-top">
             <div className="login-logo" style={{ marginBottom: 4 }}>
-              <img src={cscLogo} alt="CSC Logo" />
+              <img
+                src={instituteProfile?.logoUrl || cscLogo}
+                alt={instituteProfile?.name ? `${instituteProfile.name} Logo` : 'Institute Logo'}
+                onError={(e) => {
+                  if (e.currentTarget.src !== cscLogo) {
+                    e.currentTarget.src = cscLogo;
+                  }
+                }}
+              />
             </div>
             <span className="login-brand-badge">Mayiladuthurai • ISO 9001:2015 Certified</span>
-            <h1 className="login-brand-title">CSC Computer Software College</h1>
+            <h1 className="login-brand-title">{instituteProfile?.name || 'CSC Computer Software College'}</h1>
             <p className="login-brand-sub">
               Unified workspace for daily attendance, enquiries, admissions, and fee administration.
             </p>

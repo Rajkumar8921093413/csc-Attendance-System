@@ -3,6 +3,7 @@
 /public/build
 /public/hot
 /public/storage
+/public/uploads/branding/
 /storage/*.key
 /storage/pail
 /vendor

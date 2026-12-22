@@ -16,6 +16,7 @@ import {
 import App3DIcon from './App3DIcon';
 import type { InstituteProfile } from '../types';
 import { apiFetch } from '../utils/api';
+import cscLogo from '../assets/csc-logo.png';
 
 interface OverviewTabProps {
   triggerToast: (message: string, type?: 'success' | 'info') => void;
@@ -137,12 +138,12 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
           <div className="skeleton-bar" style={{ width: '260px', height: '24px', marginBottom: '10px' }} />
           <div className="skeleton-bar" style={{ width: '380px', maxWidth: '80%', height: '14px' }} />
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: '16px' }}>
+        <div className="overview-kpi-grid-6">
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="glass-panel shimmer-wrapper" style={{ padding: '18px', borderRadius: '16px', minHeight: '108px' }}>
-              <div className="skeleton-bar" style={{ width: '55%', height: '12px', marginBottom: '14px' }} />
-              <div className="skeleton-bar" style={{ width: '70%', height: '24px', marginBottom: '10px' }} />
-              <div className="skeleton-bar" style={{ width: '85%', height: '11px' }} />
+            <div key={idx} className="glass-panel shimmer-wrapper overview-kpi-card" style={{ minHeight: '78px', display: 'block' }}>
+              <div className="skeleton-bar" style={{ width: '55%', height: '10px', marginBottom: '10px' }} />
+              <div className="skeleton-bar" style={{ width: '75%', height: '20px', marginBottom: '8px' }} />
+              <div className="skeleton-bar" style={{ width: '85%', height: '10px' }} />
             </div>
           ))}
         </div>
@@ -301,8 +302,25 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0, flex: '1 1 280px' }}>
-          <div className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
-            <App3DIcon name="control-panel" size={28} />
+          <div
+            className="royal-icon-badge royal-icon-badge-md"
+            style={{
+              background: '#ffffff',
+              padding: '4px',
+              overflow: 'hidden',
+              border: '1px solid var(--border-glass)',
+            }}
+          >
+            <img
+              src={instituteProfile?.logoUrl || cscLogo}
+              alt={instituteProfile?.name ? `${instituteProfile.name} Logo` : 'Institute Logo'}
+              style={{ width: '100%', height: '100%', objectFit: 'contain', borderRadius: '8px' }}
+              onError={(e) => {
+                if (e.currentTarget.src !== cscLogo) {
+                  e.currentTarget.src = cscLogo;
+                }
+              }}
+            />
           </div>
           <div style={{ minWidth: 0 }}>
             <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
@@ -327,7 +345,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
               </span>
             </div>
             <p className="page-subtitle" style={{ margin: '4px 0 0 0' }}>
-              {instituteProfile?.name ? `${instituteProfile.name} • ` : ''}Live command center for admissions, fees, attendance & follow-ups.
+              {instituteProfile?.name || 'Computer Software College'} • Live command center for admissions, fees, attendance &amp; follow-ups.
             </p>
           </div>
         </div>
@@ -390,17 +408,11 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
       </div>
 
       {/* 2. 6-CARD EXECUTIVE KPI BENTO STRIP */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 215px), 1fr))',
-          gap: '16px',
-        }}
-      >
+      <div className="overview-kpi-grid-6">
         {kpiCards.map((card) => (
           <div
             key={card.title}
-            className="glass-panel"
+            className="glass-panel overview-kpi-card"
             onClick={() => navigateTo(card.tab)}
             role="button"
             tabIndex={0}
@@ -410,59 +422,14 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                 navigateTo(card.tab);
               }
             }}
-            style={{
-              padding: '18px',
-              borderRadius: '16px',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '14px',
-              minWidth: 0,
-              transition: 'transform 0.18s ease, border-color 0.18s ease',
-            }}
           >
-            <div className="royal-icon-badge royal-icon-badge-md" style={{ background: card.bg }}>
-              <App3DIcon name={card.icon} size={30} />
+            <div className="royal-icon-badge overview-kpi-icon" style={{ background: card.bg }}>
+              <App3DIcon name={card.icon} size={24} />
             </div>
             <div style={{ minWidth: 0, flex: 1 }}>
-              <div
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  letterSpacing: '0.04em',
-                  textTransform: 'uppercase',
-                  color: 'var(--text-muted)',
-                  marginBottom: '4px',
-                }}
-              >
-                {card.title}
-              </div>
-              <div
-                style={{
-                  fontSize: '22px',
-                  fontWeight: 800,
-                  color: 'var(--text-primary)',
-                  fontVariantNumeric: 'tabular-nums',
-                  lineHeight: 1.2,
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {card.value}
-              </div>
-              <div
-                style={{
-                  fontSize: '12px',
-                  color: 'var(--text-secondary)',
-                  marginTop: '4px',
-                  whiteSpace: 'nowrap',
-                  overflow: 'hidden',
-                  textOverflow: 'ellipsis',
-                }}
-              >
-                {card.sub}
-              </div>
+              <div className="overview-kpi-label">{card.title}</div>
+              <div className="overview-kpi-value">{card.value}</div>
+              <div className="overview-kpi-sub">{card.sub}</div>
             </div>
           </div>
         ))}

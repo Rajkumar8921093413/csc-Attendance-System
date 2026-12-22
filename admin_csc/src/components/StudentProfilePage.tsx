@@ -6,20 +6,36 @@ import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
 import { createPortal } from 'react-dom';
 import FeeReceiptPrint from './FeeReceiptPrint';
+import type { InstituteProfile } from '../types';
+import { buildBirthdayWhatsAppUrl, isBirthdayToday } from '../utils/whatsappDirect';
+import { sendBirthdayWhatsApp } from '../services/whatsappService';
 
 interface StudentProfilePageProps {
   studentId: string;
   onBack: () => void;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
   currentUser?: any;
+  instituteProfile?: InstituteProfile;
+  isBirthdayWishedToday?: boolean;
+  onRefreshBirthdays?: () => Promise<void> | void;
 }
 
-const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBack, triggerToast, currentUser }) => {
+const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
+  studentId,
+  onBack,
+  triggerToast,
+  currentUser,
+  instituteProfile,
+  isBirthdayWishedToday = false,
+  onRefreshBirthdays,
+}) => {
   const [activeTab, setActiveTab] = useState<'personal' | 'academics' | 'fees'>('personal');
   const [studentData, setStudentData] = useState<any>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [sendingWa, setSendingWa] = useState(false);
+  const [sendingBdayWa, setSendingBdayWa] = useState(false);
+  const [bdayWishedLocal, setBdayWishedLocal] = useState(false);
   const [selectedFee, setSelectedFee] = useState<any>(null);
   
   // Print functionality states
@@ -96,6 +112,21 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
       triggerToast(error.message || 'Failed to send admission WhatsApp message.', 'info');
     } finally {
       setSendingWa(false);
+    }
+  };
+
+  const handleAutoBirthdayWish = async () => {
+    if (!studentData?.id || sendingBdayWa) return;
+    setSendingBdayWa(true);
+    try {
+      const res = await sendBirthdayWhatsApp('student', Number(studentData.id));
+      triggerToast(res.message || 'Birthday WhatsApp wish sent!', res.whatsapp?.status === 'already_sent' ? 'info' : 'success');
+      setBdayWishedLocal(true);
+      await onRefreshBirthdays?.();
+    } catch (error: any) {
+      triggerToast(error.message || 'Failed to send birthday WhatsApp wish.', 'info');
+    } finally {
+      setSendingBdayWa(false);
     }
   };
 
@@ -681,6 +712,65 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({ studentId, onBa
         </div>
         
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {isBirthdayToday(studentData.dob) && (studentData.mobile || studentData.father_mobile || studentData.guardian_mobile) && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  const fullName = `${studentData.first_name || ''} ${studentData.last_name || ''}`.trim();
+                  const phone = studentData.mobile || studentData.father_mobile || studentData.guardian_mobile;
+                  const waUrl = buildBirthdayWhatsAppUrl(fullName, phone, instituteProfile?.name);
+                  if (waUrl) window.open(waUrl, '_blank', 'noopener,noreferrer');
+                }}
+                className="btn-secondary"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
+                <App3DIcon name="whatsapp" size={16} />
+                Manual WhatsApp
+              </button>
+              {isBirthdayWishedToday || bdayWishedLocal ? (
+                <span
+                  title="Already wished via Auto WhatsApp today"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    padding: '8px 14px',
+                    borderRadius: '10px',
+                    fontSize: '13px',
+                    fontWeight: 700,
+                    background: 'var(--success-badge-bg)',
+                    border: '1px solid var(--success-badge-border)',
+                    color: 'var(--success)',
+                  }}
+                >
+                  Wished ✓
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={sendingBdayWa}
+                  onClick={handleAutoBirthdayWish}
+                  className="btn-secondary"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                    borderColor: 'rgba(16, 185, 129, 0.5)',
+                    background: 'linear-gradient(135deg, #10b981, #059669)',
+                    color: '#ffffff',
+                  }}
+                >
+                  {sendingBdayWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={16} />}
+                  {sendingBdayWa ? 'Sending...' : 'Auto Send Wish'}
+                </button>
+              )}
+            </>
+          )}
           {canEditStudent && (
             <button
               type="button"

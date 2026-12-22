@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,6 +23,18 @@ interface SidebarProps {
   instituteProfile?: InstituteProfile;
 }
 
+interface FloatingTooltipState {
+  label: string;
+  badge?: number;
+  top: number;
+  left: number;
+}
+
+interface StaffSubmenuPos {
+  top: number;
+  left: number;
+}
+
 const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
@@ -36,6 +49,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   instituteProfile
 }) => {
   const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(activeTab === 'staff' || activeTab === 'staff_attendance');
+  const [floatingTooltip, setFloatingTooltip] = useState<FloatingTooltipState | null>(null);
+  const [staffPopoverPos, setStaffPopoverPos] = useState<StaffSubmenuPos | null>(null);
+  const staffPopoverRef = useRef<HTMLDivElement | null>(null);
+  const staffTriggerRef = useRef<HTMLDivElement | null>(null);
 
   const hasPermission = (moduleName: string) => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -44,22 +61,123 @@ const Sidebar: React.FC<SidebarProps> = ({
     return perm?.can_view === 1 || perm?.can_view === true;
   };
 
+  const isDesktopCollapsed = () => !isOpen && typeof window !== 'undefined' && window.innerWidth > 1024;
+
+  const showFloatingTooltip = (e: React.SyntheticEvent<HTMLElement>, label: string, badge?: number) => {
+    if (!isDesktopCollapsed()) return;
+    if (label === 'Staff Management' && staffPopoverPos) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    setFloatingTooltip({
+      label,
+      badge: badge && badge > 0 ? badge : undefined,
+      top: rect.top + rect.height / 2,
+      left: rect.right + 12,
+    });
+  };
+
+  const hideFloatingTooltip = () => {
+    setFloatingTooltip(null);
+  };
+
+  const handleSelectTab = (tab: string) => {
+    setActiveTab(tab);
+    setFloatingTooltip(null);
+    setStaffPopoverPos(null);
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      setIsOpen(false);
+    }
+  };
+
+  const handleStaffToggle = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isDesktopCollapsed()) {
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      setFloatingTooltip(null);
+      setStaffPopoverPos((prev) =>
+        prev
+          ? null
+          : {
+              top: Math.min(Math.max(12, rect.top), window.innerHeight - 130),
+              left: rect.right + 12,
+            }
+      );
+      return;
+    }
+    setIsStaffMenuOpen(!isStaffMenuOpen);
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      setFloatingTooltip(null);
+      setStaffPopoverPos(null);
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!staffPopoverPos) return;
+
+    const handleOutside = (event: MouseEvent) => {
+      const target = event.target as Node;
+      if (
+        staffPopoverRef.current &&
+        !staffPopoverRef.current.contains(target) &&
+        staffTriggerRef.current &&
+        !staffTriggerRef.current.contains(target)
+      ) {
+        setStaffPopoverPos(null);
+      }
+    };
+
+    const handleEsc = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setStaffPopoverPos(null);
+      }
+    };
+
+    const handleScrollOrResize = () => {
+      setStaffPopoverPos(null);
+      setFloatingTooltip(null);
+    };
+
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEsc);
+    window.addEventListener('scroll', handleScrollOrResize, true);
+    window.addEventListener('resize', handleScrollOrResize);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEsc);
+      window.removeEventListener('scroll', handleScrollOrResize, true);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
+  }, [staffPopoverPos]);
+
   return (
     <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`}>
       <div className="sidebar-header">
         <div className="sidebar-logo">
           <div className="logo-img-container">
-            <img src={instituteProfile?.logoUrl || cscLogo} className="logo-img" alt="CSC Logo" />
+            <img
+              src={instituteProfile?.logoUrl || cscLogo}
+              className="logo-img"
+              alt={instituteProfile?.name ? `${instituteProfile.name} Logo` : 'Institute Logo'}
+              onError={(e) => {
+                if (e.currentTarget.src !== cscLogo) {
+                  e.currentTarget.src = cscLogo;
+                }
+              }}
+            />
           </div>
           <div className="logo-text">
             <span className="logo-title">{instituteProfile?.name || 'Computer Software College'}</span>
             <span className="logo-subtitle">Attendance System</span>
           </div>
         </div>
-        <button 
+        <button
+          type="button"
           className="sidebar-toggle-internal"
           onClick={() => setIsOpen(!isOpen)}
-          title={isOpen ? "Collapse Sidebar" : "Expand Sidebar"}
+          title={isOpen ? 'Collapse Sidebar' : 'Expand Sidebar'}
+          aria-label={isOpen ? 'Collapse Sidebar' : 'Expand Sidebar'}
         >
           {isOpen ? <ChevronLeft size={20} /> : <ChevronRight size={20} />}
         </button>
@@ -68,9 +186,15 @@ const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-menu">
         <div className="menu-group-label">Core Dashboard</div>
         {hasPermission('dashboard') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'dashboard' ? 'active' : ''}`}
-            onClick={() => setActiveTab('dashboard')}
+            onClick={() => handleSelectTab('dashboard')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Overview')}
+            onFocus={(e) => showFloatingTooltip(e, 'Overview')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('dashboard'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="control-panel" size={22} className="menu-item-icon" />
@@ -82,8 +206,13 @@ const Sidebar: React.FC<SidebarProps> = ({
         {hasPermission('dashboard') && (
           <div
             className={`menu-item ${activeTab === 'monitor' ? 'active' : ''}`}
-            onClick={() => setActiveTab('monitor')}
-            title="Performance Monitor"
+            onClick={() => handleSelectTab('monitor')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Performance Monitor')}
+            onFocus={(e) => showFloatingTooltip(e, 'Performance Monitor')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('monitor'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="combo-chart" size={22} className="menu-item-icon" />
@@ -92,13 +221,17 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-
-
         <div className="menu-group-label">Academic Modules</div>
         {hasPermission('students') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'student_leads' ? 'active' : ''}`}
-            onClick={() => setActiveTab('student_leads')}
+            onClick={() => handleSelectTab('student_leads')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'School Leads', leadsCount)}
+            onFocus={(e) => showFloatingTooltip(e, 'School Leads', leadsCount)}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('student_leads'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="graduation-cap" size={22} className="menu-item-icon" />
@@ -111,9 +244,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('students') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'direct_enquiries' ? 'active' : ''}`}
-            onClick={() => setActiveTab('direct_enquiries')}
+            onClick={() => handleSelectTab('direct_enquiries')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Direct Enquiries', directEnquiriesCount)}
+            onFocus={(e) => showFloatingTooltip(e, 'Direct Enquiries', directEnquiriesCount)}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('direct_enquiries'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="phone" size={22} className="menu-item-icon" />
@@ -126,9 +265,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('students') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
-            onClick={() => setActiveTab('students')}
+            onClick={() => handleSelectTab('students')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Students Directory', studentsCount)}
+            onFocus={(e) => showFloatingTooltip(e, 'Students Directory', studentsCount)}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('students'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="conference-call" size={22} className="menu-item-icon" />
@@ -139,9 +284,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('attendance') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'attendance' ? 'active' : ''}`}
-            onClick={() => setActiveTab('attendance')}
+            onClick={() => handleSelectTab('attendance')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Attendance Logs')}
+            onFocus={(e) => showFloatingTooltip(e, 'Attendance Logs')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('attendance'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="fingerprint" size={22} className="menu-item-icon" />
@@ -152,9 +303,21 @@ const Sidebar: React.FC<SidebarProps> = ({
 
         {(hasPermission('staff') || hasPermission('attendance')) && (
           <div className="menu-group">
-            <div 
+            <div
+              ref={staffTriggerRef}
               className={`menu-item ${(activeTab === 'staff' || activeTab === 'staff_attendance') && !isStaffMenuOpen ? 'active' : ''}`}
-              onClick={() => setIsStaffMenuOpen(!isStaffMenuOpen)}
+              onClick={handleStaffToggle}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'Staff Management', staffCount)}
+              onFocus={(e) => showFloatingTooltip(e, 'Staff Management', staffCount)}
+              onMouseLeave={hideFloatingTooltip}
+              onBlur={hideFloatingTooltip}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleStaffToggle(e as any);
+                }
+              }}
               style={{ justifyContent: 'space-between' }}
             >
               <div className="menu-item-left">
@@ -163,16 +326,16 @@ const Sidebar: React.FC<SidebarProps> = ({
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <span className="menu-badge">{staffCount}</span>
-                {isStaffMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                {isOpen && (isStaffMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
               </div>
             </div>
-            
-            {isStaffMenuOpen && (
+
+            {isOpen && isStaffMenuOpen && (
               <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 {hasPermission('staff') && (
-                  <div 
+                  <div
                     className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('staff')}
+                    onClick={() => handleSelectTab('staff')}
                     style={{ padding: '8px 12px', minHeight: '36px' }}
                   >
                     <div className="menu-item-left">
@@ -181,11 +344,11 @@ const Sidebar: React.FC<SidebarProps> = ({
                     </div>
                   </div>
                 )}
-                
+
                 {hasPermission('attendance') && (
-                  <div 
+                  <div
                     className={`menu-item ${activeTab === 'staff_attendance' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('staff_attendance')}
+                    onClick={() => handleSelectTab('staff_attendance')}
                     style={{ padding: '8px 12px', minHeight: '36px' }}
                   >
                     <div className="menu-item-left">
@@ -200,9 +363,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('courses') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'courses' ? 'active' : ''}`}
-            onClick={() => setActiveTab('courses')}
+            onClick={() => handleSelectTab('courses')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Course Catalog')}
+            onFocus={(e) => showFloatingTooltip(e, 'Course Catalog')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('courses'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="books" size={22} className="menu-item-icon" />
@@ -212,9 +381,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('packages') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'packages' ? 'active' : ''}`}
-            onClick={() => setActiveTab('packages')}
+            onClick={() => handleSelectTab('packages')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Packages Details')}
+            onFocus={(e) => showFloatingTooltip(e, 'Packages Details')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('packages'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="layers" size={22} className="menu-item-icon" />
@@ -224,9 +399,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('offers') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'offers' ? 'active' : ''}`}
-            onClick={() => setActiveTab('offers')}
+            onClick={() => handleSelectTab('offers')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Offers')}
+            onFocus={(e) => showFloatingTooltip(e, 'Offers')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('offers'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="discount" size={22} className="menu-item-icon" />
@@ -236,9 +417,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('batches') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'batches' ? 'active' : ''}`}
-            onClick={() => setActiveTab('batches')}
+            onClick={() => handleSelectTab('batches')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Batches Setup')}
+            onFocus={(e) => showFloatingTooltip(e, 'Batches Setup')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('batches'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="school" size={22} className="menu-item-icon" />
@@ -248,11 +435,17 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         <div className="menu-group-label">Administrative</div>
-        
+
         {hasPermission('timetable') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'timetable' ? 'active' : ''}`}
-            onClick={() => setActiveTab('timetable')}
+            onClick={() => handleSelectTab('timetable')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Timetable Schedules')}
+            onFocus={(e) => showFloatingTooltip(e, 'Timetable Schedules')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('timetable'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="calendar" size={22} className="menu-item-icon" />
@@ -262,9 +455,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('fees') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
-            onClick={() => setActiveTab('fees')}
+            onClick={() => handleSelectTab('fees')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Fees Ledger')}
+            onFocus={(e) => showFloatingTooltip(e, 'Fees Ledger')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('fees'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="money-bag" size={22} className="menu-item-icon" />
@@ -272,11 +471,17 @@ const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         )}
-        
+
         {hasPermission('expenses') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
-            onClick={() => setActiveTab('expenses')}
+            onClick={() => handleSelectTab('expenses')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
+            onFocus={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('expenses'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="receipt" size={22} className="menu-item-icon" />
@@ -285,11 +490,16 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-
         {hasPermission('reports') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
-            onClick={() => setActiveTab('reports')}
+            onClick={() => handleSelectTab('reports')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Full Reports')}
+            onFocus={(e) => showFloatingTooltip(e, 'Full Reports')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('reports'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="combo-chart" size={22} className="menu-item-icon" />
@@ -299,9 +509,15 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('notifications') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'notifications' ? 'active' : ''}`}
-            onClick={() => setActiveTab('notifications')}
+            onClick={() => handleSelectTab('notifications')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Broadcast Alerts')}
+            onFocus={(e) => showFloatingTooltip(e, 'Broadcast Alerts')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('notifications'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="megaphone" size={22} className="menu-item-icon" />
@@ -312,9 +528,15 @@ const Sidebar: React.FC<SidebarProps> = ({
 
         <div className="menu-group-label">System Control</div>
         {hasPermission('settings') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}
-            onClick={() => setActiveTab('settings')}
+            onClick={() => handleSelectTab('settings')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Settings Hub')}
+            onFocus={(e) => showFloatingTooltip(e, 'Settings Hub')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('settings'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="gear" size={22} className="menu-item-icon" />
@@ -323,9 +545,15 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
         {hasPermission('profile') && (
-          <div 
+          <div
             className={`menu-item ${activeTab === 'profile' ? 'active' : ''}`}
-            onClick={() => setActiveTab('profile')}
+            onClick={() => handleSelectTab('profile')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'User Profile')}
+            onFocus={(e) => showFloatingTooltip(e, 'User Profile')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('profile'); } }}
           >
             <div className="menu-item-left">
               <App3DIcon name="user-male-circle" size={22} className="menu-item-icon" />
@@ -336,13 +564,82 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <div className="sidebar-footer">
-        <div className="menu-item" onClick={onLogout}>
+        <div
+          className="menu-item"
+          onClick={() => {
+            hideFloatingTooltip();
+            setStaffPopoverPos(null);
+            onLogout();
+          }}
+          onMouseEnter={(e) => showFloatingTooltip(e, 'Sign Out')}
+          onFocus={(e) => showFloatingTooltip(e, 'Sign Out')}
+          onMouseLeave={hideFloatingTooltip}
+          onBlur={hideFloatingTooltip}
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              hideFloatingTooltip();
+              onLogout();
+            }
+          }}
+        >
           <div className="menu-item-left">
             <App3DIcon name="shutdown" size={22} className="menu-item-icon" />
             <span>Sign Out</span>
           </div>
         </div>
       </div>
+
+      {floatingTooltip &&
+        isDesktopCollapsed() &&
+        createPortal(
+          <div
+            className="sidebar-floating-tooltip"
+            style={{ top: floatingTooltip.top, left: floatingTooltip.left }}
+            role="tooltip"
+          >
+            <span>{floatingTooltip.label}</span>
+            {floatingTooltip.badge !== undefined && (
+              <span className="menu-badge">{floatingTooltip.badge}</span>
+            )}
+          </div>,
+          document.body
+        )}
+
+      {staffPopoverPos &&
+        isDesktopCollapsed() &&
+        createPortal(
+          <div
+            ref={staffPopoverRef}
+            className="sidebar-floating-submenu"
+            style={{ top: staffPopoverPos.top, left: staffPopoverPos.left }}
+            role="menu"
+          >
+            <div className="sidebar-floating-submenu-title">Staff Management</div>
+            {hasPermission('staff') && (
+              <button
+                type="button"
+                className={`sidebar-floating-submenu-item ${activeTab === 'staff' ? 'active' : ''}`}
+                onClick={() => handleSelectTab('staff')}
+              >
+                <App3DIcon name="group" size={18} />
+                <span>Staff List</span>
+              </button>
+            )}
+            {hasPermission('attendance') && (
+              <button
+                type="button"
+                className={`sidebar-floating-submenu-item ${activeTab === 'staff_attendance' ? 'active' : ''}`}
+                onClick={() => handleSelectTab('staff_attendance')}
+              >
+                <App3DIcon name="checkmark" size={18} />
+                <span>Staff Attendance</span>
+              </button>
+            )}
+          </div>,
+          document.body
+        )}
     </aside>
   );
 };

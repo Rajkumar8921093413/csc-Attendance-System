@@ -251,3 +251,15 @@ export interface DirectEnquiryFilters {
   sortOrder?: 'asc' | 'desc';
 }
 
+export interface BirthdayItem {
+  type: 'student' | 'school_lead' | 'direct_enquiry';
+  id: number;
+  name: string;
+  code: string;
+  phone: string | null;
+  dob: string;
+  age_turning: number | null;
+  status: string;
+  wished_today?: boolean;
+}
+

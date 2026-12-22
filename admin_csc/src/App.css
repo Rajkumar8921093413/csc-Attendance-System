@@ -1802,12 +1802,52 @@
   }
 }
 
-/* TABLET BREAKPOINT (768px – 1024px) */
+.header-menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--border-glass);
+  background: var(--bg-main);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+
+.header-menu-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+  background: var(--primary-muted);
+}
+
+.sidebar-backdrop {
+  display: none;
+}
+
+/* TABLET & MOBILE DRAWER BREAKPOINT (<= 1024px) */
 @media (max-width: 1024px) {
+  .header-menu-btn {
+    display: inline-flex;
+  }
+
+  .sidebar-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(9, 13, 22, 0.56);
+    backdrop-filter: blur(3px);
+    z-index: 1450;
+    animation: popoverReveal 0.18s ease both;
+  }
+
   .header {
     padding: 0 20px;
     height: 64px;
     min-height: 64px;
+    gap: 12px;
   }
 
   .header-search {
@@ -1833,29 +1873,56 @@
     gap: 16px;
   }
 
-  /* Compact sidebar rail on tablet */
+  /* Slide-over drawer for Tablet & Mobile */
   .sidebar {
-    width: 80px;
-    min-width: 80px;
-    padding: 16px 8px;
+    position: fixed;
+    top: 0;
+    left: 0;
+    height: 100vh;
+    width: 280px;
+    min-width: 280px;
+    z-index: 1500;
+    padding: 20px 14px;
+    transform: translateX(0);
+    box-shadow: 0 0 40px rgba(0, 0, 0, 0.4);
+    background: var(--sidebar-bg);
+    transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
   }
 
-  .sidebar .logo-text,
-  .sidebar .menu-item-left span,
-  .sidebar .menu-group-label,
-  .sidebar .menu-badge,
-  .sidebar .menu-badge-green {
-    display: none !important;
+  .sidebar.collapsed {
+    transform: translateX(-100%);
+    pointer-events: none;
+    width: 280px;
+    min-width: 280px;
   }
 
-  .sidebar .menu-item {
-    justify-content: center;
-    padding: 10px 0;
+  .sidebar:not(.collapsed) .logo-text {
+    display: flex !important;
+    opacity: 1 !important;
+    width: auto !important;
   }
 
-  .sidebar .sidebar-logo {
-    justify-content: center;
-    padding: 0;
+  .sidebar:not(.collapsed) .menu-item-left span {
+    display: inline-block !important;
+    opacity: 1 !important;
+    width: auto !important;
+  }
+
+  .sidebar:not(.collapsed) .menu-group-label {
+    display: block !important;
+    opacity: 1 !important;
+    height: auto !important;
+  }
+
+  .sidebar:not(.collapsed) .menu-badge,
+  .sidebar:not(.collapsed) .menu-badge-green {
+    display: inline-block !important;
+    opacity: 1 !important;
+  }
+
+  .sidebar:not(.collapsed) .menu-item {
+    justify-content: space-between;
+    padding: 8px 12px;
   }
 
   /* Table containers must support scroll */
@@ -2163,4 +2230,141 @@
 .royal-theme-card:hover {
   transform: translateY(-2px);
   box-shadow: var(--shadow-md);
+}
+
+/* ==========================================================================
+   BLINKING BIRTHDAY BELL & POPOVER
+   ========================================================================== */
+@keyframes birthdayPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55);
+  }
+  50% {
+    transform: scale(1.08);
+    box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+  }
+}
+
+@keyframes bellRing {
+  0%, 75%, 100% { transform: rotate(0deg); }
+  80% { transform: rotate(12deg); }
+  85% { transform: rotate(-10deg); }
+  90% { transform: rotate(8deg); }
+  95% { transform: rotate(-6deg); }
+}
+
+.birthday-bell-btn.has-birthdays {
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.birthday-bell-btn.has-birthdays .app-3d-icon {
+  animation: bellRing 2.6s ease-in-out infinite;
+  transform-origin: top center;
+}
+
+.birthday-badge-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg-card);
+  animation: birthdayPulse 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.birthday-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 365px;
+  max-width: calc(100vw - 24px);
+  background: var(--bg-modal);
+  border: 1px solid var(--border-glass);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  padding: 14px;
+  z-index: 1250;
+  animation: popoverReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* ==========================================================================
+   COLLAPSED SIDEBAR FLOATING PORTAL POPUPS
+   ========================================================================== */
+.sidebar-floating-tooltip {
+  position: fixed;
+  transform: translateY(-50%);
+  z-index: 9999;
+  background: var(--bg-modal);
+  color: var(--text-primary);
+  border: 1px solid var(--border-glass);
+  border-radius: 10px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow-lg);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: popoverReveal 0.14s ease both;
+}
+
+.sidebar-floating-submenu {
+  position: fixed;
+  z-index: 9999;
+  min-width: 210px;
+  background: var(--bg-modal);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: popoverReveal 0.15s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.sidebar-floating-submenu-title {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+  padding: 6px 10px 4px 10px;
+}
+
+.sidebar-floating-submenu-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  text-align: left;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sidebar-floating-submenu-item:hover,
+.sidebar-floating-submenu-item.active {
+  background: var(--primary-muted);
+  color: var(--primary);
+  font-weight: 600;
 }

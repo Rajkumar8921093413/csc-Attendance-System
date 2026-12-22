@@ -10,6 +10,7 @@ export interface WhatsAppConfig {
   whatsapp_header_logo_url: string;
   whatsapp_auto_direct_enquiry: boolean;
   whatsapp_auto_new_admission?: boolean;
+  whatsapp_auto_birthday_wish?: boolean;
   has_token: boolean;
   masked_token: string;
   webhook_url?: string;
@@ -35,6 +36,7 @@ export interface WhatsAppConfigUpdatePayload {
   whatsapp_enabled: boolean;
   whatsapp_auto_direct_enquiry: boolean;
   whatsapp_auto_new_admission?: boolean;
+  whatsapp_auto_birthday_wish?: boolean;
   whatsapp_api_url: string;
   whatsapp_phone_number_id: string;
   whatsapp_sender_number: string;
@@ -47,6 +49,7 @@ export interface WhatsAppDefaults {
   whatsapp_enabled: boolean;
   whatsapp_auto_direct_enquiry: boolean;
   whatsapp_auto_new_admission?: boolean;
+  whatsapp_auto_birthday_wish?: boolean;
   whatsapp_sender_number: string;
 }
 
@@ -109,4 +112,53 @@ export const getWhatsAppLogs = async (
   const res = await apiFetch(`${API_BASE_URL}/settings/whatsapp-logs?per_page=${perPage}`);
   if (!res.ok) throw await handleApiError(res, 'Failed to load WhatsApp delivery logs');
   return res.json();
+};
+
+export interface BirthdayWhatsAppResponse {
+  success: boolean;
+  message: string;
+  whatsapp: {
+    success?: boolean;
+    status: 'sent' | 'already_sent' | 'skipped' | 'failed';
+    message?: string;
+    phone?: string;
+    message_id?: string | null;
+    error?: string | null;
+  };
+}
+
+export const sendBirthdayWhatsApp = async (
+  type: 'student' | 'school_lead' | 'direct_enquiry',
+  id: number,
+  forceResend = false
+): Promise<BirthdayWhatsAppResponse> => {
+  const res = await apiFetch(`${API_BASE_URL}/birthdays/send-whatsapp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ type, id, force_resend: forceResend }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || data.whatsapp?.error || 'Failed to send birthday WhatsApp wish');
+  }
+  return data;
+};
+
+export const sendAllBirthdaysWhatsApp = async (): Promise<{
+  success: boolean;
+  message: string;
+  sent_count: number;
+  skipped_count: number;
+  failed_count: number;
+  results: Array<{ type: string; id: number; name: string; status: string; error?: string | null }>;
+}> => {
+  const res = await apiFetch(`${API_BASE_URL}/birthdays/send-all-whatsapp`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.message || 'Failed to send bulk birthday wishes');
+  }
+  return data;
 };

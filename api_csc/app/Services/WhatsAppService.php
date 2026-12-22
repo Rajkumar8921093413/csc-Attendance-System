@@ -10,6 +10,7 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 
 class WhatsAppService
 {
@@ -36,6 +37,8 @@ class WhatsAppService
         $defaultSender = $envCfg['sender_number'] ?: self::DEFAULT_SENDER_NUMBER;
         $defaultLogo = $envCfg['header_logo_url'] ?: self::DEFAULT_HEADER_LOGO_URL;
 
+        $hasBirthdayCol = Schema::hasTable('settings') && Schema::hasColumn('settings', 'whatsapp_auto_birthday_wish');
+
         return [
             'whatsapp_enabled' => $setting?->whatsapp_enabled ?? (bool) ($envCfg['enabled'] ?? true),
             'whatsapp_api_url' => rtrim((string) ($setting?->whatsapp_api_url ?: $defaultUrl), '/'),
@@ -45,6 +48,9 @@ class WhatsAppService
             'whatsapp_header_logo_url' => trim((string) ($setting?->whatsapp_header_logo_url ?: $defaultLogo)),
             'whatsapp_auto_direct_enquiry' => $setting?->whatsapp_auto_direct_enquiry ?? (bool) ($envCfg['auto_direct_enquiry'] ?? true),
             'whatsapp_auto_new_admission' => $setting?->whatsapp_auto_new_admission ?? (bool) ($envCfg['auto_new_admission'] ?? true),
+            'whatsapp_auto_birthday_wish' => ($hasBirthdayCol && $setting?->whatsapp_auto_birthday_wish !== null)
+                ? (bool) $setting->whatsapp_auto_birthday_wish
+                : (bool) ($envCfg['auto_birthday_wish'] ?? false),
         ];
     }
 
@@ -444,6 +450,74 @@ class WhatsAppService
             'message_id' => null,
             'error' => $reason,
         ];
+    }
+
+    /**
+     * Send automated Happy Birthday WhatsApp wish using approved csc_greetings_offers template.
+     */
+    public function sendBirthdayWish(
+        string $type,
+        int $id,
+        string $name,
+        ?string $phone,
+        ?string $code = null,
+        ?int $sentBy = null,
+        bool $forceResend = false
+    ): array {
+        $todayStr = Carbon::today()->toDateString();
+
+        if (!$forceResend && Schema::hasTable('whatsapp_logs')) {
+            $alreadySent = WhatsAppLog::where('module', 'birthday_wish')
+                ->where('reference_id', $id)
+                ->where('reference_code', 'like', $type . ':%')
+                ->whereDate('created_at', $todayStr)
+                ->whereIn('status', ['sent', 'delivered', 'read'])
+                ->exists();
+
+            if ($alreadySent) {
+                return [
+                    'success' => true,
+                    'status' => 'already_sent',
+                    'message' => 'Birthday wish already sent today',
+                ];
+            }
+        }
+
+        $formattedPhone = $this->formatPhone($phone);
+        if (!$formattedPhone) {
+            return [
+                'success' => false,
+                'status' => 'skipped',
+                'error' => 'Valid mobile number missing',
+            ];
+        }
+
+        $instituteName = Setting::first()?->institute_name ?: 'CSC Computer Software College';
+        $stripMetaUnsafe = static fn (string $v): string => str_replace(['|', '!', ':'], ['', '', ''], $v);
+
+        $cleanName = $this->sanitizeParam($stripMetaUnsafe($name));
+        $cleanInstitute = $this->sanitizeParam($stripMetaUnsafe($instituteName));
+        $cleanRefLabel = $this->sanitizeParam($stripMetaUnsafe($code ?: ($type === 'student' ? 'CSC Student' : 'CSC Family')));
+        $referenceCode = $type . ':' . ($code ?: $id);
+
+        $bodyParams = [
+            $cleanName,
+            'Happy Birthday',
+            $this->sanitizeParam("Warm birthday wishes from {$cleanInstitute}, wishing you a wonderful year ahead filled with happiness, good health, and great success"),
+            $cleanRefLabel,
+        ];
+
+        return $this->sendTemplate(
+            to: $formattedPhone,
+            templateName: 'csc_greetings_offers',
+            bodyParams: $bodyParams,
+            category: 'MARKETING',
+            module: 'birthday_wish',
+            referenceId: $id,
+            referenceCode: $referenceCode,
+            recipientName: $name,
+            sentBy: $sentBy
+        );
     }
 
     /**

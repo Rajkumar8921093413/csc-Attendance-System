@@ -30,6 +30,7 @@ class Setting extends Model
         'whatsapp_header_logo_url',
         'whatsapp_auto_direct_enquiry',
         'whatsapp_auto_new_admission',
+        'whatsapp_auto_birthday_wish',
     ];
 
     protected $casts = [
@@ -39,5 +40,6 @@ class Setting extends Model
         'whatsapp_enabled' => 'boolean',
         'whatsapp_auto_direct_enquiry' => 'boolean',
         'whatsapp_auto_new_admission' => 'boolean',
+        'whatsapp_auto_birthday_wish' => 'boolean',
     ];
 }

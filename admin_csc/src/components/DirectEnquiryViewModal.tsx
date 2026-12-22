@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
   X, User, Phone, BookOpen, MapPin, Calendar, MessageSquare,
@@ -6,6 +6,9 @@ import {
 } from 'lucide-react';
 import type { DirectEnquiry } from '../types';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import App3DIcon from './App3DIcon';
+import { buildBirthdayWhatsAppUrl, isBirthdayToday } from '../utils/whatsappDirect';
+import { sendBirthdayWhatsApp } from '../services/whatsappService';
 
 interface DirectEnquiryViewModalProps {
   isOpen: boolean;
@@ -15,6 +18,9 @@ interface DirectEnquiryViewModalProps {
   onConvertToAdmission: (enquiry: DirectEnquiry) => void;
   onSendWhatsApp?: (enquiry: DirectEnquiry) => void;
   isSendingWhatsApp?: boolean;
+  instituteName?: string;
+  onNotify?: (message: string, type?: 'success' | 'info') => void;
+  onRefreshBirthdays?: () => Promise<void> | void;
 }
 
 const getStatusBadgeStyle = (status: string) => {
@@ -42,10 +48,37 @@ const DirectEnquiryViewModal: React.FC<DirectEnquiryViewModalProps> = ({
   onConvertToAdmission,
   onSendWhatsApp,
   isSendingWhatsApp = false,
+  instituteName,
+  onNotify,
+  onRefreshBirthdays,
 }) => {
+  const [sendingBdayWa, setSendingBdayWa] = useState(false);
+  const [bdayWished, setBdayWished] = useState(false);
   useEscapeKey(isOpen && !!enquiry, onClose);
 
+  useEffect(() => {
+    setBdayWished(false);
+  }, [enquiry?.id]);
+
   if (!isOpen || !enquiry) return null;
+
+  const handleAutoBirthdayWish = async () => {
+    if (sendingBdayWa) return;
+    setSendingBdayWa(true);
+    try {
+      const res = await sendBirthdayWhatsApp('direct_enquiry', enquiry.id);
+      onNotify?.(
+        res.message || `Birthday wish sent to ${enquiry.name}!`,
+        res.whatsapp?.status === 'already_sent' ? 'info' : 'success'
+      );
+      setBdayWished(true);
+      await onRefreshBirthdays?.();
+    } catch (err: any) {
+      onNotify?.(err?.message || 'Failed to send birthday wish.', 'info');
+    } finally {
+      setSendingBdayWa(false);
+    }
+  };
 
   const badge = getStatusBadgeStyle(enquiry.lead_status);
   const isAdmitted = enquiry.lead_status === 'Admitted' || !!enquiry.converted_student_id;
@@ -314,6 +347,63 @@ const DirectEnquiryViewModal: React.FC<DirectEnquiryViewModalProps> = ({
             Close
           </button>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+            {isBirthdayToday(enquiry.dob) && (enquiry.mobile || enquiry.father_guardian_mobile) && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const phone = enquiry.mobile || enquiry.father_guardian_mobile || '';
+                    const waUrl = buildBirthdayWhatsAppUrl(enquiry.name, phone, instituteName);
+                    if (waUrl) window.open(waUrl, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="btn-secondary"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <App3DIcon name="whatsapp" size={16} /> Manual WhatsApp
+                </button>
+                {bdayWished ? (
+                  <span
+                    title="Already wished via Auto WhatsApp today"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '8px 12px',
+                      borderRadius: '10px',
+                      fontSize: '12.5px',
+                      fontWeight: 700,
+                      background: 'var(--success-badge-bg)',
+                      border: '1px solid var(--success-badge-border)',
+                      color: 'var(--success)',
+                    }}
+                  >
+                    Wished ✓
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={sendingBdayWa}
+                    onClick={handleAutoBirthdayWish}
+                    className="btn-secondary"
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      borderColor: 'rgba(16, 185, 129, 0.5)',
+                      background: 'linear-gradient(135deg, #10b981, #059669)',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {sendingBdayWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={16} />}
+                    {sendingBdayWa ? 'Sending...' : 'Auto Send Wish'}
+                  </button>
+                )}
+              </>
+            )}
             {onSendWhatsApp && (
               <button
                 type="button"

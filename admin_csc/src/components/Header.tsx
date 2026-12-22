@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Sun, Moon, Check } from 'lucide-react';
+import { Sun, Moon, Check, Menu } from 'lucide-react';
 import App3DIcon from './App3DIcon';
-import type { User } from '../types';
+import type { User, BirthdayItem } from '../types';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
+import { buildBirthdayWhatsAppUrl } from '../utils/whatsappDirect';
+import { sendBirthdayWhatsApp, sendAllBirthdaysWhatsApp } from '../services/whatsappService';
 
 interface HeaderProps {
   searchQuery: string;
@@ -19,7 +21,23 @@ interface HeaderProps {
   currentUser: User | null;
   setActiveTab: (tab: string) => void;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
+  onToggleSidebar?: () => void;
+  todayBirthdays?: BirthdayItem[];
+  onOpenBirthdayProfile?: (item: BirthdayItem) => void;
+  onRefreshBirthdays?: () => Promise<void> | void;
+  instituteName?: string;
 }
+
+const getBirthdaySourceLabel = (type: BirthdayItem['type']) => {
+  switch (type) {
+    case 'student':
+      return { label: 'Student', bg: 'var(--success-badge-bg)', color: 'var(--success)' };
+    case 'school_lead':
+      return { label: 'School Lead', bg: 'var(--info-badge-bg)', color: 'var(--accent-cyan)' };
+    case 'direct_enquiry':
+      return { label: 'Direct Enquiry', bg: 'var(--primary-muted)', color: 'var(--primary)' };
+  }
+};
 
 const Header: React.FC<HeaderProps> = ({
   searchQuery,
@@ -35,11 +53,70 @@ const Header: React.FC<HeaderProps> = ({
   setPalette,
   currentUser,
   setActiveTab,
-  triggerToast
+  triggerToast,
+  onToggleSidebar,
+  todayBirthdays = [],
+  onOpenBirthdayProfile,
+  onRefreshBirthdays,
+  instituteName,
 }) => {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
+  const [isBirthdayOpen, setIsBirthdayOpen] = useState(false);
+  const [sendingBirthdayKey, setSendingBirthdayKey] = useState<string | null>(null);
+  const [isSendingAllBirthdays, setIsSendingAllBirthdays] = useState(false);
+  const [localWishedKeys, setLocalWishedKeys] = useState<Record<string, boolean>>({});
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
+  const birthdayMenuRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  const hasUnwishedBirthday = todayBirthdays.some(
+    (b) => Boolean(b.phone) && !b.wished_today && !localWishedKeys[`${b.type}:${b.id}`]
+  );
+
+  const handleAutoSendSingleBirthday = async (e: React.MouseEvent, item: BirthdayItem) => {
+    e.stopPropagation();
+    const key = `${item.type}:${item.id}`;
+    if (sendingBirthdayKey || isSendingAllBirthdays) return;
+    setSendingBirthdayKey(key);
+    try {
+      const res = await sendBirthdayWhatsApp(item.type, item.id);
+      if (res.whatsapp?.status === 'already_sent') {
+        triggerToast(`Birthday wish already sent to ${item.name} today.`, 'info');
+      } else {
+        triggerToast(res.message || `Birthday wish sent to ${item.name}!`, 'success');
+      }
+      setLocalWishedKeys((prev) => ({ ...prev, [key]: true }));
+      await onRefreshBirthdays?.();
+    } catch (err: any) {
+      triggerToast(err?.message || 'Failed to send WhatsApp birthday wish.', 'info');
+    } finally {
+      setSendingBirthdayKey(null);
+    }
+  };
+
+  const handleAutoSendAllBirthdays = async () => {
+    if (isSendingAllBirthdays || !hasUnwishedBirthday) return;
+    setIsSendingAllBirthdays(true);
+    try {
+      const res = await sendAllBirthdaysWhatsApp();
+      triggerToast(
+        res.message || `Sent ${res.sent_count} birthday wish(es).`,
+        res.sent_count > 0 ? 'success' : 'info'
+      );
+      const nextMap: Record<string, boolean> = {};
+      for (const r of res.results || []) {
+        if (r.status === 'sent' || r.status === 'already_sent') {
+          nextMap[`${r.type}:${r.id}`] = true;
+        }
+      }
+      setLocalWishedKeys((prev) => ({ ...prev, ...nextMap }));
+      await onRefreshBirthdays?.();
+    } catch (err: any) {
+      triggerToast(err?.message || 'Failed to send bulk birthday wishes.', 'info');
+    } finally {
+      setIsSendingAllBirthdays(false);
+    }
+  };
 
   useEffect(() => {
     const handleGlobalSearchShortcut = (event: KeyboardEvent) => {
@@ -88,22 +165,58 @@ const Header: React.FC<HeaderProps> = ({
     };
   }, [isThemeOpen]);
 
+  useEffect(() => {
+    if (!isBirthdayOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (birthdayMenuRef.current && !birthdayMenuRef.current.contains(event.target as Node)) {
+        setIsBirthdayOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsBirthdayOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isBirthdayOpen]);
+
   const activePaletteMeta = ROYAL_THEME_PALETTES.find(p => p.id === palette) || ROYAL_THEME_PALETTES[0];
   const activeDotColor = theme === 'dark' ? activePaletteMeta.nightAccent : activePaletteMeta.dayAccent;
 
   return (
     <header className="header">
-      <div className="header-search">
-        <App3DIcon name="search" size={17} className="header-search-icon" />
-        <input 
-          ref={searchInputRef}
-          type="text" 
-          placeholder="Search students, staff, batches..." 
-          className="glass-input"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-        />
-        <kbd className="header-search-kbd">Ctrl K</kbd>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: 1, minWidth: 0 }}>
+        {onToggleSidebar && (
+          <button
+            type="button"
+            className="header-menu-btn"
+            onClick={onToggleSidebar}
+            aria-label="Toggle Navigation Menu"
+            title="Toggle Navigation Menu"
+          >
+            <Menu size={19} />
+          </button>
+        )}
+        <div className="header-search">
+          <App3DIcon name="search" size={17} className="header-search-icon" />
+          <input
+            ref={searchInputRef}
+            type="text"
+            placeholder="Search students, staff, batches..."
+            className="glass-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+          <kbd className="header-search-kbd">Ctrl K</kbd>
+        </div>
       </div>
 
       <div className="header-actions">
@@ -300,11 +413,251 @@ const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
-        {/* Notifications Alert Bell */}
-        <button className="icon-button" onClick={() => triggerToast('Check alerts logs in Broadcast module.', 'info')}>
-          <App3DIcon name="bell" size={21} />
-          <span className="badge-dot"></span>
-        </button>
+        {/* Today's Birthdays & Notifications Bell */}
+        <div ref={birthdayMenuRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className={`icon-button birthday-bell-btn ${todayBirthdays.length > 0 ? 'has-birthdays' : ''}`}
+            onClick={() => {
+              setIsThemeOpen(false);
+              setIsBirthdayOpen((prev) => !prev);
+            }}
+            title={todayBirthdays.length > 0 ? `${todayBirthdays.length} Birthday(s) Today!` : "Today's Birthdays & Alerts"}
+            aria-label="Today's Birthdays and Notifications"
+          >
+            <App3DIcon name="bell" size={21} />
+            {todayBirthdays.length > 0 && (
+              <span className="birthday-badge-count">{todayBirthdays.length}</span>
+            )}
+          </button>
+
+          {isBirthdayOpen && (
+            <div className="birthday-popover" role="dialog" aria-label="Today's Birthdays">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  paddingBottom: '10px',
+                  marginBottom: '10px',
+                  borderBottom: '1px solid var(--border-glass)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <App3DIcon name="star" size={19} />
+                  <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Today&apos;s Birthdays
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: todayBirthdays.length > 0 ? 'var(--danger-badge-bg)' : 'var(--primary-muted)',
+                      color: todayBirthdays.length > 0 ? 'var(--danger)' : 'var(--primary)',
+                    }}
+                  >
+                    {todayBirthdays.length}
+                  </span>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {hasUnwishedBirthday && (
+                    <button
+                      type="button"
+                      onClick={handleAutoSendAllBirthdays}
+                      disabled={isSendingAllBirthdays}
+                      className="btn-secondary"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        padding: '4px 9px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        borderColor: 'rgba(16, 185, 129, 0.45)',
+                        color: '#10b981',
+                        background: 'rgba(16, 185, 129, 0.12)',
+                      }}
+                    >
+                      {isSendingAllBirthdays ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={14} />}
+                      <span>{isSendingAllBirthdays ? 'Sending...' : 'Send All Auto'}</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsBirthdayOpen(false);
+                      setActiveTab('notifications');
+                    }}
+                    style={{
+                      background: 'transparent',
+                      border: 'none',
+                      color: 'var(--primary)',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      padding: 0,
+                    }}
+                  >
+                    Alerts →
+                  </button>
+                </div>
+              </div>
+
+              {todayBirthdays.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '22px 10px', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  No birthdays today
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '340px', overflowY: 'auto' }} className="custom-scrollbar">
+                  {todayBirthdays.map((item) => {
+                    const srcBadge = getBirthdaySourceLabel(item.type);
+                    const waUrl = item.phone ? buildBirthdayWhatsAppUrl(item.name, item.phone, instituteName) : null;
+                    const itemKey = `${item.type}:${item.id}`;
+                    const isWished = Boolean(item.wished_today || localWishedKeys[itemKey]);
+                    const isSendingThis = sendingBirthdayKey === itemKey;
+                    return (
+                      <div
+                        key={itemKey}
+                        onClick={() => {
+                          setIsBirthdayOpen(false);
+                          onOpenBirthdayProfile?.(item);
+                        }}
+                        style={{
+                          padding: '10px 11px',
+                          borderRadius: '11px',
+                          background: 'var(--bg-main)',
+                          border: '1px solid var(--border-glass)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                              <span
+                                style={{
+                                  fontSize: '13px',
+                                  fontWeight: 700,
+                                  color: 'var(--text-primary)',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {item.name}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '10px',
+                                  fontWeight: 700,
+                                  padding: '1px 7px',
+                                  borderRadius: '999px',
+                                  background: srcBadge.bg,
+                                  color: srcBadge.color,
+                                }}
+                              >
+                                {srcBadge.label}
+                              </span>
+                            </div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
+                              {item.age_turning !== null && item.age_turning > 0
+                                ? `Turning ${item.age_turning} today`
+                                : 'Birthday today'}{' '}
+                              • {item.phone || 'No phone'}
+                            </div>
+                          </div>
+                        </div>
+
+                        {item.phone && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            {waUrl && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  window.open(waUrl, '_blank', 'noopener,noreferrer');
+                                }}
+                                className="btn-secondary"
+                                title={`Open WhatsApp to send custom message to ${item.name}`}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  flex: 1,
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                <App3DIcon name="whatsapp" size={14} />
+                                <span>Manual</span>
+                              </button>
+                            )}
+
+                            {isWished ? (
+                              <span
+                                onClick={(e) => e.stopPropagation()}
+                                title="Already wished via Auto WhatsApp today"
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: 800,
+                                  borderRadius: '8px',
+                                  background: 'var(--success-badge-bg)',
+                                  border: '1px solid var(--success-badge-border)',
+                                  color: 'var(--success)',
+                                  flex: 1,
+                                  cursor: 'default',
+                                }}
+                              >
+                                Wished ✓
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={isSendingThis || isSendingAllBirthdays}
+                                onClick={(e) => handleAutoSendSingleBirthday(e, item)}
+                                title={`Auto-send official birthday template to ${item.name}`}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                  gap: '5px',
+                                  padding: '4px 10px',
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  borderRadius: '8px',
+                                  border: '1px solid rgba(16, 185, 129, 0.5)',
+                                  background: 'linear-gradient(135deg, #10b981, #059669)',
+                                  color: '#ffffff',
+                                  cursor: isSendingThis ? 'wait' : 'pointer',
+                                  flex: 1,
+                                }}
+                              >
+                                {isSendingThis ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={14} />}
+                                <span>{isSendingThis ? 'Sending...' : 'Auto'}</span>
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Profile badge */}
         <div className="user-profile" onClick={() => setActiveTab('profile')}>

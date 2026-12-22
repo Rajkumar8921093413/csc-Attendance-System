@@ -45,7 +45,7 @@ import ChatWidget from './components/ChatWidget';
 import InstallPwaModal from './components/InstallPwaModal';
 
 // Types
-import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead, DirectEnquiry } from './types';
+import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead, DirectEnquiry, BirthdayItem } from './types';
 import { apiFetch } from './utils/api';
 import {
   getStoredThemeMode,
@@ -67,6 +67,9 @@ function App() {
   const [selectedDirectEnquiryForAdmission, setSelectedDirectEnquiryForAdmission] = useState<DirectEnquiry | null>(null);
   const [leadsCount, setLeadsCount] = useState<number>(0);
   const [directEnquiriesCount, setDirectEnquiriesCount] = useState<number>(0);
+  const [todayBirthdays, setTodayBirthdays] = useState<BirthdayItem[]>([]);
+  const [initialViewLeadId, setInitialViewLeadId] = useState<number | null>(null);
+  const [initialViewEnquiryId, setInitialViewEnquiryId] = useState<number | null>(null);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
   const [geminiAiActive, setGeminiAiActive] = useState<boolean>(true);
   const [biometricActive, setBiometricActive] = useState<boolean>(false);
@@ -98,27 +101,68 @@ function App() {
 
   useEffect(() => {
     localStorage.setItem('csc_institute_profile', JSON.stringify(instituteProfile));
+    if (instituteProfile?.name) {
+      document.title = instituteProfile.name;
+    }
+    if (instituteProfile?.logoUrl) {
+      let link = document.querySelector("link[rel~='icon']") as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'icon';
+        document.head.appendChild(link);
+      }
+      link.href = instituteProfile.logoUrl;
+    }
   }, [instituteProfile]);
 
   useEffect(() => {
-    const fetchProfile = async () => {
+    const fetchPublicBranding = async () => {
       try {
-        const API_BASE = import.meta.env.VITE_API_BASE ?? '';
-        const res = await apiFetch(`${API_BASE}/api/settings/profile`);
+        const API_URL = import.meta.env.VITE_API_URL ?? '/api';
+        const res = await fetch(`${API_URL}/public/branding`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
         const data = await res.json();
         if (data.success && data.profile) {
           setInstituteProfile(prev => ({
             ...prev,
             ...data.profile,
-            logoUrl: data.profile.logoUrl || prev.logoUrl // fallback
+            logoUrl: data.profile.logoUrl ?? prev.logoUrl,
           }));
         }
       } catch (err) {
-        console.error('Failed to load profile from backend', err);
+        console.error('Failed to load public branding from backend', err);
       }
     };
-    fetchProfile();
+    fetchPublicBranding();
   }, []);
+
+  const refreshBirthdays = useCallback(async () => {
+    if (!isLoggedIn) {
+      setTodayBirthdays([]);
+      return;
+    }
+    try {
+      const API_URL = import.meta.env.VITE_API_URL ?? '/api';
+      const res = await apiFetch(`${API_URL}/birthdays/today`);
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data?.birthdays)) {
+        setTodayBirthdays(data.birthdays);
+      }
+    } catch {
+      // ignore background birthday check errors
+    }
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setTodayBirthdays([]);
+      return;
+    }
+    refreshBirthdays();
+  }, [isLoggedIn, refreshBirthdays]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -208,8 +252,52 @@ function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('All');
 
-  // Sidebar state
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  // Sidebar state (desktop persisted, <=1024px drawer starts closed)
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return true;
+    if (window.innerWidth <= 1024) return false;
+    const saved = localStorage.getItem('csc_sidebar_collapsed');
+    if (saved === 'true') return false;
+    if (saved === 'false') return true;
+    return window.innerWidth >= 1280;
+  });
+
+  const handleSetSidebarOpen = useCallback((next: boolean) => {
+    setIsSidebarOpen(next);
+    if (typeof window !== 'undefined' && window.innerWidth > 1024) {
+      try {
+        localStorage.setItem('csc_sidebar_collapsed', next ? 'false' : 'true');
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth <= 1024) {
+        setIsSidebarOpen(false);
+      } else {
+        const saved = localStorage.getItem('csc_sidebar_collapsed');
+        setIsSidebarOpen(saved === 'true' ? false : window.innerWidth >= 1280);
+      }
+    };
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleOpenBirthdayProfile = useCallback((item: BirthdayItem) => {
+    if (item.type === 'student') {
+      setSelectedStudentId(String(item.id));
+      setActiveTab('student_profile');
+    } else if (item.type === 'school_lead') {
+      setInitialViewLeadId(item.id);
+      setActiveTab('student_leads');
+    } else if (item.type === 'direct_enquiry') {
+      setInitialViewEnquiryId(item.id);
+      setActiveTab('direct_enquiries');
+    }
+  }, []);
 
   // PWA Install State
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -759,6 +847,13 @@ function App() {
 
       {isLoggedIn ? (
         <>
+          {isSidebarOpen && (
+            <div
+              className="sidebar-backdrop"
+              onClick={() => handleSetSidebarOpen(false)}
+              aria-hidden="true"
+            />
+          )}
           <Sidebar 
             activeTab={activeTab} 
             setActiveTab={setActiveTab} 
@@ -769,7 +864,7 @@ function App() {
             currentUser={currentUser} 
             onLogout={handleLogout} 
             isOpen={isSidebarOpen}
-            setIsOpen={setIsSidebarOpen}
+            setIsOpen={handleSetSidebarOpen}
             instituteProfile={instituteProfile}
           />
 
@@ -789,6 +884,11 @@ function App() {
               currentUser={currentUser}
               setActiveTab={setActiveTab}
               triggerToast={triggerToast}
+              onToggleSidebar={() => handleSetSidebarOpen(!isSidebarOpen)}
+              todayBirthdays={todayBirthdays}
+              onOpenBirthdayProfile={handleOpenBirthdayProfile}
+              onRefreshBirthdays={refreshBirthdays}
+              instituteName={instituteProfile?.name}
             />
 
             <div className="content-viewport">
@@ -824,6 +924,10 @@ function App() {
                     setActiveTab('student_add');
                   }}
                   showToast={(msg, type) => triggerToast(msg, type || 'success')}
+                  initialViewLeadId={initialViewLeadId}
+                  onClearInitialViewLead={() => setInitialViewLeadId(null)}
+                  instituteName={instituteProfile?.name}
+                  onRefreshBirthdays={refreshBirthdays}
                 />
               )}
 
@@ -837,6 +941,10 @@ function App() {
                     setActiveTab('student_add');
                   }}
                   triggerToast={(msg, type) => triggerToast(msg, type === 'error' ? 'warning' : (type || 'info'))}
+                  initialViewEnquiryId={initialViewEnquiryId}
+                  onClearInitialViewEnquiry={() => setInitialViewEnquiryId(null)}
+                  instituteName={instituteProfile?.name}
+                  onRefreshBirthdays={refreshBirthdays}
                 />
               )}
 
@@ -869,6 +977,11 @@ function App() {
                   }}
                   triggerToast={triggerToast}
                   currentUser={currentUser}
+                  instituteProfile={instituteProfile}
+                  isBirthdayWishedToday={todayBirthdays.some(
+                    (b) => b.type === 'student' && String(b.id) === String(selectedStudentId) && Boolean(b.wished_today)
+                  )}
+                  onRefreshBirthdays={refreshBirthdays}
                 />
               )}
 
@@ -1041,6 +1154,7 @@ function App() {
           onLogin={handleLoginSubmit} 
           onForgotTrigger={() => setShowForgotModal(true)} 
           isLoading={isLoginLoading}
+          instituteProfile={instituteProfile}
         />
       )}
 

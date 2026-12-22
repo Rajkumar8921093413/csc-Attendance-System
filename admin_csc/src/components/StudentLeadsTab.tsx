@@ -17,12 +17,20 @@ interface StudentLeadsTabProps {
   currentUser: User | null;
   onConvertToAdmission: (lead: StudentLead) => void;
   showToast?: (message: string, type?: 'success' | 'info') => void;
+  initialViewLeadId?: number | null;
+  onClearInitialViewLead?: () => void;
+  instituteName?: string;
+  onRefreshBirthdays?: () => Promise<void> | void;
 }
 
 const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
   currentUser: _currentUser,
   onConvertToAdmission,
   showToast,
+  initialViewLeadId,
+  onClearInitialViewLead,
+  instituteName,
+  onRefreshBirthdays,
 }) => {
   const [leads, setLeads] = useState<StudentLead[]>([]);
   const [stats, setStats] = useState<LeadStats>({
@@ -72,6 +80,31 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
   const tableCardRef = useRef<HTMLDivElement | null>(null);
   const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const { isTableScrolled } = useStickyTableScroll(tableCardRef, tableScrollRef);
+
+  useEffect(() => {
+    if (!initialViewLeadId) return;
+    let active = true;
+    studentLeadService
+      .getLeadById(initialViewLeadId)
+      .then((fetchedLead) => {
+        if (active && fetchedLead) {
+          setViewingLead(fetchedLead);
+        }
+      })
+      .catch(() => {
+        if (active && showToast) {
+          showToast('Unable to load lead profile details.', 'info');
+        }
+      })
+      .finally(() => {
+        if (active && onClearInitialViewLead) {
+          onClearInitialViewLead();
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [initialViewLeadId, onClearInitialViewLead, showToast]);
 
   const handleColumnFilterChange = (key: keyof typeof columnFilters, value: string) => {
     setColumnFilters(prev => ({ ...prev, [key]: value }));
@@ -1054,6 +1087,9 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
         lead={viewingLead}
         onEdit={openEditModal}
         onConvertToAdmission={onConvertToAdmission}
+        instituteName={instituteName}
+        onNotify={showToast}
+        onRefreshBirthdays={onRefreshBirthdays}
       />
 
       <ConfirmDialog
