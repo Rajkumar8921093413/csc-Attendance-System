@@ -8,6 +8,7 @@ import ConfirmDialog from './ConfirmDialog';
 import RowActionMenu from './RowActionMenu';
 import TableSkeleton from './TableSkeleton';
 import EmptyState from './EmptyState';
+import AppLoader from './AppLoader';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -321,9 +322,7 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
             {hasMore && (
               <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
                 {loadingMore ? (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px' }}>
-                    <span className="spinner spinner-sm" /> Loading more expenses...
-                  </div>
+                  <AppLoader variant="inline" label="Loading more expenses..." />
                 ) : (
                   <span style={{ fontSize: '12px' }}>Scroll for more expenses...</span>
                 )}

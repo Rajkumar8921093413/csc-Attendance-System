@@ -15,6 +15,7 @@ interface SidebarProps {
   studentsCount: number;
   leadsCount?: number;
   directEnquiriesCount?: number;
+  lowStockCount?: number;
   staffCount: number;
   currentUser: User | null;
   onLogout: () => void;
@@ -41,6 +42,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   studentsCount,
   leadsCount = 0,
   directEnquiriesCount = 0,
+  lowStockCount = 0,
   staffCount,
   currentUser,
   onLogout,
@@ -487,6 +489,29 @@ const Sidebar: React.FC<SidebarProps> = ({
               <App3DIcon name="receipt" size={22} className="menu-item-icon" />
               <span>Expenses Tracking</span>
             </div>
+          </div>
+        )}
+
+        {hasPermission('pos') && (
+          <div
+            className={`menu-item ${activeTab === 'pos' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('pos')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+            onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('pos'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="layers" size={22} className="menu-item-icon" />
+              <span>POS &amp; Inventory</span>
+            </div>
+            {lowStockCount > 0 && (
+              <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                {lowStockCount}
+              </span>
+            )}
           </div>
         )}
 

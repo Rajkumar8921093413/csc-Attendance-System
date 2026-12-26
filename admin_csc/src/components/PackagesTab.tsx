@@ -6,6 +6,7 @@ import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 import TableSkeleton from './TableSkeleton';
 import CardGridSkeleton from './CardGridSkeleton';
+import AppLoader from './AppLoader';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -364,9 +365,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
             {hasMorePackages && !searchQuery && (
               <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
                 {packagesLoading ? (
-                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                    <span className="spinner spinner-sm" /> Loading more packages...
-                  </div>
+                  <AppLoader variant="inline" label="Loading more packages..." />
                 ) : (
                   <span style={{ fontSize: '12px' }}>Scroll for more packages...</span>
                 )}
@@ -401,10 +400,7 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
       {viewMode === 'grid' && hasMorePackages && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {packagesLoading ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more packages...</span>
-            </>
+            <AppLoader variant="inline" label="Loading more packages..." />
           ) : (
             <span style={{ fontSize: '12px' }}>Scroll for more packages...</span>
           )}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { ChevronLeft, ChevronRight, Lock, Unlock, X } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import { staffAttendanceService, type StaffAttendance } from '../services/staffAttendanceService';
 
 const STATUS_COLORS: Record<string, { bg: string, text: string, code: string }> = {
@@ -192,7 +193,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
             zIndex: 100,
             borderRadius: '16px'
           }}>
-            <div className="spinner"></div>
+            <AppLoader variant="section" label="Refreshing attendance sheet..." minHeight="200px" />
           </div>
         )}
         

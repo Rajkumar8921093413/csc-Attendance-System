@@ -40,12 +40,14 @@ import StudentAddEditPage from './components/StudentAddEditPage';
 import StudentLeadsTab from './components/StudentLeadsTab';
 import DirectEnquiriesTab from './components/DirectEnquiriesTab';
 import NotificationsTab from './components/NotificationsTab';
+import PosTab, { type PosSubTab } from './components/pos/PosTab';
 import SettingsTab from './components/SettingsTab';
 import ChatWidget from './components/ChatWidget';
 import InstallPwaModal from './components/InstallPwaModal';
 
 // Types
 import type { ToastConfig, CourseItem, StaffMember, InstituteProfile, StudentLead, DirectEnquiry, BirthdayItem } from './types';
+import { getLowStockItems, type PosItem } from './services/posService';
 import { apiFetch } from './utils/api';
 import {
   getStoredThemeMode,
@@ -68,6 +70,9 @@ function App() {
   const [leadsCount, setLeadsCount] = useState<number>(0);
   const [directEnquiriesCount, setDirectEnquiriesCount] = useState<number>(0);
   const [todayBirthdays, setTodayBirthdays] = useState<BirthdayItem[]>([]);
+  const [lowStockItems, setLowStockItems] = useState<PosItem[]>([]);
+  const [posInitialSubTab, setPosInitialSubTab] = useState<PosSubTab | undefined>(undefined);
+  const [prefillRestockItem, setPrefillRestockItem] = useState<PosItem | null>(null);
   const [initialViewLeadId, setInitialViewLeadId] = useState<number | null>(null);
   const [initialViewEnquiryId, setInitialViewEnquiryId] = useState<number | null>(null);
   const [faceAiActive, setFaceAiActive] = useState<boolean>(true);
@@ -163,6 +168,27 @@ function App() {
     }
     refreshBirthdays();
   }, [isLoggedIn, refreshBirthdays]);
+
+  const refreshLowStock = useCallback(async () => {
+    if (!isLoggedIn) {
+      setLowStockItems([]);
+      return;
+    }
+    try {
+      const res = await getLowStockItems();
+      setLowStockItems(Array.isArray(res?.items) ? res.items : []);
+    } catch {
+      // ignore background low-stock check errors
+    }
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setLowStockItems([]);
+      return;
+    }
+    refreshLowStock();
+  }, [isLoggedIn, refreshLowStock]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -376,7 +402,7 @@ function App() {
   // Redirect restricted tabs dynamically
   useEffect(() => {
     if (isLoggedIn && currentUser) {
-      const allowedModules = ['dashboard', 'monitor', 'students', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'settings'];
+      const allowedModules = ['dashboard', 'monitor', 'students', 'staff', 'courses', 'packages', 'batches', 'offers', 'fees', 'pos', 'settings'];
       const currentModule = activeTab === 'kiosk' ? 'kiosk' : activeTab === 'monitor' ? 'dashboard' : activeTab; 
 
       // If activeTab is a core module and the user lacks view permission
@@ -860,6 +886,7 @@ function App() {
             studentsCount={students.length} 
             leadsCount={leadsCount}
             directEnquiriesCount={directEnquiriesCount}
+            lowStockCount={lowStockItems.length}
             staffCount={staff.length} 
             currentUser={currentUser} 
             onLogout={handleLogout} 
@@ -888,6 +915,12 @@ function App() {
               todayBirthdays={todayBirthdays}
               onOpenBirthdayProfile={handleOpenBirthdayProfile}
               onRefreshBirthdays={refreshBirthdays}
+              lowStockItems={lowStockItems}
+              onQuickRestockItem={(item) => {
+                setPrefillRestockItem(item);
+                setPosInitialSubTab('purchase');
+                setActiveTab('pos');
+              }}
               instituteName={instituteProfile?.name}
             />
 
@@ -982,6 +1015,7 @@ function App() {
                     (b) => b.type === 'student' && String(b.id) === String(selectedStudentId) && Boolean(b.wished_today)
                   )}
                   onRefreshBirthdays={refreshBirthdays}
+                  onLowStockChanged={refreshLowStock}
                 />
               )}
 
@@ -1082,12 +1116,28 @@ function App() {
                 />
               )}
 
+              {activeTab === 'pos' && (
+                <PosTab
+                  currentUser={currentUser}
+                  packages={packages}
+                  courses={courses}
+                  triggerToast={triggerToast}
+                  initialSubTab={posInitialSubTab}
+                  prefillRestockItem={prefillRestockItem}
+                  onClearPrefillRestock={() => setPrefillRestockItem(null)}
+                  onLowStockChanged={refreshLowStock}
+                />
+              )}
+
               {activeTab === 'offers' && (
                 <OffersTab triggerToast={triggerToast} currentUser={currentUser} />
               )}
 
               {activeTab === 'fees' && (
-                <FeesTab />
+                <FeesTab
+                  triggerToast={triggerToast as any}
+                  onLowStockChanged={refreshLowStock}
+                />
               )}
 
 

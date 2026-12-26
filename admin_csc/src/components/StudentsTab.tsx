@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import type { Student, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
@@ -55,11 +56,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
   };
 
   if (studentsLoading && students.length === 0) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-      </div>
-    );
+    return <AppLoader variant="section" label="Loading students directory..." minHeight="320px" />;
   }
 
   return (
@@ -141,6 +138,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
               <th>Contact No</th>
               <th>Enrolled Package</th>
               <th>Status</th>
+              <th>Book</th>
               <th className="sticky-action-col">Certificate</th>
             </tr>
           </thead>
@@ -203,6 +201,29 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                       {stu.status}
                     </span>
                   </td>
+                  <td style={{ padding: '16px 20px' }}>
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        color: stu.book_status === 'Issued' ? 'var(--success)' : 'var(--text-muted)',
+                        fontWeight: 600,
+                        fontSize: '12px',
+                        background: stu.book_status === 'Issued' ? 'var(--success-badge-bg)' : 'var(--bg-main)',
+                        padding: '4px 8px',
+                        borderRadius: '6px',
+                        border: stu.book_status === 'Issued' ? '1px solid var(--success-badge-border)' : '1px solid var(--border-glass)',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {stu.book_status === 'Issued' ? (
+                        <>
+                          <App3DIcon name="books" size={14} /> Book Given
+                        </>
+                      ) : 'Not Issued'}
+                    </span>
+                  </td>
                   <td className="sticky-action-col" style={{ padding: '16px 20px' }}>
                     <span style={{ 
                       display: 'inline-flex', 
@@ -232,7 +253,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           {hasMoreStudents && (
             <div ref={observerTarget} style={{ padding: '14px 16px', textAlign: 'center' }}>
               {studentsLoading ? (
-                <div className="pulse-indicator" style={{ display: 'inline-block', width: '20px', height: '20px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.2)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+                <AppLoader variant="inline" label="Loading more students..." />
               ) : (
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Scroll for more...</span>
               )}

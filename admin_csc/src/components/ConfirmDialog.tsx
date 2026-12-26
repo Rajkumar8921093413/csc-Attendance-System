@@ -2,6 +2,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 import { AlertTriangle, HelpCircle, X } from 'lucide-react';
 import { useEscapeKey } from '../hooks/useEscapeKey';
+import AppLoader from './AppLoader';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -184,7 +185,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
             disabled={isLoading}
             style={confirmBtnStyle}
           >
-            {isLoading && <span className="spinner spinner-sm" />}
+            {isLoading && <AppLoader variant="button" />}
             <span>{confirmLabel}</span>
           </button>
         </div>

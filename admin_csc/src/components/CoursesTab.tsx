@@ -6,6 +6,7 @@ import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 import TableSkeleton from './TableSkeleton';
 import CardGridSkeleton from './CardGridSkeleton';
+import AppLoader from './AppLoader';
 
 interface CoursesTabProps {
   courses: CourseItem[];
@@ -336,9 +337,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
                 {hasMoreCourses && !searchQuery && (
                   <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
                     {coursesLoading ? (
-                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                        <span className="spinner spinner-sm" /> Loading more courses...
-                      </div>
+                      <AppLoader variant="inline" label="Loading more courses..." />
                     ) : (
                       <span style={{ fontSize: '12px' }}>Scroll for more courses...</span>
                     )}
@@ -375,10 +374,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       {viewMode === 'grid' && hasMoreCourses && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {coursesLoading ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more courses...</span>
-            </>
+            <AppLoader variant="inline" label="Loading more courses..." />
           ) : (
             <span style={{ fontSize: '12px' }}>Scroll for more courses...</span>
           )}

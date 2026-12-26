@@ -26,24 +26,47 @@ class PaymentController extends Controller
             'payment_date' => 'required|date',
             'payment_mode' => 'required|string',
             'reference_no' => 'nullable|string',
+            'issue_book_item_id' => 'nullable|integer|exists:pos_items,id',
+            'issue_book_remarks' => 'nullable|string|max:500',
         ]);
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($validated, &$payment) {
-            $payment = \App\Models\Payment::create($validated);
+        $payment = null;
+        $bookIssue = null;
+
+        \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $request, &$payment, &$bookIssue) {
+            $paymentData = collect($validated)->only(['fee_id', 'amount', 'payment_date', 'payment_mode', 'reference_no'])->toArray();
+            $payment = \App\Models\Payment::create($paymentData);
 
             $fee = \App\Models\Fee::lockForUpdate()->findOrFail($validated['fee_id']);
             $fee->paid_amount += $validated['amount'];
             $fee->pending_amount = $fee->final_amount - $fee->paid_amount;
-            
+
             if ($fee->pending_amount <= 0) {
                 $fee->payment_status = 'Paid';
             } else {
                 $fee->payment_status = 'Partial';
             }
             $fee->save();
+
+            if (!empty($validated['issue_book_item_id']) && ($fee->pending_amount <= 0 || in_array($fee->payment_status, ['Paid', 'Completed'], true))) {
+                $bookIssue = PosController::performStudentBookIssue(
+                    studentId: (int) $fee->student_id,
+                    posItemId: (int) $validated['issue_book_item_id'],
+                    feeId: (int) $fee->id,
+                    quantity: 1,
+                    issuedDate: $validated['payment_date'],
+                    remarks: $validated['issue_book_remarks'] ?? 'Issued on full fee completion',
+                    issuedBy: $request->user()?->id
+                );
+            }
         });
 
-        return response()->json($payment, 201);
+        $payload = $payment->toArray();
+        if ($bookIssue) {
+            $payload['book_issue'] = $bookIssue->load('item');
+        }
+
+        return response()->json($payload, 201);
     }
 
     /**

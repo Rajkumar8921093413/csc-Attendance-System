@@ -5,6 +5,7 @@ import { useFormHotkeys } from '../hooks/useFormHotkeys';
 import { batchService } from '../services/batchService';
 import SearchableSelect from './SearchableSelect';
 import ConfirmDialog from './ConfirmDialog';
+import AppLoader from './AppLoader';
 
 import { courseService } from '../services/courseService';
 import { staffService } from '../services/staffService';
@@ -377,7 +378,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                 </button>
                 <button type="submit" className="btn-primary" disabled={isSubmitting}>
                   {isSubmitting ? (
-                    <span className="spinner spinner-sm" />
+                    <AppLoader variant="button" />
                   ) : <Save size={16} />}
                   <span>{editingBatch ? 'Save Batch Changes' : 'Create & Assign Students'}</span>
                   <kbd className="kbd-hint">Ctrl ↵</kbd>
@@ -398,10 +399,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
 
           <div className="student-assignment-scroll" style={{ flex: 1, overflowY: 'auto', paddingRight: '10px', maxHeight: 'calc(100vh - 280px)' }}>
             {isLoadingStudents ? (
-              <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)' }}>
-                <div className="pulse-indicator" style={{ width: '24px', height: '24px', margin: '0 auto 10px', borderRadius: '50%', border: '2px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-                Loading students...
-              </div>
+              <AppLoader variant="inline" label="Loading students..." />
             ) : students.length === 0 ? (
               <div style={{ textAlign: 'center', padding: '40px 0', color: 'var(--text-muted)', fontSize: '13px' }}>
                 No students are enrolled in this course yet.

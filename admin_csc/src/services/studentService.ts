@@ -53,7 +53,8 @@ export const studentService = {
       device_user_id: item.device_user_id,
       face_encoding: item.face_encoding,
       fingerprint_template: item.fingerprint_template,
-      certificate_status: item.certificate_status || 'Not Issued'
+      certificate_status: item.certificate_status || 'Not Issued',
+      book_status: item.book_status || 'Not Issued'
     }));
 
     return {

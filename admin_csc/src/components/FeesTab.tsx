@@ -6,19 +6,26 @@ import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
 import TableSkeleton from './TableSkeleton';
 import EmptyState from './EmptyState';
+import AppLoader from './AppLoader';
+import IssueBookModal from './pos/IssueBookModal';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 interface FeeRecord {
   id: number;
+  package_id?: number | null;
   student: {
+    id?: number;
     first_name: string;
     last_name: string;
     student_code: string;
     enrollment_no?: string;
     common_ent_no?: string;
+    package_id?: number | null;
+    book_status?: string;
   };
   package: {
+    id?: number;
     package_name: string;
     gst_percentage?: number;
   };
@@ -31,11 +38,17 @@ interface FeeRecord {
   created_at: string;
 }
 
-const FeesTab: React.FC = () => {
+interface FeesTabProps {
+  triggerToast?: (message: string, type?: 'success' | 'info' | 'warning') => void;
+  onLowStockChanged?: () => void;
+}
+
+const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) => {
   const [fees, setFees] = useState<FeeRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [selectedFee, setSelectedFee] = useState<FeeRecord | null>(null);
+  const [issueBookFee, setIssueBookFee] = useState<FeeRecord | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [isPrinting, setIsPrinting] = useState(false);
 
@@ -100,6 +113,7 @@ const FeesTab: React.FC = () => {
     if (filters.paid_amount && !String(fee.paid_amount || '').includes(filters.paid_amount)) return false;
     if (filters.pending_amount && !String(fee.pending_amount || '').includes(filters.pending_amount)) return false;
     if (filters.payment_status && fee.payment_status !== filters.payment_status) return false;
+    if (filters.book_status && (fee.student?.book_status || 'Not Issued') !== filters.book_status) return false;
     return true;
   });
 
@@ -243,7 +257,7 @@ const FeesTab: React.FC = () => {
           ref={tableScrollRef}
           className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
         >
-          <table className="glass-table sticky-header-table" style={{ minWidth: '820px' }}>
+          <table className="glass-table sticky-header-table" style={{ minWidth: '940px' }}>
           <thead>
             <tr className="sticky-col-header-row">
               <th>Date</th>
@@ -254,6 +268,7 @@ const FeesTab: React.FC = () => {
               <th>Paid</th>
               <th>Pending</th>
               <th>Status</th>
+              <th>Book Status</th>
               <th className="sticky-action-col" style={{ textAlign: 'right' }}>Actions</th>
             </tr>
             {/* Filter Row */}
@@ -285,15 +300,22 @@ const FeesTab: React.FC = () => {
                   <option value="Pending">Pending</option>
                 </select>
               </th>
+              <th style={{ padding: '8px 16px' }}>
+                <select className="filter-input" value={filters.book_status || ''} onChange={(e) => handleFilterChange('book_status', e.target.value)}>
+                  <option value="">All Books</option>
+                  <option value="Issued">Book Given</option>
+                  <option value="Not Issued">Not Issued</option>
+                </select>
+              </th>
               <th className="sticky-action-col" style={{ padding: '8px 20px' }}></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <TableSkeleton rows={6} columns={9} />
+              <TableSkeleton rows={6} columns={10} />
             ) : filteredFees.length === 0 ? (
               <tr>
-                <td colSpan={9} style={{ padding: 0 }}>
+                <td colSpan={10} style={{ padding: 0 }}>
                   <EmptyState
                     icon="money-bag"
                     title="No Fee Records Found"
@@ -316,8 +338,19 @@ const FeesTab: React.FC = () => {
                   <td style={{ padding: '16px 20px' }}>
                     {getStatusBadge(fee.payment_status)}
                   </td>
+                  <td style={{ padding: '16px 16px' }}>
+                    {(fee.student?.book_status || 'Not Issued') === 'Issued' ? (
+                      <span style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: 'var(--success-badge-bg)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
+                        Book Given
+                      </span>
+                    ) : (
+                      <span style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, background: 'var(--bg-main)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)', whiteSpace: 'nowrap' }}>
+                        Not Issued
+                      </span>
+                    )}
+                  </td>
                   <td className="sticky-action-col" style={{ padding: '16px 20px', textAlign: 'right' }}>
-                    {fee.payment_status !== 'Paid' && (
+                    {fee.payment_status !== 'Paid' ? (
                       <button 
                         onClick={() => setSelectedFee(fee)}
                         className="btn-primary" 
@@ -325,6 +358,25 @@ const FeesTab: React.FC = () => {
                       >
                         <App3DIcon name="money-bag" size={15} /> Collect
                       </button>
+                    ) : (fee.student?.book_status || 'Not Issued') !== 'Issued' && fee.student?.id ? (
+                      <button
+                        type="button"
+                        onClick={() => setIssueBookFee(fee)}
+                        className="btn-secondary"
+                        style={{
+                          padding: '6px 11px',
+                          fontSize: '12px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '5px',
+                          borderColor: 'var(--success-badge-border)',
+                          color: 'var(--success)',
+                        }}
+                      >
+                        <App3DIcon name="books" size={15} /> Issue Book
+                      </button>
+                    ) : (
+                      <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--success)' }}>Completed</span>
                     )}
                   </td>
                 </tr>
@@ -337,9 +389,7 @@ const FeesTab: React.FC = () => {
           {hasMore && (
             <div ref={observerTarget} style={{ textAlign: 'center', padding: '14px 16px', color: 'var(--text-muted)' }}>
               {loadingMore ? (
-                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px' }}>
-                  <span className="spinner spinner-sm" /> Loading more fees...
-                </div>
+                <AppLoader variant="inline" label="Loading more fees..." />
               ) : (
                 <span style={{ fontSize: '12px' }}>Scroll for more fee records...</span>
               )}
@@ -374,13 +424,38 @@ const FeesTab: React.FC = () => {
           feeId={selectedFee.id}
           studentName={`${selectedFee.student?.first_name} ${selectedFee.student?.last_name}`}
           pendingAmount={Number(selectedFee.pending_amount)}
+          studentBookStatus={selectedFee.student?.book_status}
+          packageId={selectedFee.package_id ?? selectedFee.package?.id ?? selectedFee.student?.package_id}
           onClose={() => setSelectedFee(null)}
           onSuccess={() => {
             setSelectedFee(null);
             fetchFees(1, true);
+            onLowStockChanged?.();
           }}
         />
       )}
+
+      <IssueBookModal
+        isOpen={Boolean(issueBookFee)}
+        onClose={() => setIssueBookFee(null)}
+        student={
+          issueBookFee?.student?.id
+            ? {
+                id: issueBookFee.student.id,
+                name: `${issueBookFee.student.first_name} ${issueBookFee.student.last_name}`.trim(),
+                enrollment_no: issueBookFee.student.enrollment_no || issueBookFee.student.student_code,
+                package_id: issueBookFee.package_id ?? issueBookFee.package?.id ?? issueBookFee.student.package_id,
+                package_name: issueBookFee.package?.package_name,
+              }
+            : null
+        }
+        feeId={issueBookFee?.id ?? null}
+        onIssued={() => {
+          fetchFees(1, true);
+          onLowStockChanged?.();
+        }}
+        triggerToast={(msg, type) => triggerToast?.(msg, type)}
+      />
 
       <style>{`
         .filter-input {

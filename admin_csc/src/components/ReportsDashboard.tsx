@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { RefreshCw } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const ReportsDashboard: React.FC = () => {
@@ -27,14 +27,7 @@ const ReportsDashboard: React.FC = () => {
   const COLORS = ['#10b981', '#ef4444']; // Green for Present, Red for Absent
 
   if (loading) {
-    return (
-      <div className="page-transition" style={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-         <div className="pulse-indicator" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '16px' }}>
-            <RefreshCw className="spin" size={32} color="var(--primary)" />
-            <span style={{ color: 'var(--text-secondary)' }}>Loading Reports...</span>
-         </div>
-      </div>
-    );
+    return <AppLoader variant="section" label="Loading reports..." minHeight="360px" />;
   }
 
   const pieData = data ? [

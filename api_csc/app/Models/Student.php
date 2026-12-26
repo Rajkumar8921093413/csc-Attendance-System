@@ -45,10 +45,13 @@ class Student extends Model
         'status_reason',
         'transfer_to',
         'certificate_status',
+        'book_status',
+        'book_issued_at',
     ];
 
     protected $casts = [
         'dob' => 'date',
+        'book_issued_at' => 'datetime',
     ];
 
     /**
@@ -131,5 +134,13 @@ class Student extends Model
         return $this->hasOne(WhatsAppLog::class, 'reference_id')
             ->where('module', 'new_admission')
             ->latestOfMany();
+    }
+
+    /**
+     * Get the POS book issue records for this student.
+     */
+    public function bookIssues()
+    {
+        return $this->hasMany(PosBookIssue::class, 'student_id')->orderByDesc('id');
     }
 }

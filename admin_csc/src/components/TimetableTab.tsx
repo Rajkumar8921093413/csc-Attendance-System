@@ -1,6 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Filter, MapPin, UserSquare2, ChevronLeft, ChevronRight } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import { batchService } from '../services/batchService';
 import { staffService } from '../services/staffService';
 
@@ -204,11 +205,7 @@ const TimetableTab: React.FC<TimetableTabProps> = () => {
   }, [staff, batches, availabilityTargetDate]);
 
   if (isLoading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-      </div>
-    );
+    return <AppLoader variant="section" label="Loading timetable schedules..." minHeight="320px" />;
   }
 
   // Helper to calculate top and height percentages for positioning

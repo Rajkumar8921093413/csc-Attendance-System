@@ -3,6 +3,7 @@ import { Calendar, Clock, Users, Building } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import CardGridSkeleton from './CardGridSkeleton';
 import EmptyState from './EmptyState';
+import AppLoader from './AppLoader';
 
 import type { User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -243,10 +244,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
       {hasMoreBatches && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {batchesLoading ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more batches...</span>
-            </>
+            <AppLoader variant="inline" label="Loading more batches..." />
           ) : (
             <span style={{ fontSize: '12px' }}>Scroll for more batches...</span>
           )}

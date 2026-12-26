@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Sun, Moon, Check, Menu } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import type { User, BirthdayItem } from '../types';
+import type { PosItem } from '../services/posService';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 import { buildBirthdayWhatsAppUrl } from '../utils/whatsappDirect';
 import { sendBirthdayWhatsApp, sendAllBirthdaysWhatsApp } from '../services/whatsappService';
@@ -25,6 +27,8 @@ interface HeaderProps {
   todayBirthdays?: BirthdayItem[];
   onOpenBirthdayProfile?: (item: BirthdayItem) => void;
   onRefreshBirthdays?: () => Promise<void> | void;
+  lowStockItems?: PosItem[];
+  onQuickRestockItem?: (item: PosItem) => void;
   instituteName?: string;
 }
 
@@ -58,15 +62,19 @@ const Header: React.FC<HeaderProps> = ({
   todayBirthdays = [],
   onOpenBirthdayProfile,
   onRefreshBirthdays,
+  lowStockItems = [],
+  onQuickRestockItem,
   instituteName,
 }) => {
   const [isThemeOpen, setIsThemeOpen] = useState(false);
   const [isBirthdayOpen, setIsBirthdayOpen] = useState(false);
+  const [isLowStockOpen, setIsLowStockOpen] = useState(false);
   const [sendingBirthdayKey, setSendingBirthdayKey] = useState<string | null>(null);
   const [isSendingAllBirthdays, setIsSendingAllBirthdays] = useState(false);
   const [localWishedKeys, setLocalWishedKeys] = useState<Record<string, boolean>>({});
   const themeMenuRef = useRef<HTMLDivElement | null>(null);
   const birthdayMenuRef = useRef<HTMLDivElement | null>(null);
+  const lowStockMenuRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const hasUnwishedBirthday = todayBirthdays.some(
@@ -187,6 +195,29 @@ const Header: React.FC<HeaderProps> = ({
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [isBirthdayOpen]);
+
+  useEffect(() => {
+    if (!isLowStockOpen) return;
+
+    const handleClickOutside = (event: MouseEvent) => {
+      if (lowStockMenuRef.current && !lowStockMenuRef.current.contains(event.target as Node)) {
+        setIsLowStockOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsLowStockOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isLowStockOpen]);
 
   const activePaletteMeta = ROYAL_THEME_PALETTES.find(p => p.id === palette) || ROYAL_THEME_PALETTES[0];
   const activeDotColor = theme === 'dark' ? activePaletteMeta.nightAccent : activePaletteMeta.dayAccent;
@@ -413,6 +444,125 @@ const Header: React.FC<HeaderProps> = ({
           )}
         </div>
 
+        {/* Low Stock POS Alert Popover */}
+        <div ref={lowStockMenuRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            className={`icon-button ${lowStockItems.length > 0 ? 'birthday-bell-btn has-birthdays' : ''}`}
+            onClick={() => {
+              setIsThemeOpen(false);
+              setIsBirthdayOpen(false);
+              setIsLowStockOpen((prev) => !prev);
+            }}
+            title={lowStockItems.length > 0 ? `${lowStockItems.length} Low Stock Item(s)` : 'POS Stock Alerts'}
+            aria-label="POS Low Stock Alerts"
+          >
+            <App3DIcon name="layers" size={20} />
+            {lowStockItems.length > 0 && (
+              <span className="birthday-badge-count">{lowStockItems.length}</span>
+            )}
+          </button>
+
+          {isLowStockOpen && (
+            <div className="birthday-popover" role="dialog" aria-label="Low Stock Inventory Alerts">
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  paddingBottom: '10px',
+                  marginBottom: '10px',
+                  borderBottom: '1px solid var(--border-glass)',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <App3DIcon name={lowStockItems.length > 0 ? 'error' : 'ok'} size={18} />
+                  <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Low Stock Alerts (&lt;= 10)
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      padding: '2px 8px',
+                      borderRadius: '999px',
+                      background: lowStockItems.length > 0 ? 'var(--danger-badge-bg)' : 'var(--success-badge-bg)',
+                      color: lowStockItems.length > 0 ? 'var(--danger)' : 'var(--success)',
+                    }}
+                  >
+                    {lowStockItems.length}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsLowStockOpen(false);
+                    setActiveTab('pos');
+                  }}
+                  style={{
+                    background: 'transparent',
+                    border: 'none',
+                    color: 'var(--primary)',
+                    fontSize: '11.5px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  Open POS →
+                </button>
+              </div>
+
+              {lowStockItems.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '20px 10px', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  All inventory items are well stocked.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '320px', overflowY: 'auto' }} className="custom-scrollbar">
+                  {lowStockItems.map((item) => (
+                    <div
+                      key={item.id}
+                      style={{
+                        padding: '10px 11px',
+                        borderRadius: '11px',
+                        background: 'var(--danger-badge-bg)',
+                        border: '1px solid var(--danger-badge-border)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {item.name}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--danger)', fontWeight: 700, marginTop: '2px' }}>
+                          {item.item_code} • {item.current_stock <= 0 ? 'Out of Stock (0)' : `Only ${item.current_stock} ${item.unit} left`}
+                        </div>
+                      </div>
+                      {onQuickRestockItem && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsLowStockOpen(false);
+                            onQuickRestockItem(item);
+                          }}
+                          className="btn-primary"
+                          style={{ padding: '5px 10px', fontSize: '11px', flexShrink: 0 }}
+                        >
+                          Quick Restock
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         {/* Today's Birthdays & Notifications Bell */}
         <div ref={birthdayMenuRef} style={{ position: 'relative' }}>
           <button
@@ -420,6 +570,7 @@ const Header: React.FC<HeaderProps> = ({
             className={`icon-button birthday-bell-btn ${todayBirthdays.length > 0 ? 'has-birthdays' : ''}`}
             onClick={() => {
               setIsThemeOpen(false);
+              setIsLowStockOpen(false);
               setIsBirthdayOpen((prev) => !prev);
             }}
             title={todayBirthdays.length > 0 ? `${todayBirthdays.length} Birthday(s) Today!` : "Today's Birthdays & Alerts"}
@@ -481,7 +632,7 @@ const Header: React.FC<HeaderProps> = ({
                         background: 'rgba(16, 185, 129, 0.12)',
                       }}
                     >
-                      {isSendingAllBirthdays ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={14} />}
+                      {isSendingAllBirthdays ? <AppLoader variant="button" /> : <App3DIcon name="whatsapp" size={14} />}
                       <span>{isSendingAllBirthdays ? 'Sending...' : 'Send All Auto'}</span>
                     </button>
                   )}
@@ -644,7 +795,7 @@ const Header: React.FC<HeaderProps> = ({
                                   flex: 1,
                                 }}
                               >
-                                {isSendingThis ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={14} />}
+                                {isSendingThis ? <AppLoader variant="button" /> : <App3DIcon name="whatsapp" size={14} />}
                                 <span>{isSendingThis ? 'Sending...' : 'Auto'}</span>
                               </button>
                             )}

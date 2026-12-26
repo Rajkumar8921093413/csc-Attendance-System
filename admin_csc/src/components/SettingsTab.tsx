@@ -31,6 +31,7 @@ import type { InstituteProfile } from '../types';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
 import RolesManager from './RolesManager';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import { apiFetch } from '../utils/api';
 import {
   getWhatsAppConfig,
@@ -348,7 +349,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
           className="btn-primary" 
           style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 24px', fontSize: '14px', borderRadius: '12px' }}
         >
-          {isSaving ? <span className="spinner" style={{ width: 16, height: 16, border: '2px solid white', borderTopColor: 'transparent' }} /> : <Save size={18} />}
+          {isSaving ? <AppLoader variant="button" /> : <Save size={18} />}
           {isSaving ? 'Saving Changes...' : 'Save Settings'}
         </button>
       </div>
@@ -712,7 +713,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                         opacity: (isTestingGemini || geminiKeys.length === 0) ? 0.7 : 1
                       }}
                     >
-                      {isTestingGemini ? <span className="spinner" style={{ width: 16, height: 16, border: '2px solid white', borderTopColor: 'transparent' }} /> : <Zap size={16} />}
+                      {isTestingGemini ? <AppLoader variant="button" /> : <Zap size={16} />}
                       {isTestingGemini ? 'Testing...' : 'Test Connection & Save'}
                     </button>
                   </div>
@@ -892,7 +893,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                       className="btn-primary"
                       style={{ background: '#10b981', borderColor: '#059669' }}
                     >
-                      {isSavingWa ? <span className="spinner spinner-sm" /> : <Save size={16} />}
+                      {isSavingWa ? <AppLoader variant="button" /> : <Save size={16} />}
                       {isSavingWa ? 'Saving...' : 'Save WhatsApp Settings'}
                     </button>
                   </div>
@@ -931,7 +932,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                       className="btn-secondary"
                       style={{ borderColor: 'var(--primary)', color: 'var(--primary)' }}
                     >
-                      {isTestingWa ? <span className="spinner spinner-sm" /> : <Zap size={15} />}
+                      {isTestingWa ? <AppLoader variant="button" /> : <Zap size={15} />}
                       {isTestingWa ? 'Sending...' : 'Send Test Message'}
                     </button>
                   </div>
@@ -1394,7 +1395,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
                   className="btn-primary" 
                   style={{ background: 'var(--success)', padding: '14px 28px', fontSize: '16px', display: 'inline-flex', alignItems: 'center', gap: '10px', boxShadow: '0 8px 24px rgba(16, 185, 129, 0.25)' }}
                 >
-                  {isBackingUp ? <span className="spinner" style={{ width: 20, height: 20, border: '2px solid white', borderTopColor: 'transparent' }} /> : <Database size={20} />}
+                  {isBackingUp ? <AppLoader variant="button" size="md" /> : <Database size={20} />}
                   {isBackingUp ? 'Generating Backup...' : 'Generate New Backup'}
                 </button>
               </div>

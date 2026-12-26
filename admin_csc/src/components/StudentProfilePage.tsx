@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { ArrowLeft, User, BookOpen, DollarSign, CalendarCheck, MapPin, Phone, Mail, Award, Clock } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AppLoader from './AppLoader';
 import { studentService } from '../services/studentService';
 import StudentEditModal from './StudentEditModal';
 import PaymentModal from './PaymentModal';
+import IssueBookModal from './pos/IssueBookModal';
 import { createPortal } from 'react-dom';
 import FeeReceiptPrint from './FeeReceiptPrint';
 import type { InstituteProfile } from '../types';
@@ -13,11 +15,12 @@ import { sendBirthdayWhatsApp } from '../services/whatsappService';
 interface StudentProfilePageProps {
   studentId: string;
   onBack: () => void;
-  triggerToast: (message: string, type?: 'success' | 'info') => void;
+  triggerToast: (message: string, type?: 'success' | 'info' | 'warning') => void;
   currentUser?: any;
   instituteProfile?: InstituteProfile;
   isBirthdayWishedToday?: boolean;
   onRefreshBirthdays?: () => Promise<void> | void;
+  onLowStockChanged?: () => void;
 }
 
 const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
@@ -28,6 +31,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   instituteProfile,
   isBirthdayWishedToday = false,
   onRefreshBirthdays,
+  onLowStockChanged,
 }) => {
   const [activeTab, setActiveTab] = useState<'personal' | 'academics' | 'fees'>('personal');
   const [studentData, setStudentData] = useState<any>(null);
@@ -37,6 +41,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   const [sendingBdayWa, setSendingBdayWa] = useState(false);
   const [bdayWishedLocal, setBdayWishedLocal] = useState(false);
   const [selectedFee, setSelectedFee] = useState<any>(null);
+  const [isIssueBookModalOpen, setIsIssueBookModalOpen] = useState(false);
+  const [issueBookFeeId, setIssueBookFeeId] = useState<number | null>(null);
   
   // Print functionality states
   const [printFee, setPrintFee] = useState<any>(null);
@@ -131,12 +137,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   };
 
   if (loading || !studentData) {
-    return (
-      <div className="page-transition" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', minHeight: '60vh' }}>
-        <div className="pulse-indicator" style={{ width: '64px', height: '64px', borderRadius: '50%', border: '4px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-        <p style={{ marginTop: '24px', color: 'var(--text-muted)', fontSize: '14px', fontWeight: '500' }}>Fetching entire profile records...</p>
-      </div>
-    );
+    return <AppLoader variant="section" label="Fetching entire profile records..." minHeight="60vh" />;
   }
 
   const renderPersonalTab = () => (
@@ -292,6 +293,61 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               <div style={{ fontSize: '14px', fontWeight: '500', color: studentData.certificate_status === 'Issued' ? 'var(--success)' : 'var(--text-primary)' }}>
                 {studentData.certificate_status || 'Not Issued'}
               </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Course Book Status</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <span
+                  style={{
+                    fontSize: '12px',
+                    fontWeight: 700,
+                    padding: '4px 10px',
+                    borderRadius: '999px',
+                    background: studentData.book_status === 'Issued' ? 'var(--success-badge-bg)' : 'var(--bg-main)',
+                    border: `1px solid ${studentData.book_status === 'Issued' ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
+                    color: studentData.book_status === 'Issued' ? 'var(--success)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {studentData.book_status === 'Issued' ? 'Book Given' : (studentData.book_status || 'Not Issued')}
+                </span>
+                {studentData.book_status !== 'Issued' && (() => {
+                  const hasPaidFee = Boolean(studentData.fees?.some((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0));
+                  return (
+                    <button
+                      type="button"
+                      disabled={!hasPaidFee}
+                      title={hasPaidFee ? 'Issue course book now' : 'Complete full fees payment first to issue book'}
+                      onClick={() => {
+                        const paidFee = studentData.fees?.find((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0);
+                        setIssueBookFeeId(paidFee?.id ?? null);
+                        setIsIssueBookModalOpen(true);
+                      }}
+                      className="btn-secondary"
+                      style={{
+                        padding: '4px 10px',
+                        fontSize: '12px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '5px',
+                        opacity: hasPaidFee ? 1 : 0.55,
+                        cursor: hasPaidFee ? 'pointer' : 'not-allowed',
+                      }}
+                    >
+                      <App3DIcon name="books" size={14} /> Issue Book
+                    </button>
+                  );
+                })()}
+              </div>
+              {Array.isArray(studentData.book_issues) && studentData.book_issues.length > 0 && (
+                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  {studentData.book_issues.slice(0, 3).map((bi: any) => (
+                    <div key={bi.id} style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                      &bull; {bi.item?.name || `Item #${bi.pos_item_id}`} ({bi.status} • {bi.issued_date?.split('T')[0]})
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
             
             {studentData.status === 'Transfer' && studentData.transfer_to && (
@@ -560,13 +616,25 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                 >
                   <App3DIcon name="print" size={17} /> Print Summary
                 </button>
-                {fee.payment_status !== 'Paid' && (
+                {fee.payment_status !== 'Paid' ? (
                   <button 
                     onClick={() => setSelectedFee(fee)}
                     className="btn-primary" 
                     style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
                     <App3DIcon name="money-bag" size={17} /> Collect Payment
+                  </button>
+                ) : studentData.book_status !== 'Issued' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIssueBookFeeId(fee.id);
+                      setIsIssueBookModalOpen(true);
+                    }}
+                    className="btn-primary"
+                    style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
+                  >
+                    <App3DIcon name="books" size={17} /> Issue Book
                   </button>
                 )}
               </div>
@@ -765,7 +833,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                     color: '#ffffff',
                   }}
                 >
-                  {sendingBdayWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={16} />}
+                  {sendingBdayWa ? <AppLoader variant="button" /> : <App3DIcon name="whatsapp" size={16} />}
                   {sendingBdayWa ? 'Sending...' : 'Auto Send Wish'}
                 </button>
               )}
@@ -785,7 +853,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                 color: '#10b981',
               }}
             >
-              {sendingWa ? <span className="spinner spinner-sm" /> : <App3DIcon name="whatsapp" size={17} />}
+              {sendingWa ? <AppLoader variant="button" /> : <App3DIcon name="whatsapp" size={17} />}
               {sendingWa ? 'Sending...' : 'Resend Admission WhatsApp'}
             </button>
           )}
@@ -871,6 +939,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           studentName={`${studentData.first_name} ${studentData.last_name}`}
           pendingAmount={Number(selectedFee.pending_amount)}
           editPayment={paymentToEdit}
+          studentBookStatus={studentData.book_status}
+          packageId={selectedFee.package_id ?? studentData.package_id}
           onClose={() => {
             setSelectedFee(null);
             setPaymentToEdit(null);
@@ -879,10 +949,29 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
             setSelectedFee(null);
             setPaymentToEdit(null);
             fetchStudent();
+            onLowStockChanged?.();
             triggerToast(paymentToEdit ? 'Payment successfully updated!' : 'Payment successfully recorded!', 'success');
           }}
         />
       )}
+
+      <IssueBookModal
+        isOpen={isIssueBookModalOpen}
+        onClose={() => setIsIssueBookModalOpen(false)}
+        student={{
+          id: studentData.id,
+          name: `${studentData.first_name} ${studentData.last_name}`.trim(),
+          enrollment_no: studentData.enrollment_no || studentData.student_code,
+          package_id: studentData.package_id,
+          package_name: studentData.package?.package_name,
+        }}
+        feeId={issueBookFeeId}
+        onIssued={() => {
+          fetchStudent();
+          onLowStockChanged?.();
+        }}
+        triggerToast={triggerToast}
+      />
 
       {/* Hidden Print Container injected into body */}
       {createPortal(

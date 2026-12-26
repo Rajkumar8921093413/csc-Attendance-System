@@ -1,4 +1,4 @@
-import { apiFetch } from '../utils/api';
+import { apiFetch, handleApiError } from '../utils/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL ?? '/api';
 
@@ -26,7 +26,15 @@ export const feeService = {
     return await response.json();
   },
 
-  async collectPayment(payload: { fee_id: number | string, amount: number, payment_date: string, payment_mode: string, reference_no?: string }) {
+  async collectPayment(payload: {
+    fee_id: number | string;
+    amount: number;
+    payment_date: string;
+    payment_mode: string;
+    reference_no?: string;
+    issue_book_item_id?: number | null;
+    issue_book_remarks?: string;
+  }) {
     const response = await apiFetch(`${API_BASE_URL}/payments`, {
       method: 'POST',
       headers: {
@@ -35,7 +43,7 @@ export const feeService = {
       },
       body: JSON.stringify(payload)
     });
-    if (!response.ok) throw new Error('Failed to collect payment');
+    if (!response.ok) throw await handleApiError(response, 'Failed to collect payment');
     return await response.json();
   },
 

@@ -5,6 +5,7 @@ import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
 import ChangePasswordModal from './ChangePasswordModal';
 import CardGridSkeleton from './CardGridSkeleton';
+import AppLoader from './AppLoader';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface StaffTabProps {
@@ -569,10 +570,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
       {hasMoreStaff && !searchQuery && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {staffLoading ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 10px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more staff...</span>
-            </>
+            <AppLoader variant="inline" label="Loading more staff..." />
           ) : (
             <span style={{ fontSize: '12px' }}>Scroll for more staff...</span>
           )}

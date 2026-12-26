@@ -11,7 +11,7 @@ class FeeController extends Controller
      */
     public function index(Request $request)
     {
-        $query = \App\Models\Fee::with(['student', 'package', 'student.batches'])->orderBy('created_at', 'desc');
+        $query = \App\Models\Fee::with(['student', 'student.bookIssues.item', 'package', 'student.batches'])->orderBy('created_at', 'desc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -28,7 +28,7 @@ class FeeController extends Controller
 
     public function show(string $id)
     {
-        $fee = \App\Models\Fee::with(['student', 'package'])->findOrFail($id);
+        $fee = \App\Models\Fee::with(['student', 'student.bookIssues.item', 'package'])->findOrFail($id);
         return response()->json($fee);
     }
 

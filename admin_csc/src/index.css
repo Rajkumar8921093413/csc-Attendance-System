@@ -1011,6 +1011,89 @@ select.filter-input option {
   vertical-align: middle;
 }
 
+.app-loader-ring {
+  display: inline-block;
+  border-radius: 50%;
+  border-style: solid;
+  border-color: var(--border-glass);
+  border-top-color: var(--primary);
+  border-right-color: var(--primary);
+  animation: spin 0.72s linear infinite;
+  box-sizing: border-box;
+  flex-shrink: 0;
+}
+
+.app-loader-button {
+  border-color: rgba(148, 163, 184, 0.35);
+  border-top-color: currentColor;
+  border-right-color: currentColor;
+}
+
+.app-loader-ring-sm {
+  width: 15px;
+  height: 15px;
+  border-width: 2px;
+}
+
+.app-loader-ring-md {
+  width: 24px;
+  height: 24px;
+  border-width: 2.5px;
+}
+
+.app-loader-ring-lg {
+  width: 44px;
+  height: 44px;
+  border-width: 3.5px;
+}
+
+.app-loader-inline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.app-loader-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 48px 20px;
+  min-height: 260px;
+  color: var(--text-secondary);
+}
+
+.app-loader-orbital {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px;
+  border-radius: 999px;
+  background: var(--primary-muted);
+  box-shadow: 0 0 24px var(--primary-glow);
+}
+
+.app-loader-ring-core {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--primary);
+  opacity: 0.75;
+}
+
+.app-loader-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
 .spinner-sm {
   width: 16px;
   height: 16px;
@@ -1428,11 +1511,13 @@ select.filter-input option {
 .skeleton-bar {
   height: 13px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--border-glass);
+  opacity: 0.85;
 }
 
 :root[data-theme='light'] .skeleton-bar {
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--border-glass);
+  opacity: 0.9;
 }
 
 .table-skeleton-row td {

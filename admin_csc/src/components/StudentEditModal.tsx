@@ -7,6 +7,7 @@ import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
 import PackageModal from './PackageModal';
+import AppLoader from './AppLoader';
 
 interface StudentEditModalProps {
   show: boolean;
@@ -761,7 +762,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             </button>
             <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
               {isSubmitting ? (
-                <div className="pulse-indicator" style={{ width: '16px', height: '16px', borderRadius: '50%', border: '2px solid rgba(255, 255, 255, 0.3)', borderTopColor: '#fff', animation: 'spin 1s linear infinite' }}></div>
+                <AppLoader variant="button" />
               ) : <Save size={16} />}
               Save Changes
             </button>

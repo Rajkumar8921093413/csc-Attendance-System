@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import App3DIcon from './App3DIcon';
 import CardGridSkeleton from './CardGridSkeleton';
 import EmptyState from './EmptyState';
+import AppLoader from './AppLoader';
 import { offerService } from '../services/offerService';
 import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
@@ -248,10 +249,7 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
       {hasMore && (
         <div ref={observerTarget} style={{ textAlign: 'center', marginTop: '24px', padding: '16px', color: 'var(--text-muted)' }}>
           {loadingMore ? (
-            <>
-              <div className="loader" style={{ margin: '0 auto 8px' }}></div>
-              <span style={{ fontSize: '13px' }}>Loading more offers...</span>
-            </>
+            <AppLoader variant="inline" label="Loading more offers..." />
           ) : (
             <span style={{ fontSize: '12px' }}>Scroll for more offers...</span>
           )}

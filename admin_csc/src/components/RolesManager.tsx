@@ -20,7 +20,7 @@ interface Role {
 
 const MODULES = [
   'dashboard', 'kiosk', 'students', 'attendance', 'staff', 'courses', 
-  'packages', 'offers', 'batches', 'timetable', 'fees', 'expenses', 
+  'packages', 'offers', 'batches', 'timetable', 'fees', 'expenses', 'pos',
   'analytics', 'reports', 'notifications', 'settings', 'profile'
 ];
 

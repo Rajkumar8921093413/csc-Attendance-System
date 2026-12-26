@@ -166,4 +166,38 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Chat
     Route::post('/chat', [\App\Http\Controllers\GeminiController::class, 'chat']);
+
+    // POS, Inventory, Book Issues & Hardware Service Maintenance
+    Route::prefix('pos')->group(function () {
+        Route::get('/low-stock', [\App\Http\Controllers\PosController::class, 'lowStock']);
+        Route::get('/summary', [\App\Http\Controllers\PosController::class, 'summary'])->middleware('check.permission:pos,view');
+
+        // Inventory Items
+        Route::get('/items', [\App\Http\Controllers\PosController::class, 'items'])->middleware('check.permission:pos,view');
+        Route::post('/items', [\App\Http\Controllers\PosController::class, 'storeItem'])->middleware('check.permission:pos,add');
+        Route::put('/items/{id}', [\App\Http\Controllers\PosController::class, 'updateItem'])->middleware('check.permission:pos,edit');
+        Route::delete('/items/{id}', [\App\Http\Controllers\PosController::class, 'destroyItem'])->middleware('check.permission:pos,delete');
+        Route::post('/items/{id}/adjust', [\App\Http\Controllers\PosController::class, 'adjustItem'])->middleware('check.permission:pos,edit');
+
+        // Bulk / Single Purchases
+        Route::get('/purchases', [\App\Http\Controllers\PosController::class, 'purchases'])->middleware('check.permission:pos,view');
+        Route::get('/purchases/{id}', [\App\Http\Controllers\PosController::class, 'showPurchase'])->middleware('check.permission:pos,view');
+        Route::post('/purchases', [\App\Http\Controllers\PosController::class, 'storePurchase'])->middleware('check.permission:pos,add');
+
+        // Stock Audit Ledger
+        Route::get('/movements', [\App\Http\Controllers\PosController::class, 'movements'])->middleware('check.permission:pos,view');
+
+        // Student Book Issues (Full-Fees-Paid Enrolled Students Only)
+        Route::get('/book-issues', [\App\Http\Controllers\PosController::class, 'bookIssues'])->middleware('check.permission:pos,view');
+        Route::get('/book-issues/eligible-students', [\App\Http\Controllers\PosController::class, 'eligibleStudents'])->middleware('check.permission:pos,view');
+        Route::post('/book-issues', [\App\Http\Controllers\PosController::class, 'issueBook'])->middleware('check.permission:pos,add');
+        Route::post('/book-issues/{id}/return', [\App\Http\Controllers\PosController::class, 'returnBookIssue'])->middleware('check.permission:pos,edit');
+
+        // Hardware / Computer Service Maintenance
+        Route::get('/services', [\App\Http\Controllers\PosController::class, 'services'])->middleware('check.permission:pos,view');
+        Route::post('/services', [\App\Http\Controllers\PosController::class, 'storeService'])->middleware('check.permission:pos,add');
+        Route::put('/services/{id}', [\App\Http\Controllers\PosController::class, 'updateService'])->middleware('check.permission:pos,edit');
+        Route::delete('/services/{id}', [\App\Http\Controllers\PosController::class, 'destroyService'])->middleware('check.permission:pos,delete');
+        Route::post('/services/{id}/status', [\App\Http\Controllers\PosController::class, 'updateServiceStatus'])->middleware('check.permission:pos,edit');
+    });
 });

@@ -19,7 +19,7 @@ class StudentController extends Controller
      */
     public function index(Request $request)
     {
-        $query = Student::with(['package', 'batches', 'offer', 'documents', 'siblings', 'fees']);
+        $query = Student::with(['package', 'batches', 'offer', 'documents', 'siblings', 'fees', 'bookIssues.item']);
 
         // Dynamic Filtering from AG Grid
         $allowedFilters = [
@@ -27,7 +27,7 @@ class StudentController extends Controller
             'aadhar_card_no', 'status', 'category', 'school_college_name', 
             'standard', 'enrollment_no', 'common_ent_no', 'father_name', 
             'father_mobile', 'guardian_name', 'guardian_occupation', 
-            'temp_address', 'perm_address', 'dob', 'created_at'
+            'temp_address', 'perm_address', 'dob', 'created_at', 'book_status'
         ];
 
         foreach ($allowedFilters as $filter) {
@@ -99,7 +99,7 @@ class StudentController extends Controller
             $allowedSorts = [
                 'id', 'first_name', 'last_name', 'student_code', 'mobile', 'email',
                 'gender', 'status', 'category', 'school_college_name', 'standard',
-                'enrollment_no', 'common_ent_no', 'dob', 'created_at'
+                'enrollment_no', 'common_ent_no', 'dob', 'created_at', 'book_status'
             ];
             if ($sortField === 'student_name') {
                 $query->orderBy('first_name', $sortOrder);
@@ -138,7 +138,8 @@ class StudentController extends Controller
             'siblings', 
             'documents',
             'offer',
-            'latestAdmissionWhatsappLog'
+            'latestAdmissionWhatsappLog',
+            'bookIssues.item'
         ])->findOrFail($id);
 
         return response()->json($student);

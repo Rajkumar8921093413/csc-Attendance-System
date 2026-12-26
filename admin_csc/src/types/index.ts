@@ -38,6 +38,7 @@ export interface Student {
   fingerprint_template?: string;
   device_user_id?: string | number | null;
   certificate_status?: 'Not Issued' | 'Issued' | string;
+  book_status?: 'Not Issued' | 'Issued' | 'Not Applicable' | string;
 }
 
 export interface StaffMember {
