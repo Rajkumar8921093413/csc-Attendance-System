@@ -4,6 +4,7 @@ import App3DIcon from './App3DIcon';
 import type { StaffMember } from '../types';
 import { staffService } from '../services/staffService';
 import ChangePasswordModal from './ChangePasswordModal';
+import CardGridSkeleton from './CardGridSkeleton';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 
 interface StaffTabProps {
@@ -119,7 +120,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
               display: 'inline-flex', 
               alignItems: 'center', 
               gap: '8px', 
-              background: 'rgba(255,255,255,0.04)', 
+              background: 'var(--bg-main)',
               border: '1px solid var(--border-glass)',
               cursor: 'pointer'
             }}
@@ -301,19 +302,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
 
             {/* BATCHES & ATTENDANCE LOADING BLOCK */}
             {detailsLoading ? (
-              <div className="glass-panel" style={{ padding: '40px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
-                <div className="pulse-indicator" style={{ 
-                  width: '32px', 
-                  height: '32px', 
-                  borderRadius: '50%', 
-                  border: '2px solid var(--border-glass-hover)', 
-                  borderTopColor: 'var(--primary)', 
-                  animation: 'spin 1s linear infinite' 
-                }}></div>
-                <span style={{ fontSize: '12px', color: 'var(--text-muted)', fontWeight: '600' }}>
-                  Syncing dynamic assignments and biometric attendance...
-                </span>
-              </div>
+              <CardGridSkeleton count={2} columns={2} height={140} />
             ) : (
               <>
 
@@ -330,7 +319,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                   ) : (
                     <div className="responsive-grid-2">
                       {selectedStaff.batches.map((batch: any) => (
-                        <div key={batch.id} className="glass-panel" style={{ padding: '16px', background: 'rgba(255,255,255,0.01)', border: '1px solid var(--border-glass)' }}>
+                        <div key={batch.id} className="glass-panel" style={{ padding: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)' }}>
                           <h4 style={{ fontSize: '14px', fontWeight: '700', color: 'var(--text-primary)', marginBottom: '8px' }}>
                             {batch.batch_name}
                           </h4>
@@ -384,7 +373,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                         </thead>
                         <tbody>
                           {selectedStaff.attendance.map((log: any) => (
-                            <tr key={log.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.02)' }}>
+                            <tr key={log.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                               <td style={{ padding: '10px', color: 'var(--text-secondary)', fontWeight: '500' }}>
                                 {new Date(log.attendance_date).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })}
                               </td>
@@ -471,19 +460,7 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
 
       {/* STAFF LIST */}
       {staffLoading && staff.length === 0 ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
-          <div className="pulse-indicator" style={{ 
-            width: '48px', 
-            height: '48px', 
-            borderRadius: '50%', 
-            border: '3px solid var(--border-glass-hover)', 
-            borderTopColor: 'var(--primary)', 
-            animation: 'spin 1s linear infinite' 
-          }}></div>
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '500', letterSpacing: '0.5px' }}>
-            Fetching Staff Directory from Database...
-          </span>
-        </div>
+        <CardGridSkeleton count={6} columns={3} height={180} />
       ) : processedStaff.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
           <App3DIcon name="search" size={48} style={{ marginBottom: '16px' }} />

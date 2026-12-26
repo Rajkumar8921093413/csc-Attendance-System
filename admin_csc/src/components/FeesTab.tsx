@@ -5,6 +5,7 @@ import { feeService } from '../services/feeService';
 import PaymentModal from './PaymentModal';
 import FeeStatementPrint from './FeeStatementPrint';
 import TableSkeleton from './TableSkeleton';
+import EmptyState from './EmptyState';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -113,15 +114,6 @@ const FeesTab: React.FC = () => {
   const totalCollected = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.paid_amount || '0'), 0);
   const totalPending = filteredFees.reduce((acc, fee) => acc + parseFloat(fee.pending_amount || '0'), 0);
   const averageCollectionRate = totalExpected > 0 ? ((totalCollected / totalExpected) * 100).toFixed(1) : '0.0';
-
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-      </div>
-    );
-  }
-
 
   return (
     <div style={{ padding: '4px 0 32px 0' }}>
@@ -298,11 +290,15 @@ const FeesTab: React.FC = () => {
           </thead>
           <tbody>
             {loading ? (
-              <TableSkeleton rows={6} columns={7} />
+              <TableSkeleton rows={6} columns={9} />
             ) : filteredFees.length === 0 ? (
               <tr>
-                <td colSpan={7} style={{ padding: '48px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                  No fee records found.
+                <td colSpan={9} style={{ padding: 0 }}>
+                  <EmptyState
+                    icon="money-bag"
+                    title="No Fee Records Found"
+                    description="No student fee accounts match your current search or status filters."
+                  />
                 </td>
               </tr>
             ) : (

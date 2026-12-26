@@ -120,12 +120,12 @@ const ReportsDashboard: React.FC = () => {
           <div style={{ height: '300px', width: '100%' }}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.weekly_data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(255,255,255,0.05)" />
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border-glass)" />
                 <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} dy={10} />
                 <YAxis axisLine={false} tickLine={false} tick={{ fill: 'var(--text-muted)', fontSize: 12 }} />
                 <Tooltip 
-                  cursor={{ fill: 'rgba(255,255,255,0.02)' }}
-                  contentStyle={{ backgroundColor: 'var(--bg-card)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', boxShadow: '0 10px 25px rgba(0,0,0,0.5)' }}
+                  cursor={{ fill: 'var(--primary-muted)' }}
+                  contentStyle={{ backgroundColor: 'var(--bg-modal)', border: '1px solid var(--border-glass)', borderRadius: '12px', boxShadow: 'var(--shadow-lg)' }}
                 />
                 <Legend iconType="circle" wrapperStyle={{ paddingTop: '20px' }} />
                 <Bar dataKey="present" name="Present" fill="var(--success)" radius={[4, 4, 0, 0]} barSize={24} />
@@ -198,7 +198,7 @@ const ReportsDashboard: React.FC = () => {
              </thead>
              <tbody>
                {data.recent_activity.map((activity: any) => (
-                 <tr key={activity.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                 <tr key={activity.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                    <td style={{ padding: '16px', color: 'var(--text-primary)', fontWeight: '500' }}>{activity.student_name}</td>
                    <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>{activity.date}</td>
                    <td style={{ padding: '16px', color: 'var(--text-secondary)' }}>{activity.time_in || 'N/A'}</td>

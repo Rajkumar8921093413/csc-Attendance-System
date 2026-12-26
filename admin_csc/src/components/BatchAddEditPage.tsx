@@ -301,7 +301,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '120px', overflowY: 'auto' }} className="custom-scrollbar">
                           {trainerActiveBatches.map(tb => (
-                            <div key={tb.id} style={{ fontSize: '11px', background: 'rgba(255,255,255,0.05)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
+                            <div key={tb.id} style={{ fontSize: '11px', background: 'var(--bg-main)', padding: '6px 8px', borderRadius: '4px', border: '1px solid var(--border-glass)' }}>
                                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
                                  <strong style={{ color: 'var(--text-primary)' }}>{tb.batch_name}</strong>
                                  <span style={{ color: tb.status?.toLowerCase() === 'active' ? 'var(--success)' : 'var(--primary)', fontSize: '9px', fontWeight: 'bold', textTransform: 'uppercase' }}>{tb.status}</span>
@@ -441,13 +441,13 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                                   {student.mobile && <span>📱 {student.mobile}</span>}
                                 </div>
                                 {student.package?.package_name && (
-                                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', background: 'rgba(255,255,255,0.03)', padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content', border: '1px solid var(--border-glass)' }}>
+                                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', background: 'var(--bg-main)', padding: '2px 8px', borderRadius: '4px', display: 'inline-flex', alignItems: 'center', gap: '4px', width: 'fit-content', border: '1px solid var(--border-glass)' }}>
                                     📦 {student.package.package_name}
                                   </div>
                                 )}
                              </div>
                              {displayBatches.length > 0 && (
-                               <div style={{ fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '12px', background: 'rgba(255,255,255,0.05)', color: 'var(--text-secondary)' }}>
+                               <div style={{ fontSize: '11px', fontWeight: '600', padding: '2px 8px', borderRadius: '12px', background: 'var(--primary-muted)', color: 'var(--primary)' }}>
                                  {displayBatches.length} Existing Batch{displayBatches.length > 1 ? 'es' : ''}
                                </div>
                              )}

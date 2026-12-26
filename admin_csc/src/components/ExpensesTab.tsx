@@ -7,6 +7,7 @@ import AddExpenseModal from './AddExpenseModal';
 import ConfirmDialog from './ConfirmDialog';
 import RowActionMenu from './RowActionMenu';
 import TableSkeleton from './TableSkeleton';
+import EmptyState from './EmptyState';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -144,14 +145,6 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
     return <span style={{ padding: '4px 8px', borderRadius: '4px', fontSize: '11px', fontWeight: '600', backgroundColor: 'rgba(239, 68, 68, 0.1)', color: 'var(--accent-pink)' }}>Pending</span>;
   };
 
-  if (loading) {
-    return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-      </div>
-    );
-  }
-
   return (
     <div style={{ padding: '4px 0 32px 0', animation: 'fadeIn 0.5s ease-out' }}>
       
@@ -270,7 +263,20 @@ const ExpensesTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'erro
                 {loading ? (
                   <TableSkeleton rows={6} columns={7} />
                 ) : expenses.length === 0 ? (
-                  <tr><td colSpan={7} style={{ padding: '40px', textAlign: 'center', color: 'var(--text-muted)' }}>No expenses recorded for this period.</td></tr>
+                  <tr>
+                    <td colSpan={7} style={{ padding: 0 }}>
+                      <EmptyState
+                        icon="receipt"
+                        title="No Expenses Recorded"
+                        description="No expenses match the selected month, year, or category filters."
+                        actionLabel="Record Expense"
+                        onAction={() => {
+                          setEditingExpense(null);
+                          setIsModalOpen(true);
+                        }}
+                      />
+                    </td>
+                  </tr>
                 ) : (
                   expenses.map(exp => (
                     <tr key={exp.id} style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s' }}>

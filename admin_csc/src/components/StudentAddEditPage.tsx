@@ -733,7 +733,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
               <div className="form-group">
                 <label>Enrollment No (Staff 4-digits)</label>
                 <div style={{ display: 'flex', alignItems: 'center' }}>
-                  <span style={{ padding: '0 12px', background: 'rgba(255,255,255,0.05)', border: '1px solid var(--border-glass)', borderRight: 'none', borderRadius: '8px 0 0 8px', height: '42px', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
+                  <span style={{ padding: '0 12px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRight: 'none', borderRadius: '8px 0 0 8px', height: '42px', display: 'flex', alignItems: 'center', color: 'var(--text-secondary)' }}>
                     {getEnrollmentPrefix()}
                   </span>
                   <input type="text" className="glass-input" style={{ borderRadius: '0 8px 8px 0' }} name="enrollment_no_staff" value={formData.enrollment_no_staff} onChange={handleChange} placeholder="e.g. 7526" maxLength={4} />
@@ -779,11 +779,11 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
               {/* Mini Receipt Ledger */}
               <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
-                <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
                   <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
                 </div>
-                <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Discount Applied</div>
                   <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount}</div>
                 </div>
@@ -906,7 +906,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {documentFiles.map((doc, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'rgba(255,255,255,0.03)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                     <div className="form-group" style={{ margin: 0, flex: 1 }}>
                       <input type="text" className="glass-input" value={doc.name} onChange={(e) => updateDocumentName(idx, e.target.value)} placeholder="Document Name (e.g. Aadhaar Card)" />
                     </div>
@@ -939,7 +939,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                 {siblings.map((sib, idx) => (
-                  <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+                  <div key={idx} style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                       <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary)' }}>Sibling #{idx + 1}</h4>
                       <button type="button" onClick={() => removeSibling(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0 }}>

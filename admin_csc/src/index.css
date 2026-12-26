@@ -581,10 +581,20 @@ textarea {
   color: var(--text-primary);
 }
 
+/* Global Keyboard Accessibility Focus Ring */
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
 .glass-input {
   background: var(--bg-input);
   border: 1px solid var(--border-glass);
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 9px 13px;
   color: var(--text-primary);
   outline: none;
@@ -636,7 +646,7 @@ select.glass-input option {
   color: var(--btn-primary-text);
   border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 9px 18px;
-  border-radius: 8px;
+  border-radius: 9px;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 13.5px;
@@ -671,7 +681,7 @@ select.glass-input option {
   color: var(--text-primary);
   border: 1px solid var(--border-glass);
   padding: 9px 18px;
-  border-radius: 8px;
+  border-radius: 9px;
   font-family: var(--font-sans);
   font-weight: 600;
   font-size: 13.5px;

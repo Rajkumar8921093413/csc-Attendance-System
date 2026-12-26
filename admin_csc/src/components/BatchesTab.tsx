@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { Calendar, Clock, Users, Building } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import CardGridSkeleton from './CardGridSkeleton';
+import EmptyState from './EmptyState';
 
 import type { User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -44,9 +46,19 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
 
   if (batchesLoading && batches.length === 0) {
     return (
-      <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
-        <div className="pulse-indicator" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-        <p style={{ marginTop: '16px', color: 'var(--text-muted)' }}>Loading operational batches...</p>
+      <div className="fade-in" style={{ paddingBottom: '40px' }}>
+        <div className="page-title-section">
+          <div>
+            <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+                <App3DIcon name="school" size={28} />
+              </span>
+              <span>Operational Batches</span>
+            </h2>
+            <p className="page-subtitle">Manage class schedules, trainers, and student capacity.</p>
+          </div>
+        </div>
+        <CardGridSkeleton count={6} columns={3} height={180} />
       </div>
     );
   }
@@ -122,17 +134,14 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
       </div>
 
       {batches.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <App3DIcon name="school" size={50} style={{ marginBottom: '16px' }} />
-          <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Batches Configured</h3>
-          <p style={{ color: 'var(--text-secondary)', maxWidth: '400px', margin: '0 auto 24px', fontSize: '14px' }}>
-            Create your first batch to start assigning students to courses and scheduling trainers.
-          </p>
-          {checkPermission('batches', 'add') && (
-            <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <App3DIcon name="plus" size={16} /> Create First Batch
-            </button>
-          )}
+        <div className="glass-panel">
+          <EmptyState
+            icon="school"
+            title="No Batches Configured"
+            description="Create your first batch to start assigning students to courses and scheduling trainers."
+            actionLabel={checkPermission('batches', 'add') ? 'Create First Batch' : undefined}
+            onAction={checkPermission('batches', 'add') ? onAddBatchTrigger : undefined}
+          />
         </div>
       ) : processedBatches.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -151,7 +160,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
             <div key={batch.id} className="glass-panel" style={{ padding: '24px', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               
               {/* Status Indicator */}
-              <div style={{ position: 'absolute', top: 0, right: 0, padding: '6px 12px', background: `rgba(255,255,255,0.05)`, borderBottomLeftRadius: '10px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', color: getStatusColor(batch.status), borderBottom: `1px solid rgba(255,255,255,0.05)`, borderLeft: `1px solid rgba(255,255,255,0.05)` }}>
+              <div style={{ position: 'absolute', top: 0, right: 0, padding: '6px 12px', background: 'var(--bg-main)', borderBottomLeftRadius: '10px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', color: getStatusColor(batch.status), borderBottom: '1px solid var(--border-glass)', borderLeft: '1px solid var(--border-glass)' }}>
                 {batch.status}
               </div>
 

@@ -309,7 +309,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Personal Information</h4>
               
               {/* Profile Photo Upload */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '24px', padding: '16px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '24px', padding: '16px', background: 'var(--bg-main)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
                 <div style={{ width: '80px', height: '80px', borderRadius: '50%', background: 'var(--bg-main)', overflow: 'hidden', border: '2px solid var(--border-glass)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                   {!deletePhoto && studentData.photo ? (
                     <img src={`${import.meta.env.VITE_API_BASE || ''}/storage/${studentData.photo}`} alt="Profile" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
@@ -605,11 +605,11 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
 
                 {/* Mini Receipt Ledger */}
                 <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                  <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
                     <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
                   </div>
-                  <div style={{ flex: 1, background: 'rgba(255,255,255,0.02)', padding: '12px 16px', borderRadius: '8px' }}>
+                  <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Discount Applied</div>
                     <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount}</div>
                   </div>
@@ -674,7 +674,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                   {siblings.map((sib, idx) => (
-                    <div key={idx} style={{ background: 'rgba(255,255,255,0.02)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+                    <div key={idx} style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
                         <h4 style={{ margin: 0, fontSize: '13px', color: 'var(--text-secondary)' }}>Sibling #{idx + 1}</h4>
                         <button type="button" onClick={() => removeSibling(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0 }}>
@@ -704,7 +704,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Manage Existing Documents</h4>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {existingDocuments.filter(doc => !deletedDocumentIds.includes(doc.id)).map(doc => (
-                    <div key={doc.id} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                    <div key={doc.id} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                       <div style={{ flex: 1 }}>
                         <div style={{ fontSize: '14px', fontWeight: '500', color: 'var(--text-primary)' }}>{doc.document_name}</div>
                         <a href={`${import.meta.env.VITE_API_BASE || ''}/storage/${doc.file_path}`} target="_blank" rel="noreferrer" style={{ fontSize: '11px', color: 'var(--primary)', textDecoration: 'none' }}>View File</a>
@@ -738,7 +738,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                   {documentFiles.map((doc, idx) => (
-                    <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'rgba(255,255,255,0.02)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                    <div key={idx} style={{ display: 'flex', gap: '16px', alignItems: 'center', background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                       <div style={{ flex: 1 }}>
                         <input type="text" className="glass-input" value={doc.name} onChange={(e) => updateDocumentName(idx, e.target.value)} placeholder="Document Title (e.g. 10th Marksheet)" style={{ marginBottom: '4px' }} />
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{doc.file.name} ({(doc.file.size / 1024).toFixed(1)} KB)</div>

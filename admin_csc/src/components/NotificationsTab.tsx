@@ -10,6 +10,7 @@ import {
   Activity
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import EmptyState from './EmptyState';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
 const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|'info') => void }> = ({ triggerToast }) => {
@@ -355,7 +356,18 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
               </tr>
             </thead>
             <tbody>
-              {recentHistory.map((item, idx) => (
+              {recentHistory.length === 0 ? (
+                <tr>
+                  <td colSpan={5} style={{ padding: 0 }}>
+                    <EmptyState
+                      icon="megaphone"
+                      title="No Broadcasts Sent Yet"
+                      description="Messages and automated broadcast alerts will appear here once sent."
+                    />
+                  </td>
+                </tr>
+              ) : (
+                recentHistory.map((item, idx) => (
                 <tr key={item.id} style={{ borderBottom: idx !== recentHistory.length - 1 ? '1px solid var(--border-glass)' : 'none', transition: 'background 0.2s', cursor: 'pointer' }} onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-card-hover)'} onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}>
                   <td style={{ padding: '16px', fontSize: '14px', color: 'var(--text-primary)', fontWeight: '500' }}>{item.title}</td>
                   <td style={{ padding: '16px', fontSize: '13px', color: 'var(--text-secondary)' }}>{item.audience}</td>
@@ -375,7 +387,8 @@ const NotificationsTab: React.FC<{ triggerToast: (msg: string, type?: 'success'|
                     </span>
                   </td>
                 </tr>
-              ))}
+                ))
+              )}
             </tbody>
           </table>
         </div>

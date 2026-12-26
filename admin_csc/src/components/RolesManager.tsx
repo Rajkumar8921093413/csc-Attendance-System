@@ -189,7 +189,7 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
             <div className="table-responsive-wrapper">
             <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '480px' }}>
               <thead>
-                <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
+                <tr style={{ background: 'var(--bg-main)', borderBottom: '1px solid var(--border-glass)' }}>
                   <th style={{ padding: '16px', textAlign: 'left', color: 'var(--text-muted)' }}>Role Name</th>
                   <th style={{ padding: '16px', textAlign: 'left', color: 'var(--text-muted)' }}>Permissions Configured</th>
                   <th style={{ padding: '16px', textAlign: 'right', color: 'var(--text-muted)' }}>Actions</th>
@@ -266,7 +266,7 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast }) => {
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '14px' }}>
                 <thead>
-                  <tr style={{ background: 'rgba(255,255,255,0.02)', borderBottom: '1px solid var(--border-glass)' }}>
+                  <tr style={{ background: 'var(--bg-main)', borderBottom: '1px solid var(--border-glass)' }}>
                     <th style={{ padding: '12px', textAlign: 'left', color: 'var(--text-muted)' }}>Module</th>
                     <th style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)' }}>View</th>
                     <th style={{ padding: '12px', textAlign: 'center', color: 'var(--text-muted)' }}>Add</th>

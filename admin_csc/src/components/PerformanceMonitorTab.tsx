@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import App3DIcon from './App3DIcon';
+import CardGridSkeleton from './CardGridSkeleton';
 import type { InstituteProfile } from '../types';
 import { apiFetch } from '../utils/api';
 
@@ -57,8 +58,12 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
 
   if (loading || !data) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%', minHeight: '500px' }}>
-        <div className="pulse-indicator" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid var(--border-glass)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      <div className="page-transition" style={{ paddingBottom: '40px', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div className="glass-panel shimmer-wrapper" style={{ padding: '24px', minHeight: '90px' }}>
+          <div className="skeleton-bar" style={{ width: '240px', height: '24px', marginBottom: '10px' }} />
+          <div className="skeleton-bar" style={{ width: '420px', maxWidth: '80%', height: '14px' }} />
+        </div>
+        <CardGridSkeleton count={6} columns={3} height={150} />
       </div>
     );
   }
@@ -67,7 +72,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
 
   return (
     <div className="page-transition" style={{ paddingBottom: '40px' }}>
-      <div className="page-title-section hologram-float" style={{ animationDuration: '8s', marginBottom: '32px' }}>
+      <div className="page-title-section" style={{ marginBottom: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
           <div className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
             <App3DIcon name="combo-chart" size={28} />
@@ -123,7 +128,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Today's Admissions: {today.total_admissions}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '350px', overflowY: 'auto' }} className="custom-scrollbar">
             {today.recent_admissions?.map((adm: any, idx: number) => (
-              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
+              <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
                 <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{adm.first_name} {adm.last_name}</span>
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{adm.package_name || 'No Package'}</span>
               </div>
@@ -209,7 +214,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Weekly Admissions: {current_week.total_admissions}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {current_week.admissions_by_day?.map((d: any, idx: number) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px' }}>
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>{d.day}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{d.count}</span>
               </div>
@@ -292,7 +297,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Monthly Admissions: {current_month.total_admissions}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {current_month.admissions_by_week.map((w: any, idx: number) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px' }}>
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>{w.week}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{w.count}</span>
               </div>
@@ -375,7 +380,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           <h3 style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '16px' }}>Yearly Admissions: {current_year.total_admissions}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '350px', overflowY: 'auto' }} className="custom-scrollbar">
             {current_year.admissions_by_month.map((m: any, idx: number) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px' }}>
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>{m.month}</span>
                 <span style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{m.count}</span>
               </div>
@@ -514,7 +519,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           </h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             {recent_admissions.length > 0 ? recent_admissions.map((adm: any, idx: number) => (
-              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'rgba(255,255,255,0.02)', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
+              <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--bg-main)', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                 <div>
                   <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{adm.first_name} {adm.last_name}</div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{adm.enrollment_no} • {adm.package_name || 'No Package'}</div>

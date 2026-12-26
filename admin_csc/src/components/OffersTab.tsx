@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import App3DIcon from './App3DIcon';
+import CardGridSkeleton from './CardGridSkeleton';
+import EmptyState from './EmptyState';
 import { offerService } from '../services/offerService';
 import type { Offer, User } from '../types';
 import OfferModal from './OfferModal';
@@ -108,9 +110,19 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
 
   if (loading && offers.length === 0) {
     return (
-      <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '60vh' }}>
-        <div className="pulse-indicator" style={{ width: '48px', height: '48px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-        <p style={{ marginTop: '16px', color: 'var(--text-muted)' }}>Loading offers...</p>
+      <div className="fade-in" style={{ paddingBottom: '40px' }}>
+        <div className="page-title-section">
+          <div>
+            <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+              <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+                <App3DIcon name="discount" size={28} />
+              </span>
+              <span>Special Offers</span>
+            </h1>
+            <p className="page-subtitle">Configure seasonal discounts and merit-based fee structures.</p>
+          </div>
+        </div>
+        <CardGridSkeleton count={6} columns={3} height={170} />
       </div>
     );
   }
@@ -149,15 +161,14 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
       </div>
 
       {offers.length === 0 ? (
-        <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <App3DIcon name="discount" size={50} style={{ margin: '0 auto 16px auto' }} />
-          <h3 className="text-lg" style={{ marginBottom: '8px' }}>No Offers Created</h3>
-          <p style={{ color: 'var(--text-muted)', marginBottom: '24px' }}>Create your first seasonal or merit-based discount offer.</p>
-          {checkPermission('offers', 'add') && (
-            <button className="tab-button" onClick={() => handleOpenModal()} style={{ background: 'rgba(168, 85, 247, 0.1)', color: 'var(--accent-purple)' }}>
-              <App3DIcon name="plus" size={16} /> Create First Offer
-            </button>
-          )}
+        <div className="glass-panel">
+          <EmptyState
+            icon="discount"
+            title="No Offers Created"
+            description="Create your first seasonal or merit-based discount offer."
+            actionLabel={checkPermission('offers', 'add') ? 'Create First Offer' : undefined}
+            onAction={checkPermission('offers', 'add') ? () => handleOpenModal() : undefined}
+          />
         </div>
       ) : filteredOffers.length === 0 ? (
         <div className="glass-panel" style={{ padding: '60px 20px', textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
@@ -177,7 +188,7 @@ const OffersTab: React.FC<OffersTabProps> = ({ triggerToast, currentUser }) => {
             return (
               <div key={offer.id} className="glass-panel" style={{ padding: '24px', position: 'relative', overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
                 {/* Status Indicator */}
-                <div style={{ position: 'absolute', top: 0, right: 0, padding: '6px 12px', background: 'rgba(255,255,255,0.05)', borderBottomLeftRadius: '10px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', color: offer.status === 'Inactive' ? 'var(--text-muted)' : (active ? 'var(--success)' : 'var(--danger)'), borderBottom: '1px solid rgba(255,255,255,0.05)', borderLeft: '1px solid rgba(255,255,255,0.05)' }}>
+                <div style={{ position: 'absolute', top: 0, right: 0, padding: '6px 12px', background: 'var(--bg-main)', borderBottomLeftRadius: '10px', fontSize: '11px', fontWeight: '700', letterSpacing: '0.5px', textTransform: 'uppercase', color: offer.status === 'Inactive' ? 'var(--text-muted)' : (active ? 'var(--success)' : 'var(--danger)'), borderBottom: '1px solid var(--border-glass)', borderLeft: '1px solid var(--border-glass)' }}>
                   {offer.status === 'Inactive' ? 'Inactive' : (active ? 'Active' : 'Expired')}
                 </div>
 

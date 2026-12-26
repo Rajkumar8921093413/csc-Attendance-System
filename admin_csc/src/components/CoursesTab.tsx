@@ -5,6 +5,7 @@ import type { CourseItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 import TableSkeleton from './TableSkeleton';
+import CardGridSkeleton from './CardGridSkeleton';
 
 interface CoursesTabProps {
   courses: CourseItem[];
@@ -209,19 +210,7 @@ const CoursesTab: React.FC<CoursesTabProps> = ({
       
       {/* COURSES DISPLAY */}
       {coursesLoading && courses.length === 0 && viewMode === 'grid' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', minHeight: '300px', gap: '16px' }}>
-          <div className="pulse-indicator" style={{ 
-            width: '48px', 
-            height: '48px', 
-            borderRadius: '50%', 
-            border: '3px solid var(--border-glass-hover)', 
-            borderTopColor: 'var(--primary)', 
-            animation: 'spin 1s linear infinite' 
-          }}></div>
-          <span style={{ fontSize: '13px', color: 'var(--text-secondary)', fontWeight: '500', letterSpacing: '0.5px' }}>
-            Fetching Course Catalog from Database...
-          </span>
-        </div>
+        <CardGridSkeleton count={6} columns={3} height={180} />
       ) : (
         <>
           {!coursesLoading && filteredCourses.length === 0 ? (

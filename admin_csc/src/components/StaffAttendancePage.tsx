@@ -141,7 +141,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
       {/* Controls */}
       <div className="glass-panel no-print" style={{ padding: '16px', display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(255,255,255,0.05)', padding: '6px', borderRadius: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '6px', borderRadius: '12px' }}>
             <button className="icon-btn" onClick={handlePrevMonth}>
               <ChevronLeft size={20} />
             </button>
@@ -186,7 +186,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
         {loading && (
           <div style={{
             position: 'absolute', top: 0, left: 0, right: 0, bottom: 0,
-            background: 'rgba(0,0,0,0.2)',
+            background: 'var(--bg-modal-overlay)',
             backdropFilter: 'blur(2px)',
             display: 'flex', justifyContent: 'center', alignItems: 'center',
             zIndex: 100,
@@ -241,7 +241,8 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
                             display: 'flex',
                             justifyContent: 'center',
                             alignItems: 'center',
-                            background: 'rgba(255, 255, 255, 0.05)',
+                            background: 'var(--bg-main)',
+                            border: '1px solid var(--border-glass)',
                             borderRadius: '4px',
                             padding: '4px 0',
                             opacity: isLocked ? 1 : 0.6
@@ -374,7 +375,7 @@ const StaffAttendancePage: React.FC<StaffAttendancePageProps> = ({ triggerToast 
                                   handleMarkAttendance(staff.id, day.dateStr, status);
                                 }}
                                 onMouseEnter={(e) => {
-                                  e.currentTarget.style.background = 'rgba(255, 255, 255, 0.05)';
+                                  e.currentTarget.style.background = 'var(--bg-card-hover)';
                                 }}
                                 onMouseLeave={(e) => {
                                   e.currentTarget.style.background = 'transparent';

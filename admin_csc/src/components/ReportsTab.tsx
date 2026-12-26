@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import App3DIcon from './App3DIcon';
+import TableSkeleton from './TableSkeleton';
 import { apiFetch } from '../utils/api';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -365,11 +366,7 @@ const ReportsTab: React.FC = () => {
                 </thead>
                 <tbody>
                   {reportLoading && reportRows.length === 0 ? (
-                    <tr>
-                      <td colSpan={29} style={{ padding: '64px', textAlign: 'center' }}>
-                        <div className="pulse-indicator" style={{ width: '40px', height: '40px', margin: '0 auto', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
-                      </td>
-                    </tr>
+                    <TableSkeleton rows={6} columns={29} />
                   ) : reportRows.length === 0 ? (
                     <tr>
                       <td colSpan={29} style={{ padding: '80px 20px', textAlign: 'center' }}>
@@ -412,7 +409,7 @@ const ReportsTab: React.FC = () => {
                             borderRadius: '4px', 
                             fontSize: '12px', 
                             fontWeight: 'bold', 
-                            backgroundColor: stu.certificate_status === 'Issued' ? 'rgba(16, 185, 129, 0.1)' : 'rgba(255, 255, 255, 0.05)', 
+                            backgroundColor: stu.certificate_status === 'Issued' ? 'rgba(16, 185, 129, 0.1)' : 'var(--bg-main)', 
                             color: stu.certificate_status === 'Issued' ? '#10b981' : 'var(--text-primary)'
                           }}>
                             {stu.certificate_status || 'Not Issued'}
@@ -603,26 +600,20 @@ const ReportsTab: React.FC = () => {
           padding: 6px 12px;
           border-radius: 6px;
           border: 1px solid var(--border-glass);
-          background: rgba(255, 255, 255, 0.03);
+          background: var(--bg-input);
           color: var(--text-primary);
           font-size: 12px;
           transition: all 0.2s ease;
         }
-        :root[data-theme='light'] .filter-input {
-          background: rgba(0, 0, 0, 0.02);
-        }
         select.filter-input option {
-          background: var(--bg-main);
+          background: var(--bg-card);
           color: var(--text-primary);
         }
         .filter-input:focus {
           outline: none;
           border-color: var(--primary);
-          background: rgba(255, 255, 255, 0.08);
-          box-shadow: 0 0 0 2px rgba(6, 182, 212, 0.1);
-        }
-        :root[data-theme='light'] .filter-input:focus {
-          background: rgba(0, 0, 0, 0.06);
+          background: var(--bg-card);
+          box-shadow: 0 0 0 2px var(--primary-glow);
         }
       `}</style>
     </div>

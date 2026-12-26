@@ -55,7 +55,7 @@ const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
       : variant === 'warning'
       ? {
           background: 'var(--warning)',
-          color: '#0f172a',
+          color: 'var(--btn-primary-text)',
           border: '1px solid var(--warning)',
           boxShadow: '0 4px 12px var(--warning-glow)',
         }

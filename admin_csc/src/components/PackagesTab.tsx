@@ -5,6 +5,7 @@ import type { PackageItem, User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 import TableSkeleton from './TableSkeleton';
+import CardGridSkeleton from './CardGridSkeleton';
 
 interface PackagesTabProps {
   packages: PackageItem[];
@@ -78,8 +79,17 @@ const PackagesTab: React.FC<PackagesTabProps> = ({ packages, packagesLoading, ha
 
   if (packagesLoading && packages.length === 0 && viewMode === 'grid') {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', padding: '64px' }}>
-        <div className="pulse-indicator" style={{ width: '40px', height: '40px', borderRadius: '50%', border: '3px solid rgba(56, 189, 248, 0.1)', borderTopColor: 'var(--primary)', animation: 'spin 1s linear infinite' }}></div>
+      <div className="page-transition">
+        <div style={{ marginBottom: '24px' }}>
+          <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+              <App3DIcon name="layers" size={28} />
+            </span>
+            <span>Packages Management</span>
+          </h2>
+          <p className="page-subtitle">Bundle courses together and set discounted pricing for comprehensive training paths.</p>
+        </div>
+        <CardGridSkeleton count={6} columns={3} height={180} />
       </div>
     );
   }
