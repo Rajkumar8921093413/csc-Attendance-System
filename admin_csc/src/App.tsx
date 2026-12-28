@@ -71,7 +71,9 @@ function App() {
   const [directEnquiriesCount, setDirectEnquiriesCount] = useState<number>(0);
   const [todayBirthdays, setTodayBirthdays] = useState<BirthdayItem[]>([]);
   const [lowStockItems, setLowStockItems] = useState<PosItem[]>([]);
-  const [posInitialSubTab, setPosInitialSubTab] = useState<PosSubTab | undefined>(undefined);
+  const [posInitialSubTab, setPosInitialSubTab] = useState<PosSubTab>('catalog');
+  const [posInitialLowStockOnly, setPosInitialLowStockOnly] = useState<boolean>(false);
+  const [posNavNonce, setPosNavNonce] = useState<number>(0);
   const [prefillRestockItem, setPrefillRestockItem] = useState<PosItem | null>(null);
   const [initialViewLeadId, setInitialViewLeadId] = useState<number | null>(null);
   const [initialViewEnquiryId, setInitialViewEnquiryId] = useState<number | null>(null);
@@ -189,6 +191,34 @@ function App() {
     }
     refreshLowStock();
   }, [isLoggedIn, refreshLowStock]);
+
+  // Auto-refresh currentUser & RBAC permissions from /me so newly enabled modules (like POS) appear without re-login
+  useEffect(() => {
+    if (!isLoggedIn) return;
+    let cancelled = false;
+    const refreshUserPermissions = async () => {
+      try {
+        const API_URL = import.meta.env.VITE_API_URL ?? '/api';
+        const res = await apiFetch(`${API_URL}/me`);
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled && data.success && data.user) {
+          setCurrentUser(data.user);
+          try {
+            sessionStorage.setItem('csc_current_user', JSON.stringify(data.user));
+          } catch {
+            // ignore storage errors
+          }
+        }
+      } catch {
+        // ignore background refresh errors
+      }
+    };
+    refreshUserPermissions();
+    return () => {
+      cancelled = true;
+    };
+  }, [isLoggedIn]);
 
   useEffect(() => {
     if (isLoggedIn) {
@@ -310,6 +340,18 @@ function App() {
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
+  }, []);
+
+  const handleSelectPosSection = useCallback((subTab: PosSubTab, lowStockOnly: boolean = false) => {
+    setPosInitialSubTab(subTab);
+    setPosInitialLowStockOnly(lowStockOnly);
+    setPosNavNonce((n) => n + 1);
+    setActiveTab('pos');
+  }, []);
+
+  const handlePosSubTabSync = useCallback((subTab: PosSubTab, lowStockOnly: boolean) => {
+    setPosInitialSubTab(subTab);
+    setPosInitialLowStockOnly(lowStockOnly);
   }, []);
 
   const handleOpenBirthdayProfile = useCallback((item: BirthdayItem) => {
@@ -883,6 +925,9 @@ function App() {
           <Sidebar 
             activeTab={activeTab} 
             setActiveTab={setActiveTab} 
+            posSubTab={posInitialSubTab}
+            posLowStockOnly={posInitialLowStockOnly}
+            onSelectPosSection={handleSelectPosSection}
             studentsCount={students.length} 
             leadsCount={leadsCount}
             directEnquiriesCount={directEnquiriesCount}
@@ -919,6 +964,8 @@ function App() {
               onQuickRestockItem={(item) => {
                 setPrefillRestockItem(item);
                 setPosInitialSubTab('purchase');
+                setPosInitialLowStockOnly(false);
+                setPosNavNonce((n) => n + 1);
                 setActiveTab('pos');
               }}
               instituteName={instituteProfile?.name}
@@ -1123,6 +1170,9 @@ function App() {
                   courses={courses}
                   triggerToast={triggerToast}
                   initialSubTab={posInitialSubTab}
+                  initialLowStockOnly={posInitialLowStockOnly}
+                  navNonce={posNavNonce}
+                  onSubTabSync={handlePosSubTabSync}
                   prefillRestockItem={prefillRestockItem}
                   onClearPrefillRestock={() => setPrefillRestockItem(null)}
                   onLowStockChanged={refreshLowStock}

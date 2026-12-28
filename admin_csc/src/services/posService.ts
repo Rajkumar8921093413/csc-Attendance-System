@@ -40,7 +40,7 @@ export interface PosItem {
   notes?: string | null;
   is_low_stock?: boolean;
   package?: { id: number; package_name: string } | null;
-  course?: { id: number; name: string } | null;
+  course?: { id: number; course_name?: string; name?: string } | null;
   created_at?: string;
 }
 

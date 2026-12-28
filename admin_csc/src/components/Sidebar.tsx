@@ -6,12 +6,16 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import type { PosSubTab } from './pos/PosTab';
 import type { User, InstituteProfile } from '../types';
 import cscLogo from '../assets/csc-logo.png';
 
 interface SidebarProps {
   activeTab: string;
   setActiveTab: (tab: string) => void;
+  posSubTab?: PosSubTab;
+  posLowStockOnly?: boolean;
+  onSelectPosSection?: (subTab: PosSubTab, lowStockOnly?: boolean) => void;
   studentsCount: number;
   leadsCount?: number;
   directEnquiriesCount?: number;
@@ -39,6 +43,9 @@ interface StaffSubmenuPos {
 const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   setActiveTab,
+  posSubTab = 'catalog',
+  posLowStockOnly = false,
+  onSelectPosSection,
   studentsCount,
   leadsCount = 0,
   directEnquiriesCount = 0,
@@ -51,10 +58,35 @@ const Sidebar: React.FC<SidebarProps> = ({
   instituteProfile
 }) => {
   const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(activeTab === 'staff' || activeTab === 'staff_attendance');
+  const [isPosMenuOpen, setIsPosMenuOpen] = useState(activeTab === 'pos');
   const [floatingTooltip, setFloatingTooltip] = useState<FloatingTooltipState | null>(null);
   const [staffPopoverPos, setStaffPopoverPos] = useState<StaffSubmenuPos | null>(null);
+  const [posPopoverPos, setPosPopoverPos] = useState<StaffSubmenuPos | null>(null);
   const staffPopoverRef = useRef<HTMLDivElement | null>(null);
   const staffTriggerRef = useRef<HTMLDivElement | null>(null);
+  const posPopoverRef = useRef<HTMLDivElement | null>(null);
+  const posTriggerRef = useRef<HTMLDivElement | null>(null);
+
+  const posMenuItems: Array<{
+    key: string;
+    label: string;
+    subTab: PosSubTab;
+    lowStockOnly: boolean;
+    icon: 'layers' | 'error' | 'upload' | 'books' | 'gear' | 'clock';
+    badge?: number;
+  }> = [
+    { key: 'catalog', label: 'Stock Catalog', subTab: 'catalog', lowStockOnly: false, icon: 'layers' },
+    { key: 'low_stock', label: 'Low Stock Alerts', subTab: 'catalog', lowStockOnly: true, icon: 'error', badge: lowStockCount > 0 ? lowStockCount : undefined },
+    { key: 'purchase', label: 'Quick Purchase', subTab: 'purchase', lowStockOnly: false, icon: 'upload' },
+    { key: 'book_issues', label: 'Student Book Issues', subTab: 'book_issues', lowStockOnly: false, icon: 'books' },
+    { key: 'services', label: 'Hardware & Service', subTab: 'services', lowStockOnly: false, icon: 'gear' },
+    { key: 'movements', label: 'Stock Audit Ledger', subTab: 'movements', lowStockOnly: false, icon: 'clock' },
+  ];
+
+  const isPosSubItemActive = (item: (typeof posMenuItems)[number]) =>
+    activeTab === 'pos' &&
+    posSubTab === item.subTab &&
+    (item.subTab !== 'catalog' || Boolean(posLowStockOnly) === item.lowStockOnly);
 
   const hasPermission = (moduleName: string) => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -68,6 +100,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   const showFloatingTooltip = (e: React.SyntheticEvent<HTMLElement>, label: string, badge?: number) => {
     if (!isDesktopCollapsed()) return;
     if (label === 'Staff Management' && staffPopoverPos) return;
+    if (label === 'POS & Inventory' && posPopoverPos) return;
     const rect = e.currentTarget.getBoundingClientRect();
     setFloatingTooltip({
       label,
@@ -85,6 +118,21 @@ const Sidebar: React.FC<SidebarProps> = ({
     setActiveTab(tab);
     setFloatingTooltip(null);
     setStaffPopoverPos(null);
+    setPosPopoverPos(null);
+    if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
+      setIsOpen(false);
+    }
+  };
+
+  const handleSelectPosItem = (subTab: PosSubTab, lowStockOnly: boolean = false) => {
+    if (onSelectPosSection) {
+      onSelectPosSection(subTab, lowStockOnly);
+    } else {
+      setActiveTab('pos');
+    }
+    setFloatingTooltip(null);
+    setStaffPopoverPos(null);
+    setPosPopoverPos(null);
     if (typeof window !== 'undefined' && window.innerWidth <= 1024) {
       setIsOpen(false);
     }
@@ -95,6 +143,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       e.stopPropagation();
       const rect = e.currentTarget.getBoundingClientRect();
       setFloatingTooltip(null);
+      setPosPopoverPos(null);
       setStaffPopoverPos((prev) =>
         prev
           ? null
@@ -108,36 +157,64 @@ const Sidebar: React.FC<SidebarProps> = ({
     setIsStaffMenuOpen(!isStaffMenuOpen);
   };
 
+  const handlePosToggle = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isDesktopCollapsed()) {
+      e.stopPropagation();
+      const rect = e.currentTarget.getBoundingClientRect();
+      setFloatingTooltip(null);
+      setStaffPopoverPos(null);
+      setPosPopoverPos((prev) =>
+        prev
+          ? null
+          : {
+              top: Math.min(Math.max(12, rect.top), window.innerHeight - 280),
+              left: rect.right + 12,
+            }
+      );
+      return;
+    }
+    setIsPosMenuOpen((prev) => !prev);
+  };
+
+  useEffect(() => {
+    if (activeTab === 'pos') {
+      setIsPosMenuOpen(true);
+    }
+  }, [activeTab]);
+
   useEffect(() => {
     if (isOpen) {
       setFloatingTooltip(null);
       setStaffPopoverPos(null);
+      setPosPopoverPos(null);
     }
   }, [isOpen]);
 
   useEffect(() => {
-    if (!staffPopoverPos) return;
+    if (!staffPopoverPos && !posPopoverPos) return;
 
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as Node;
-      if (
-        staffPopoverRef.current &&
-        !staffPopoverRef.current.contains(target) &&
-        staffTriggerRef.current &&
-        !staffTriggerRef.current.contains(target)
-      ) {
-        setStaffPopoverPos(null);
-      }
+      const insideStaff =
+        (staffPopoverRef.current && staffPopoverRef.current.contains(target)) ||
+        (staffTriggerRef.current && staffTriggerRef.current.contains(target));
+      const insidePos =
+        (posPopoverRef.current && posPopoverRef.current.contains(target)) ||
+        (posTriggerRef.current && posTriggerRef.current.contains(target));
+      if (!insideStaff) setStaffPopoverPos(null);
+      if (!insidePos) setPosPopoverPos(null);
     };
 
     const handleEsc = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setStaffPopoverPos(null);
+        setPosPopoverPos(null);
       }
     };
 
     const handleScrollOrResize = () => {
       setStaffPopoverPos(null);
+      setPosPopoverPos(null);
       setFloatingTooltip(null);
     };
 
@@ -151,7 +228,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       window.removeEventListener('scroll', handleScrollOrResize, true);
       window.removeEventListener('resize', handleScrollOrResize);
     };
-  }, [staffPopoverPos]);
+  }, [staffPopoverPos, posPopoverPos]);
 
   return (
     <aside className={`sidebar ${isOpen ? '' : 'collapsed'}`}>
@@ -493,24 +570,59 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {hasPermission('pos') && (
-          <div
-            className={`menu-item ${activeTab === 'pos' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('pos')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
-            onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('pos'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="layers" size={22} className="menu-item-icon" />
-              <span>POS &amp; Inventory</span>
+          <div className="menu-group">
+            <div
+              ref={posTriggerRef}
+              className={`menu-item ${activeTab === 'pos' && !isPosMenuOpen ? 'active' : ''}`}
+              onClick={handlePosToggle}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+              onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+              onMouseLeave={hideFloatingTooltip}
+              onBlur={hideFloatingTooltip}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handlePosToggle(e as any);
+                }
+              }}
+              style={{ justifyContent: 'space-between' }}
+            >
+              <div className="menu-item-left">
+                <App3DIcon name="layers" size={22} className="menu-item-icon" />
+                <span>POS &amp; Inventory</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {lowStockCount > 0 && (
+                  <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                    {lowStockCount}
+                  </span>
+                )}
+                {isOpen && (isPosMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
+              </div>
             </div>
-            {lowStockCount > 0 && (
-              <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                {lowStockCount}
-              </span>
+
+            {isOpen && isPosMenuOpen && (
+              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {posMenuItems.map((subItem) => (
+                  <div
+                    key={subItem.key}
+                    className={`menu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
+                    onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
+                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                  >
+                    <div className="menu-item-left">
+                      <App3DIcon name={subItem.icon} size={19} className="menu-item-icon" />
+                      <span style={{ fontSize: '13px' }}>{subItem.label}</span>
+                    </div>
+                    {subItem.badge !== undefined && (
+                      <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                        {subItem.badge}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         )}
@@ -594,6 +706,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           onClick={() => {
             hideFloatingTooltip();
             setStaffPopoverPos(null);
+            setPosPopoverPos(null);
             onLogout();
           }}
           onMouseEnter={(e) => showFloatingTooltip(e, 'Sign Out')}
@@ -662,6 +775,39 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <span>Staff Attendance</span>
               </button>
             )}
+          </div>,
+          document.body
+        )}
+
+      {posPopoverPos &&
+        isDesktopCollapsed() &&
+        createPortal(
+          <div
+            ref={posPopoverRef}
+            className="sidebar-floating-submenu"
+            style={{ top: posPopoverPos.top, left: posPopoverPos.left }}
+            role="menu"
+          >
+            <div className="sidebar-floating-submenu-title">POS &amp; Inventory</div>
+            {posMenuItems.map((subItem) => (
+              <button
+                key={subItem.key}
+                type="button"
+                className={`sidebar-floating-submenu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
+                onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
+                style={{ justifyContent: 'space-between' }}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                  <App3DIcon name={subItem.icon} size={18} />
+                  <span>{subItem.label}</span>
+                </span>
+                {subItem.badge !== undefined && (
+                  <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                    {subItem.badge}
+                  </span>
+                )}
+              </button>
+            ))}
           </div>,
           document.body
         )}

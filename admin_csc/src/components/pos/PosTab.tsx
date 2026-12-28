@@ -47,6 +47,9 @@ interface PosTabProps {
   courses: CourseItem[];
   triggerToast: (message: string, type?: 'success' | 'info' | 'warning') => void;
   initialSubTab?: PosSubTab;
+  initialLowStockOnly?: boolean;
+  navNonce?: number;
+  onSubTabSync?: (subTab: PosSubTab, lowStockOnly: boolean) => void;
   prefillRestockItem?: PosItem | null;
   onClearPrefillRestock?: () => void;
   onLowStockChanged?: () => void;
@@ -74,6 +77,9 @@ const PosTab: React.FC<PosTabProps> = ({
   courses,
   triggerToast,
   initialSubTab,
+  initialLowStockOnly,
+  navNonce = 0,
+  onSubTabSync,
   prefillRestockItem,
   onClearPrefillRestock,
   onLowStockChanged,
@@ -87,7 +93,8 @@ const PosTab: React.FC<PosTabProps> = ({
   const [itemsLoading, setItemsLoading] = useState(true);
   const [itemSearch, setItemSearch] = useState('');
   const [itemCategory, setItemCategory] = useState('All');
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [lowStockOnly, setLowStockOnly] = useState<boolean>(Boolean(initialLowStockOnly));
+  const lastNavNonceRef = useRef<number>(navNonce);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PosItem | null>(null);
   const [adjustingItem, setAdjustingItem] = useState<PosItem | null>(null);
@@ -301,10 +308,20 @@ const PosTab: React.FC<PosTabProps> = ({
   );
 
   useEffect(() => {
-    if (initialSubTab) {
-      setSubTab(initialSubTab);
+    if (navNonce !== lastNavNonceRef.current) {
+      lastNavNonceRef.current = navNonce;
+      if (initialSubTab) {
+        setSubTab(initialSubTab);
+      }
+      if (initialLowStockOnly !== undefined) {
+        setLowStockOnly(initialLowStockOnly);
+      }
     }
-  }, [initialSubTab]);
+  }, [navNonce, initialSubTab, initialLowStockOnly]);
+
+  useEffect(() => {
+    onSubTabSync?.(subTab, subTab === 'catalog' ? lowStockOnly : false);
+  }, [subTab, lowStockOnly, onSubTabSync]);
 
   useEffect(() => {
     if (prefillRestockItem) {
@@ -323,7 +340,7 @@ const PosTab: React.FC<PosTabProps> = ({
       Name: it.name,
       Category: it.category,
       Package: it.package?.package_name || '-',
-      Course: it.course?.name || '-',
+      Course: it.course?.course_name || it.course?.name || '—',
       Unit: it.unit,
       'Unit Cost': Number(it.default_unit_cost || 0),
       'Current Stock': it.current_stock,
@@ -809,7 +826,7 @@ const PosTab: React.FC<PosTabProps> = ({
                           </span>
                         </td>
                         <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                          {item.package?.package_name || item.course?.name || '—'}
+                          {item.package?.package_name || item.course?.course_name || item.course?.name || '—'}
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
                           {formatCurrency(item.default_unit_cost)}

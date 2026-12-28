@@ -123,7 +123,7 @@ class PosController extends Controller
      */
     public function items(Request $request)
     {
-        $query = PosItem::with(['package:id,package_name', 'course:id,name']);
+        $query = PosItem::with(['package:id,package_name', 'course:id,course_name']);
 
         if ($request->filled('search')) {
             $search = trim((string) $request->input('search'));
@@ -219,7 +219,7 @@ class PosController extends Controller
                 ]);
             }
 
-            return $created->load(['package:id,package_name', 'course:id,name']);
+            return $created->load(['package:id,package_name', 'course:id,course_name']);
         });
 
         return response()->json([
@@ -265,7 +265,7 @@ class PosController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Inventory item updated successfully.',
-            'item' => $item->fresh(['package:id,package_name', 'course:id,name']),
+            'item' => $item->fresh(['package:id,package_name', 'course:id,course_name']),
         ]);
     }
 

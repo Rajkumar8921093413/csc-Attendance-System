@@ -33,7 +33,7 @@ class DatabaseSeeder extends Seeder
 
         // 2. Create Role Permissions for Admin and Staff
         // Admin permissions for all modules
-        $modules = ['dashboard', 'kiosk', 'students', 'attendance', 'staff', 'courses', 'packages', 'offers', 'batches', 'timetable', 'fees', 'expenses', 'analytics', 'reports', 'notifications', 'settings', 'profile'];
+        $modules = ['dashboard', 'kiosk', 'students', 'attendance', 'staff', 'courses', 'packages', 'offers', 'batches', 'timetable', 'fees', 'expenses', 'pos', 'analytics', 'reports', 'notifications', 'settings', 'profile'];
         foreach ($modules as $module) {
             RolePermission::create([
                 'role_id' => $adminRole->id,
