@@ -140,6 +140,214 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
     return <AppLoader variant="section" label="Fetching entire profile records..." minHeight="60vh" />;
   }
 
+  const bookSummary = studentData.book_summary || null;
+  const requiredBooks: any[] = bookSummary?.required_books || [];
+  const resolvedBookStatus: string = bookSummary?.book_status || studentData.book_status || 'Not Issued';
+  const hasPaidFee: boolean = Boolean(
+    bookSummary?.is_full_fees_paid ??
+      studentData.fees?.some((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0)
+  );
+  const needsBookAttention: boolean = Boolean(bookSummary?.needs_book_attention ?? (hasPaidFee && resolvedBookStatus !== 'Issued'));
+
+  const openIssueBooksModal = (preferredFeeId?: number | null) => {
+    const paidFee =
+      preferredFeeId ??
+      studentData.fees?.find((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0)?.id ??
+      null;
+    setIssueBookFeeId(paidFee);
+    setIsIssueBookModalOpen(true);
+  };
+
+  const renderCourseBooksCard = () => (
+    <div className="glass-panel" style={{ padding: '22px 24px', minWidth: 0 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+            <App3DIcon name="books" size={20} />
+          </span>
+          <div>
+            <h4 style={{ fontSize: '13.5px', color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.5px', margin: 0, fontWeight: 800 }}>
+              Course Books &amp; Issue Status
+            </h4>
+            <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+              Package: <strong>{studentData.package?.package_name || 'Not Enrolled'}</strong>
+              {requiredBooks.length > 0 ? ` • ${bookSummary?.issued_count ?? 0}/${requiredBooks.length} Issued` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              fontSize: '11.5px',
+              fontWeight: 700,
+              padding: '4px 10px',
+              borderRadius: '999px',
+              background:
+                resolvedBookStatus === 'Issued'
+                  ? 'var(--success-badge-bg)'
+                  : resolvedBookStatus === 'Partial'
+                  ? 'var(--warning-badge-bg)'
+                  : 'var(--bg-main)',
+              border: `1px solid ${
+                resolvedBookStatus === 'Issued'
+                  ? 'var(--success-badge-border)'
+                  : resolvedBookStatus === 'Partial'
+                  ? 'var(--warning-badge-border)'
+                  : 'var(--border-glass)'
+              }`,
+              color:
+                resolvedBookStatus === 'Issued'
+                  ? 'var(--success)'
+                  : resolvedBookStatus === 'Partial'
+                  ? 'var(--warning)'
+                  : 'var(--text-secondary)',
+            }}
+          >
+            {resolvedBookStatus === 'Issued' ? 'All Books Issued' : resolvedBookStatus}
+          </span>
+
+          {resolvedBookStatus !== 'Issued' && (
+            <button
+              type="button"
+              disabled={!hasPaidFee}
+              title={hasPaidFee ? 'Issue pending course books' : 'Complete full fees payment first'}
+              onClick={() => openIssueBooksModal()}
+              className={needsBookAttention ? 'btn-secondary book-alert-blink' : 'btn-secondary'}
+              style={{
+                padding: '6px 12px',
+                fontSize: '12px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '6px',
+                background: needsBookAttention ? 'var(--danger-badge-bg)' : undefined,
+                color: needsBookAttention ? 'var(--danger)' : undefined,
+                opacity: hasPaidFee ? 1 : 0.55,
+                cursor: hasPaidFee ? 'pointer' : 'not-allowed',
+                fontWeight: 700,
+              }}
+            >
+              {needsBookAttention && <span className="book-alert-dot" />}
+              <App3DIcon name="books" size={14} /> Issue Books
+            </button>
+          )}
+        </div>
+      </div>
+
+      {needsBookAttention && (
+        <div
+          className="book-alert-blink"
+          style={{
+            padding: '10px 14px',
+            borderRadius: '10px',
+            background: 'var(--danger-badge-bg)',
+            border: '1px solid var(--danger)',
+            color: 'var(--danger)',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: '10px',
+            marginBottom: '14px',
+          }}
+        >
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <span className="book-alert-dot" />
+            <span>
+              Full fees paid — {bookSummary?.pending_count ? `${bookSummary.pending_count} required book(s) still pending handover.` : 'student book handover is pending.'}
+            </span>
+          </span>
+        </div>
+      )}
+
+      {requiredBooks.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '10px' }}>
+          {requiredBooks.map((book: any) => (
+            <div
+              key={book.id}
+              style={{
+                padding: '10px 12px',
+                borderRadius: '10px',
+                background: 'var(--bg-main)',
+                border: `1px solid ${book.is_issued ? 'var(--success-badge-border)' : 'var(--danger-badge-border)'}`,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '10px',
+              }}
+            >
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  {book.name}
+                </div>
+                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                  {book.item_code}
+                </div>
+              </div>
+              {book.is_issued ? (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    background: 'var(--success-badge-bg)',
+                    color: 'var(--success)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Issued {book.issued_date ? `• ${book.issued_date}` : ''}
+                </span>
+              ) : (
+                <span
+                  style={{
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    padding: '3px 8px',
+                    borderRadius: '999px',
+                    background: 'var(--danger-badge-bg)',
+                    color: 'var(--danger)',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  Not Issued
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+          {Array.isArray(studentData.book_issues) && studentData.book_issues.length > 0
+            ? 'Direct book issues recorded below:'
+            : 'No Course Books mapped to this package yet.'}
+        </div>
+      )}
+
+      {Array.isArray(studentData.book_issues) && studentData.book_issues.length > 0 && (
+        <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '1px dashed var(--border-glass)', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+          {studentData.book_issues.slice(0, 6).map((bi: any) => (
+            <span
+              key={bi.id}
+              style={{
+                fontSize: '11.5px',
+                padding: '3px 9px',
+                borderRadius: '7px',
+                background: 'var(--bg-main)',
+                border: '1px solid var(--border-glass)',
+                color: 'var(--text-secondary)',
+              }}
+            >
+              {bi.item?.name || `Item #${bi.pos_item_id}`} • <strong>{bi.status}</strong> ({bi.issued_date?.split('T')[0]})
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
   const renderPersonalTab = () => (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px', minWidth: 0 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 300px), 1fr))', gap: '24px', minWidth: 0 }}>
@@ -299,55 +507,68 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '8px' }}>Course Book Status</div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
                 <span
+                  className={needsBookAttention ? 'book-alert-blink' : undefined}
                   style={{
                     fontSize: '12px',
                     fontWeight: 700,
                     padding: '4px 10px',
                     borderRadius: '999px',
-                    background: studentData.book_status === 'Issued' ? 'var(--success-badge-bg)' : 'var(--bg-main)',
-                    border: `1px solid ${studentData.book_status === 'Issued' ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
-                    color: studentData.book_status === 'Issued' ? 'var(--success)' : 'var(--text-secondary)',
+                    background:
+                      resolvedBookStatus === 'Issued'
+                        ? 'var(--success-badge-bg)'
+                        : needsBookAttention
+                        ? 'var(--danger-badge-bg)'
+                        : 'var(--bg-main)',
+                    border: `1px solid ${
+                      resolvedBookStatus === 'Issued'
+                        ? 'var(--success-badge-border)'
+                        : needsBookAttention
+                        ? 'var(--danger)'
+                        : 'var(--border-glass)'
+                    }`,
+                    color:
+                      resolvedBookStatus === 'Issued'
+                        ? 'var(--success)'
+                        : needsBookAttention
+                        ? 'var(--danger)'
+                        : 'var(--text-secondary)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '6px',
                   }}
                 >
-                  {studentData.book_status === 'Issued' ? 'Book Given' : (studentData.book_status || 'Not Issued')}
+                  {needsBookAttention && <span className="book-alert-dot" />}
+                  <span>
+                    {resolvedBookStatus === 'Issued'
+                      ? requiredBooks.length > 0
+                        ? `All Issued (${bookSummary?.issued_count}/${requiredBooks.length})`
+                        : 'Book Given'
+                      : requiredBooks.length > 0
+                      ? `${bookSummary?.issued_count ?? 0}/${requiredBooks.length} Issued`
+                      : resolvedBookStatus}
+                  </span>
                 </span>
-                {studentData.book_status !== 'Issued' && (() => {
-                  const hasPaidFee = Boolean(studentData.fees?.some((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0));
-                  return (
-                    <button
-                      type="button"
-                      disabled={!hasPaidFee}
-                      title={hasPaidFee ? 'Issue course book now' : 'Complete full fees payment first to issue book'}
-                      onClick={() => {
-                        const paidFee = studentData.fees?.find((f: any) => f.payment_status === 'Paid' || Number(f.pending_amount) <= 0);
-                        setIssueBookFeeId(paidFee?.id ?? null);
-                        setIsIssueBookModalOpen(true);
-                      }}
-                      className="btn-secondary"
-                      style={{
-                        padding: '4px 10px',
-                        fontSize: '12px',
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '5px',
-                        opacity: hasPaidFee ? 1 : 0.55,
-                        cursor: hasPaidFee ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      <App3DIcon name="books" size={14} /> Issue Book
-                    </button>
-                  );
-                })()}
+                {resolvedBookStatus !== 'Issued' && (
+                  <button
+                    type="button"
+                    disabled={!hasPaidFee}
+                    title={hasPaidFee ? 'Issue course books now' : 'Complete full fees payment first to issue book'}
+                    onClick={() => openIssueBooksModal()}
+                    className="btn-secondary"
+                    style={{
+                      padding: '4px 10px',
+                      fontSize: '12px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      opacity: hasPaidFee ? 1 : 0.55,
+                      cursor: hasPaidFee ? 'pointer' : 'not-allowed',
+                    }}
+                  >
+                    <App3DIcon name="books" size={14} /> Issue Books
+                  </button>
+                )}
               </div>
-              {Array.isArray(studentData.book_issues) && studentData.book_issues.length > 0 && (
-                <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  {studentData.book_issues.slice(0, 3).map((bi: any) => (
-                    <div key={bi.id} style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                      &bull; {bi.item?.name || `Item #${bi.pos_item_id}`} ({bi.status} • {bi.issued_date?.split('T')[0]})
-                    </div>
-                  ))}
-                </div>
-              )}
             </div>
             
             {studentData.status === 'Transfer' && studentData.transfer_to && (
@@ -359,6 +580,9 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Course Books & Issue Status Card */}
+      {renderCourseBooksCard()}
 
       {/* Documents & Certificates */}
       <div className="glass-panel" style={{ padding: '24px', marginTop: '24px' }}>
@@ -581,6 +805,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
 
   const renderFeesTab = () => (
     <div className="fade-in" style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+      {renderCourseBooksCard()}
       {!studentData.fees || studentData.fees.length === 0 ? (
         <div style={{ padding: '80px 0', textAlign: 'center' }}>
           <DollarSign size={64} color="var(--text-muted)" style={{ opacity: 0.2, marginBottom: '16px', margin: '0 auto' }} />
@@ -624,17 +849,23 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                   >
                     <App3DIcon name="money-bag" size={17} /> Collect Payment
                   </button>
-                ) : studentData.book_status !== 'Issued' && (
+                ) : resolvedBookStatus !== 'Issued' && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setIssueBookFeeId(fee.id);
-                      setIsIssueBookModalOpen(true);
+                    onClick={() => openIssueBooksModal(fee.id)}
+                    className={needsBookAttention ? 'btn-secondary book-alert-blink' : 'btn-primary'}
+                    style={{
+                      padding: '8px 16px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      background: needsBookAttention ? 'var(--danger-badge-bg)' : undefined,
+                      color: needsBookAttention ? 'var(--danger)' : undefined,
+                      fontWeight: 700,
                     }}
-                    className="btn-primary"
-                    style={{ padding: '8px 16px', display: 'flex', alignItems: 'center', gap: '6px' }}
                   >
-                    <App3DIcon name="books" size={17} /> Issue Book
+                    {needsBookAttention && <span className="book-alert-dot" />}
+                    <App3DIcon name="books" size={17} /> Issue Books
                   </button>
                 )}
               </div>
@@ -936,10 +1167,11 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
       {selectedFee && (
         <PaymentModal 
           feeId={selectedFee.id}
+          studentId={studentData.id}
           studentName={`${studentData.first_name} ${studentData.last_name}`}
           pendingAmount={Number(selectedFee.pending_amount)}
           editPayment={paymentToEdit}
-          studentBookStatus={studentData.book_status}
+          studentBookStatus={resolvedBookStatus}
           packageId={selectedFee.package_id ?? studentData.package_id}
           onClose={() => {
             setSelectedFee(null);

@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { X, DollarSign, Calendar, CreditCard, Receipt, BookOpen } from 'lucide-react';
 import { feeService } from '../services/feeService';
-import { getPosItems, type PosItem } from '../services/posService';
+import { getStudentBookStatus, type PosItem, type PosRequiredBookItem } from '../services/posService';
 import { calculateCustomGST } from '../utils/gst';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
@@ -9,6 +9,7 @@ import AppLoader from './AppLoader';
 
 interface PaymentModalProps {
   feeId: number | string;
+  studentId?: number | string | null;
   studentName: string;
   pendingAmount: number;
   onClose: () => void;
@@ -20,13 +21,14 @@ interface PaymentModalProps {
 
 const PaymentModal: React.FC<PaymentModalProps> = ({
   feeId,
+  studentId,
   studentName,
   pendingAmount,
   onClose,
   onSuccess,
   editPayment,
   studentBookStatus,
-  packageId,
+  packageId: _packageId,
 }) => {
   const [formData, setFormData] = useState({
     amount: editPayment ? editPayment.amount.toString() : pendingAmount.toString(),
@@ -34,9 +36,11 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     payment_mode: editPayment ? editPayment.payment_mode : 'Cash',
     reference_no: editPayment ? (editPayment.reference_no || '') : ''
   });
-  const [bookItems, setBookItems] = useState<PosItem[]>([]);
-  const [issueBookNow, setIssueBookNow] = useState(false);
-  const [selectedBookId, setSelectedBookId] = useState<string>('');
+  const [requiredBooks, setRequiredBooks] = useState<PosRequiredBookItem[]>([]);
+  const [fallbackBooks, setFallbackBooks] = useState<PosItem[]>([]);
+  const [checkedBookIds, setCheckedBookIds] = useState<number[]>([]);
+  const [selectedFallbackBookId, setSelectedFallbackBookId] = useState<string>('');
+  const [booksLoaded, setBooksLoaded] = useState(false);
   const [loadingBooks, setLoadingBooks] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -59,26 +63,23 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
   }, []);
 
   const projectedPending = Math.max(0, pendingAmount - Number(formData.amount || 0));
-  const showBookIssuanceOption = !editPayment && projectedPending === 0 && studentBookStatus !== 'Issued';
+  const showBookIssuanceOption = !editPayment && projectedPending === 0 && studentBookStatus !== 'Issued' && Boolean(studentId);
 
   useEffect(() => {
-    if (!showBookIssuanceOption || bookItems.length > 0 || loadingBooks) return;
+    if (!showBookIssuanceOption || booksLoaded || loadingBooks || !studentId) return;
     let active = true;
     setLoadingBooks(true);
-    getPosItems({ status: 'Active', category: 'Course Book', all: true })
+    getStudentBookStatus(studentId)
       .then((res) => {
         if (!active) return;
-        const list = Array.isArray(res.items) ? res.items : res.items?.data || [];
-        setBookItems(list);
-        const pkgMatch = packageId ? list.find((i) => Number(i.package_id) === Number(packageId)) : undefined;
-        const fallback = list.find((i) => i.current_stock > 0) || list[0];
-        const chosen = pkgMatch || fallback;
-        if (chosen) {
-          setSelectedBookId(String(chosen.id));
-        }
+        const req = res.required_books || [];
+        setRequiredBooks(req);
+        setFallbackBooks(res.all_active_books || []);
+        setCheckedBookIds(req.filter((b) => !b.is_issued && b.current_stock > 0).map((b) => b.id));
+        setBooksLoaded(true);
       })
       .catch(() => {
-        // silent fallback if POS catalog has no books yet
+        // silent fallback if POS books fetch fails or restricted
       })
       .finally(() => {
         if (active) setLoadingBooks(false);
@@ -86,7 +87,7 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     return () => {
       active = false;
     };
-  }, [showBookIssuanceOption, bookItems.length, loadingBooks, packageId]);
+  }, [showBookIssuanceOption, booksLoaded, loadingBooks, studentId]);
 
   const maxAllowed = editPayment ? pendingAmount + Number(editPayment.amount) : pendingAmount;
   const quickAmountChips = [
@@ -125,13 +126,22 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           reference_no: formData.reference_no
         });
       } else {
+        const selectedBookIds = showBookIssuanceOption
+          ? Array.from(
+              new Set([
+                ...checkedBookIds,
+                ...(selectedFallbackBookId ? [Number(selectedFallbackBookId)] : []),
+              ])
+            ).filter((id) => id > 0)
+          : [];
+
         await feeService.collectPayment({
           fee_id: feeId,
           amount: Number(formData.amount),
           payment_date: formData.payment_date,
           payment_mode: formData.payment_mode,
           reference_no: formData.reference_no,
-          issue_book_item_id: showBookIssuanceOption && issueBookNow && selectedBookId ? Number(selectedBookId) : undefined,
+          issue_book_item_ids: selectedBookIds.length > 0 ? selectedBookIds : undefined,
         });
       }
 
@@ -267,76 +277,102 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
 
             {showBookIssuanceOption && (
               <div
+                className="book-alert-blink"
                 style={{
                   padding: '12px 14px',
                   borderRadius: '11px',
-                  background: 'var(--bg-main)',
-                  border: '1px solid var(--primary-glow)',
+                  background: 'var(--danger-badge-bg)',
+                  border: '1px solid var(--danger)',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '10px',
                 }}
               >
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '9px',
-                    cursor: 'pointer',
-                    fontSize: '13px',
-                    fontWeight: 700,
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={issueBookNow}
-                    onChange={(e) => setIssueBookNow(e.target.checked)}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
-                  />
-                  <BookOpen size={15} color="var(--primary)" />
-                  <span>Full fees completed — Mark Book Given &amp; deduct stock now</span>
-                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: 800, color: 'var(--danger)' }}>
+                  <span className="book-alert-dot" />
+                  <BookOpen size={15} />
+                  <span>Full Fees Completed! Select books to issue now:</span>
+                </div>
 
-                {issueBookNow && (
+                {loadingBooks ? (
+                  <AppLoader variant="inline" label="Loading package course books..." />
+                ) : requiredBooks.length > 0 ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {loadingBooks ? (
-                      <AppLoader variant="inline" label="Loading course books..." />
-                    ) : bookItems.length === 0 ? (
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        No Course Book items found in POS Catalog yet.
-                      </div>
-                    ) : (
-                      <>
-                        <select
-                          className="glass-input"
-                          value={selectedBookId}
-                          onChange={(e) => setSelectedBookId(e.target.value)}
-                          required={issueBookNow}
+                    {requiredBooks.map((book) => {
+                      const out = book.current_stock <= 0;
+                      const isChecked = book.is_issued || checkedBookIds.includes(book.id);
+                      const disabled = book.is_issued || out;
+                      return (
+                        <label
+                          key={book.id}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            padding: '7px 10px',
+                            borderRadius: '8px',
+                            background: 'var(--bg-card)',
+                            border: '1px solid var(--border-glass)',
+                            cursor: disabled ? 'default' : 'pointer',
+                            opacity: out && !book.is_issued ? 0.65 : 1,
+                          }}
                         >
-                          <option value="">-- Select Course Book --</option>
-                          {bookItems.map((b) => (
-                            <option key={b.id} value={String(b.id)} disabled={b.current_stock <= 0}>
-                              {b.name} — Stock: {b.current_stock} {b.unit}
-                            </option>
-                          ))}
-                        </select>
-                        {(() => {
-                          const picked = bookItems.find((b) => String(b.id) === selectedBookId);
-                          if (!picked) return null;
-                          const isLow = picked.current_stock <= picked.low_stock_threshold;
-                          return (
-                            <span style={{ fontSize: '11.5px', fontWeight: 700, color: isLow ? 'var(--danger)' : 'var(--success)' }}>
-                              {picked.current_stock <= 0
-                                ? 'Out of stock! Please restock before issuing.'
-                                : isLow
-                                ? `Low Stock Warning: ${picked.current_stock} ${picked.unit} left`
-                                : `In stock: ${picked.current_stock} ${picked.unit}`}
-                            </span>
-                          );
-                        })()}
-                      </>
-                    )}
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>
+                            <input
+                              type="checkbox"
+                              checked={isChecked}
+                              disabled={disabled}
+                              onChange={() =>
+                                setCheckedBookIds((prev) =>
+                                  prev.includes(book.id) ? prev.filter((x) => x !== book.id) : [...prev, book.id]
+                                )
+                              }
+                              style={{ width: '15px', height: '15px', accentColor: 'var(--primary)' }}
+                            />
+                            <span>{book.name}</span>
+                          </span>
+                          <span
+                            style={{
+                              fontSize: '10.5px',
+                              fontWeight: 700,
+                              padding: '2px 7px',
+                              borderRadius: '999px',
+                              background: book.is_issued
+                                ? 'var(--success-badge-bg)'
+                                : out || book.is_low_stock
+                                ? 'var(--danger)'
+                                : 'var(--success-badge-bg)',
+                              color: book.is_issued
+                                ? 'var(--success)'
+                                : out || book.is_low_stock
+                                ? '#ffffff'
+                                : 'var(--success)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            {book.is_issued ? 'Already Issued' : out ? 'Out (0)' : `Stock: ${book.current_stock}`}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                ) : fallbackBooks.length > 0 ? (
+                  <select
+                    className="glass-input"
+                    value={selectedFallbackBookId}
+                    onChange={(e) => setSelectedFallbackBookId(e.target.value)}
+                  >
+                    <option value="">-- Skip / Select Book to Issue (Optional) --</option>
+                    {fallbackBooks.map((b) => (
+                      <option key={b.id} value={String(b.id)} disabled={b.current_stock <= 0}>
+                        {b.name} — Stock: {b.current_stock} {b.unit}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    No books mapped to this package yet. You can still issue books from POS or Fees after payment.
                   </div>
                 )}
               </div>

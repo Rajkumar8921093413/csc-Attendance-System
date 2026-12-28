@@ -41,4 +41,12 @@ class Course extends Model
     {
         return $this->hasMany(Batch::class);
     }
+
+    /**
+     * Get POS inventory items mapped to this course.
+     */
+    public function posItems()
+    {
+        return $this->belongsToMany(PosItem::class, 'pos_item_course')->withTimestamps();
+    }
 }

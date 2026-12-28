@@ -52,7 +52,7 @@ class PosController extends Controller
 
         $pendingBookIssuesCount = Student::where(function ($q) {
             $q->whereNull('book_status')
-              ->orWhere('book_status', 'Not Issued');
+              ->orWhereIn('book_status', ['Not Issued', 'Partial']);
         })
             ->whereHas('fees', function ($fq) {
                 $fq->whereIn('payment_status', ['Paid', 'Completed'])
@@ -123,7 +123,12 @@ class PosController extends Controller
      */
     public function items(Request $request)
     {
-        $query = PosItem::with(['package:id,package_name', 'course:id,course_name']);
+        $query = PosItem::with([
+            'package:id,package_name',
+            'course:id,course_name',
+            'packages:id,package_name',
+            'courses:id,course_name',
+        ]);
 
         if ($request->filled('search')) {
             $search = trim((string) $request->input('search'));
@@ -148,7 +153,13 @@ class PosController extends Controller
         }
 
         if ($request->filled('package_id')) {
-            $query->where('package_id', $request->package_id);
+            $pkgFilterId = (int) $request->package_id;
+            $query->where(function ($q) use ($pkgFilterId) {
+                $q->where('package_id', $pkgFilterId)
+                  ->orWhereHas('packages', function ($pq) use ($pkgFilterId) {
+                      $pq->where('packages.id', $pkgFilterId);
+                  });
+            });
         }
 
         $query->orderByRaw('CASE WHEN current_stock <= low_stock_threshold THEN 0 ELSE 1 END ASC')
@@ -178,6 +189,10 @@ class PosController extends Controller
             'category' => 'required|string|max:100',
             'package_id' => 'nullable|integer|exists:packages,id',
             'course_id' => 'nullable|integer|exists:courses,id',
+            'package_ids' => 'nullable|array',
+            'package_ids.*' => 'integer|exists:packages,id',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'integer|exists:courses,id',
             'unit' => 'nullable|string|max:30',
             'default_unit_cost' => 'nullable|numeric|min:0',
             'current_stock' => 'nullable|integer|min:0',
@@ -187,15 +202,23 @@ class PosController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $item = DB::transaction(function () use ($validated, $request) {
+        $packageIds = $request->has('package_ids')
+            ? array_values(array_unique(array_map('intval', $validated['package_ids'] ?? [])))
+            : (!empty($validated['package_id']) ? [(int) $validated['package_id']] : []);
+
+        $courseIds = $request->has('course_ids')
+            ? array_values(array_unique(array_map('intval', $validated['course_ids'] ?? [])))
+            : (!empty($validated['course_id']) ? [(int) $validated['course_id']] : []);
+
+        $item = DB::transaction(function () use ($validated, $request, $packageIds, $courseIds) {
             $initialStock = (int) ($validated['current_stock'] ?? 0);
 
             $created = PosItem::create([
                 'item_code' => $this->generateUniqueCode('pos_items', 'item_code', 'POS'),
                 'name' => $validated['name'],
                 'category' => $validated['category'],
-                'package_id' => $validated['package_id'] ?? null,
-                'course_id' => $validated['course_id'] ?? null,
+                'package_id' => $packageIds[0] ?? null,
+                'course_id' => $courseIds[0] ?? null,
                 'unit' => $validated['unit'] ?? 'pcs',
                 'default_unit_cost' => $validated['default_unit_cost'] ?? 0,
                 'current_stock' => $initialStock,
@@ -204,6 +227,9 @@ class PosController extends Controller
                 'status' => $validated['status'] ?? 'Active',
                 'notes' => $validated['notes'] ?? null,
             ]);
+
+            $created->packages()->sync($packageIds);
+            $created->courses()->sync($courseIds);
 
             if ($initialStock > 0) {
                 PosStockMovement::create([
@@ -219,7 +245,12 @@ class PosController extends Controller
                 ]);
             }
 
-            return $created->load(['package:id,package_name', 'course:id,course_name']);
+            return $created->load([
+                'package:id,package_name',
+                'course:id,course_name',
+                'packages:id,package_name',
+                'courses:id,course_name',
+            ]);
         });
 
         return response()->json([
@@ -241,6 +272,10 @@ class PosController extends Controller
             'category' => 'required|string|max:100',
             'package_id' => 'nullable|integer|exists:packages,id',
             'course_id' => 'nullable|integer|exists:courses,id',
+            'package_ids' => 'nullable|array',
+            'package_ids.*' => 'integer|exists:packages,id',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'integer|exists:courses,id',
             'unit' => 'nullable|string|max:30',
             'default_unit_cost' => 'nullable|numeric|min:0',
             'low_stock_threshold' => 'nullable|integer|min:0',
@@ -249,23 +284,41 @@ class PosController extends Controller
             'notes' => 'nullable|string',
         ]);
 
-        $item->update([
-            'name' => $validated['name'],
-            'category' => $validated['category'],
-            'package_id' => $validated['package_id'] ?? null,
-            'course_id' => $validated['course_id'] ?? null,
-            'unit' => $validated['unit'] ?? $item->unit,
-            'default_unit_cost' => $validated['default_unit_cost'] ?? $item->default_unit_cost,
-            'low_stock_threshold' => $validated['low_stock_threshold'] ?? $item->low_stock_threshold,
-            'default_supplier' => $validated['default_supplier'] ?? $item->default_supplier,
-            'status' => $validated['status'] ?? $item->status,
-            'notes' => $validated['notes'] ?? null,
-        ]);
+        $packageIds = $request->has('package_ids')
+            ? array_values(array_unique(array_map('intval', $validated['package_ids'] ?? [])))
+            : (!empty($validated['package_id']) ? [(int) $validated['package_id']] : $item->packages()->pluck('packages.id')->map(fn ($v) => (int) $v)->all());
+
+        $courseIds = $request->has('course_ids')
+            ? array_values(array_unique(array_map('intval', $validated['course_ids'] ?? [])))
+            : (!empty($validated['course_id']) ? [(int) $validated['course_id']] : $item->courses()->pluck('courses.id')->map(fn ($v) => (int) $v)->all());
+
+        DB::transaction(function () use ($item, $validated, $packageIds, $courseIds) {
+            $item->update([
+                'name' => $validated['name'],
+                'category' => $validated['category'],
+                'package_id' => $packageIds[0] ?? null,
+                'course_id' => $courseIds[0] ?? null,
+                'unit' => $validated['unit'] ?? $item->unit,
+                'default_unit_cost' => $validated['default_unit_cost'] ?? $item->default_unit_cost,
+                'low_stock_threshold' => $validated['low_stock_threshold'] ?? $item->low_stock_threshold,
+                'default_supplier' => $validated['default_supplier'] ?? $item->default_supplier,
+                'status' => $validated['status'] ?? $item->status,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $item->packages()->sync($packageIds);
+            $item->courses()->sync($courseIds);
+        });
 
         return response()->json([
             'success' => true,
             'message' => 'Inventory item updated successfully.',
-            'item' => $item->fresh(['package:id,package_name', 'course:id,course_name']),
+            'item' => $item->fresh([
+                'package:id,package_name',
+                'course:id,course_name',
+                'packages:id,package_name',
+                'courses:id,course_name',
+            ]),
         ]);
     }
 
@@ -527,18 +580,228 @@ class PosController extends Controller
     }
 
     /**
-     * Reusable atomic book issuance helper (must execute inside an active DB transaction).
-     * Strictly enforces full fees payment completion before issuing any book.
+     * Batch-resolve required active Course Books for multiple package IDs (direct + via package_courses -> pos_item_course).
+     * Eliminates N+1 queries on StudentController / FeeController listings.
+     *
+     * @param array<int|string|null> $packageIds
+     * @return array<int, \Illuminate\Support\Collection<int, PosItem>>
      */
-    public static function performStudentBookIssue(
+    public static function getPackageRequiredBooksMap(array $packageIds): array
+    {
+        $uniquePkgIds = array_values(array_unique(array_filter(array_map('intval', $packageIds), fn ($id) => $id > 0)));
+        if (empty($uniquePkgIds)) {
+            return [];
+        }
+
+        if (!Schema::hasTable('pos_items')) {
+            return [];
+        }
+
+        $pkgCourseRows = Schema::hasTable('package_courses')
+            ? DB::table('package_courses')->whereIn('package_id', $uniquePkgIds)->get(['package_id', 'course_id'])
+            : collect();
+
+        $pkgToCourses = [];
+        $allCourseIds = [];
+        foreach ($pkgCourseRows as $row) {
+            $pId = (int) $row->package_id;
+            $cId = (int) $row->course_id;
+            $pkgToCourses[$pId][$cId] = $cId;
+            $allCourseIds[$cId] = $cId;
+        }
+        $allCourseIds = array_values($allCourseIds);
+
+        $pkgToItemIds = [];
+        if (Schema::hasTable('pos_item_package')) {
+            foreach (DB::table('pos_item_package')->whereIn('package_id', $uniquePkgIds)->get(['package_id', 'pos_item_id']) as $row) {
+                $pkgToItemIds[(int) $row->package_id][(int) $row->pos_item_id] = (int) $row->pos_item_id;
+            }
+        }
+        foreach (DB::table('pos_items')->whereIn('package_id', $uniquePkgIds)->get(['id', 'package_id']) as $row) {
+            $pkgToItemIds[(int) $row->package_id][(int) $row->id] = (int) $row->id;
+        }
+
+        $courseToItemIds = [];
+        if (!empty($allCourseIds)) {
+            if (Schema::hasTable('pos_item_course')) {
+                foreach (DB::table('pos_item_course')->whereIn('course_id', $allCourseIds)->get(['course_id', 'pos_item_id']) as $row) {
+                    $courseToItemIds[(int) $row->course_id][(int) $row->pos_item_id] = (int) $row->pos_item_id;
+                }
+            }
+            foreach (DB::table('pos_items')->whereIn('course_id', $allCourseIds)->get(['id', 'course_id']) as $row) {
+                $courseToItemIds[(int) $row->course_id][(int) $row->id] = (int) $row->id;
+            }
+        }
+
+        $allItemIds = [];
+        $pkgResolvedItemIds = [];
+        foreach ($uniquePkgIds as $pkgId) {
+            $ids = $pkgToItemIds[$pkgId] ?? [];
+            foreach ($pkgToCourses[$pkgId] ?? [] as $cId) {
+                foreach ($courseToItemIds[$cId] ?? [] as $itemId) {
+                    $ids[$itemId] = $itemId;
+                }
+            }
+            $pkgResolvedItemIds[$pkgId] = array_values($ids);
+            foreach ($ids as $itemId) {
+                $allItemIds[$itemId] = $itemId;
+            }
+        }
+
+        if (empty($allItemIds)) {
+            return array_fill_keys($uniquePkgIds, collect());
+        }
+
+        $booksById = PosItem::whereIn('id', array_values($allItemIds))
+            ->where('category', 'Course Book')
+            ->where('status', 'Active')
+            ->orderBy('name')
+            ->get()
+            ->keyBy('id');
+
+        $result = [];
+        foreach ($uniquePkgIds as $pkgId) {
+            $items = collect();
+            foreach ($pkgResolvedItemIds[$pkgId] ?? [] as $itemId) {
+                if ($booksById->has($itemId)) {
+                    $items->push($booksById->get($itemId));
+                }
+            }
+            $result[$pkgId] = $items->sortBy('name')->values();
+        }
+
+        return $result;
+    }
+
+    /**
+     * Resolve all active Course Books required for a single package.
+     */
+    public static function getPackageRequiredBooks(?int $packageId)
+    {
+        if (!$packageId) {
+            return collect();
+        }
+        $map = self::getPackageRequiredBooksMap([$packageId]);
+        return $map[$packageId] ?? collect();
+    }
+
+    /**
+     * Build normalized book-issuance summary & attention flags for a student.
+     */
+    public static function buildStudentBookSummary(Student $student, $preloadedRequiredBooks = null): array
+    {
+        $student->loadMissing(['bookIssues.item', 'fees']);
+        $requiredBooks = $preloadedRequiredBooks ?? self::getPackageRequiredBooks($student->package_id);
+
+        $activeIssues = $student->bookIssues->where('status', 'Issued');
+        $issuedByItemId = $activeIssues->keyBy('pos_item_id');
+
+        $requiredList = $requiredBooks->map(function (PosItem $book) use ($issuedByItemId) {
+            $issue = $issuedByItemId->get($book->id);
+            $issuedDate = null;
+            if ($issue && $issue->issued_date) {
+                $issuedDate = $issue->issued_date instanceof \Carbon\CarbonInterface
+                    ? $issue->issued_date->format('Y-m-d')
+                    : substr((string) $issue->issued_date, 0, 10);
+            }
+
+            return [
+                'id' => (int) $book->id,
+                'item_code' => $book->item_code,
+                'name' => $book->name,
+                'unit' => $book->unit,
+                'current_stock' => (int) $book->current_stock,
+                'low_stock_threshold' => (int) $book->low_stock_threshold,
+                'is_low_stock' => (int) $book->current_stock <= (int) $book->low_stock_threshold,
+                'is_issued' => (bool) $issue,
+                'issue_id' => $issue?->id ? (int) $issue->id : null,
+                'issued_date' => $issuedDate,
+            ];
+        })->values()->all();
+
+        $requiredCount = count($requiredList);
+        if ($requiredCount > 0) {
+            $issuedCount = collect($requiredList)->where('is_issued', true)->count();
+            $pendingCount = max(0, $requiredCount - $issuedCount);
+            $bookStatus = $pendingCount === 0
+                ? 'Issued'
+                : ($issuedCount > 0 ? 'Partial' : 'Not Issued');
+        } else {
+            $issuedCount = $activeIssues->count();
+            $pendingCount = 0;
+            $bookStatus = $issuedCount > 0 ? 'Issued' : 'Not Issued';
+        }
+
+        $latestFee = $student->fees->sortByDesc('id')->first();
+        $isFullFeesPaid = $latestFee
+            ? (in_array($latestFee->payment_status, ['Paid', 'Completed'], true) || (float) $latestFee->pending_amount <= 0)
+            : false;
+
+        $needsAttention = $isFullFeesPaid && $bookStatus !== 'Issued';
+
+        return [
+            'required_books' => $requiredList,
+            'required_count' => $requiredCount,
+            'issued_count' => $issuedCount,
+            'pending_count' => $pendingCount,
+            'book_status' => $bookStatus,
+            'is_full_fees_paid' => $isFullFeesPaid,
+            'needs_book_attention' => $needsAttention,
+        ];
+    }
+
+    /**
+     * Attach `book_summary` efficiently to a collection of students without N+1 queries.
+     */
+    public static function attachBookSummariesToStudents($students): void
+    {
+        $collection = collect($students)->filter();
+        if ($collection->isEmpty()) {
+            return;
+        }
+
+        $packageIds = $collection->pluck('package_id')->filter()->unique()->values()->all();
+        $booksByPkg = self::getPackageRequiredBooksMap($packageIds);
+
+        foreach ($collection as $stu) {
+            $pkgBooks = $stu->package_id ? ($booksByPkg[(int) $stu->package_id] ?? collect()) : collect();
+            $stu->setAttribute('book_summary', self::buildStudentBookSummary($stu, $pkgBooks));
+        }
+    }
+
+    /**
+     * Recalculate and persist students.book_status based on package required books + active issues.
+     */
+    public static function recalculateStudentBookStatus(Student $student): array
+    {
+        $student->load(['bookIssues.item', 'fees']);
+        $summary = self::buildStudentBookSummary($student);
+        $hasAnyActiveIssue = $student->bookIssues->where('status', 'Issued')->isNotEmpty();
+
+        $student->book_status = $summary['book_status'];
+        $student->book_issued_at = $hasAnyActiveIssue ? ($student->book_issued_at ?? now()) : null;
+        $student->save();
+
+        return $summary;
+    }
+
+    /**
+     * Reusable atomic single or multi-book issuance helper (must execute inside an active DB transaction).
+     * Strictly enforces full fees payment completion before issuing any book.
+     *
+     * @param array<int> $posItemIds
+     * @return \Illuminate\Support\Collection<int, PosBookIssue>
+     */
+    public static function performStudentBookIssuesBatch(
         int $studentId,
-        int $posItemId,
+        array $posItemIds,
         ?int $feeId = null,
         int $quantity = 1,
         ?string $issuedDate = null,
         ?string $remarks = null,
-        ?int $issuedBy = null
-    ): PosBookIssue {
+        ?int $issuedBy = null,
+        bool $skipDuplicates = false
+    ) {
         $student = Student::lockForUpdate()->findOrFail($studentId);
 
         $fee = $feeId
@@ -558,50 +821,183 @@ class PosController extends Controller
             ]);
         }
 
-        $item = PosItem::lockForUpdate()->findOrFail($posItemId);
-        if ((int) $item->current_stock < $quantity) {
+        $cleanIds = array_values(array_unique(array_filter(array_map('intval', $posItemIds), fn ($id) => $id > 0)));
+        if (empty($cleanIds)) {
             throw ValidationException::withMessages([
-                'pos_item_id' => ["Insufficient stock for selected book ({$item->name}). Available: {$item->current_stock}."],
+                'pos_item_ids' => ['Please select at least one book to issue.'],
             ]);
         }
 
-        $before = (int) $item->current_stock;
-        $after = $before - $quantity;
-        $item->current_stock = $after;
-        $item->save();
+        $alreadyIssuedIds = PosBookIssue::where('student_id', $student->id)
+            ->where('status', 'Issued')
+            ->whereIn('pos_item_id', $cleanIds)
+            ->pluck('pos_item_id')
+            ->map(fn ($v) => (int) $v)
+            ->all();
+
+        if (!empty($alreadyIssuedIds) && !$skipDuplicates) {
+            $dupNames = PosItem::whereIn('id', $alreadyIssuedIds)->pluck('name')->implode(', ');
+            throw ValidationException::withMessages([
+                'pos_item_id' => ["Already actively issued to this student: {$dupNames}."],
+            ]);
+        }
+
+        $idsToIssue = array_values(array_diff($cleanIds, $alreadyIssuedIds));
+        if (empty($idsToIssue)) {
+            throw ValidationException::withMessages([
+                'pos_item_id' => ['All selected books are already actively issued to this student.'],
+            ]);
+        }
 
         $issueDate = $issuedDate ?: Carbon::today()->toDateString();
-
-        $bookIssue = PosBookIssue::create([
-            'student_id' => $student->id,
-            'fee_id' => $fee->id,
-            'pos_item_id' => $item->id,
-            'quantity' => $quantity,
-            'issued_date' => $issueDate,
-            'status' => 'Issued',
-            'remarks' => $remarks,
-            'issued_by' => $issuedBy,
-        ]);
-
         $stuRef = trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? '')) . ' (' . ($student->enrollment_no ?: $student->student_code) . ')';
+        $createdIssues = new \Illuminate\Database\Eloquent\Collection();
 
-        PosStockMovement::create([
-            'pos_item_id' => $item->id,
-            'movement_type' => 'STUDENT_BOOK_ISSUE',
-            'quantity_change' => -$quantity,
-            'stock_before' => $before,
-            'stock_after' => $after,
-            'reference_type' => 'pos_book_issue',
-            'reference_id' => $bookIssue->id,
-            'notes' => "Book issued to {$stuRef}" . ($remarks ? " — {$remarks}" : ''),
-            'created_by' => $issuedBy,
+        foreach ($idsToIssue as $posItemId) {
+            $item = PosItem::lockForUpdate()->findOrFail($posItemId);
+            if ((int) $item->current_stock < $quantity) {
+                throw ValidationException::withMessages([
+                    'pos_item_id' => ["Insufficient stock for selected book ({$item->name}). Available: {$item->current_stock}."],
+                ]);
+            }
+
+            $before = (int) $item->current_stock;
+            $after = $before - $quantity;
+            $item->current_stock = $after;
+            $item->save();
+
+            $bookIssue = PosBookIssue::create([
+                'student_id' => $student->id,
+                'fee_id' => $fee->id,
+                'pos_item_id' => $item->id,
+                'quantity' => $quantity,
+                'issued_date' => $issueDate,
+                'status' => 'Issued',
+                'remarks' => $remarks,
+                'issued_by' => $issuedBy,
+            ]);
+
+            PosStockMovement::create([
+                'pos_item_id' => $item->id,
+                'movement_type' => 'STUDENT_BOOK_ISSUE',
+                'quantity_change' => -$quantity,
+                'stock_before' => $before,
+                'stock_after' => $after,
+                'reference_type' => 'pos_book_issue',
+                'reference_id' => $bookIssue->id,
+                'notes' => "Book issued to {$stuRef}" . ($remarks ? " — {$remarks}" : ''),
+                'created_by' => $issuedBy,
+            ]);
+
+            $createdIssues->push($bookIssue);
+        }
+
+        self::recalculateStudentBookStatus($student);
+
+        return $createdIssues;
+    }
+
+    /**
+     * Backward-compatible single-book issuance wrapper.
+     */
+    public static function performStudentBookIssue(
+        int $studentId,
+        int $posItemId,
+        ?int $feeId = null,
+        int $quantity = 1,
+        ?string $issuedDate = null,
+        ?string $remarks = null,
+        ?int $issuedBy = null
+    ): PosBookIssue {
+        return self::performStudentBookIssuesBatch(
+            studentId: $studentId,
+            posItemIds: [$posItemId],
+            feeId: $feeId,
+            quantity: $quantity,
+            issuedDate: $issuedDate,
+            remarks: $remarks,
+            issuedBy: $issuedBy,
+            skipDuplicates: false
+        )->first();
+    }
+
+    /**
+     * Per-student book checklist & status endpoint (accessible to pos, fees, or students viewers).
+     */
+    public function studentBooks(Request $request, int $studentId)
+    {
+        $user = $request->user();
+        if ($user && $user->role?->role_name !== 'Super Admin') {
+            $user->loadMissing('role.permissions');
+            $canSee = $user->role?->permissions?->contains(function ($p) {
+                return in_array($p->module_name, ['pos', 'fees', 'students'], true) && (bool) $p->can_view;
+            });
+            if (!$canSee) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'You do not have permission to view student books.',
+                ], 403);
+            }
+        }
+
+        $student = Student::with([
+            'package:id,package_name',
+            'fees' => function ($fq) {
+                $fq->orderByDesc('id');
+            },
+            'bookIssues.item',
+        ])->findOrFail($studentId);
+
+        $summary = self::buildStudentBookSummary($student);
+        $requiredIds = collect($summary['required_books'])->pluck('id')->all();
+
+        $extraIssuedBooks = $student->bookIssues
+            ->where('status', 'Issued')
+            ->filter(fn ($bi) => !in_array((int) $bi->pos_item_id, $requiredIds, true))
+            ->map(function ($bi) {
+                $issuedDate = null;
+                if ($bi->issued_date) {
+                    $issuedDate = $bi->issued_date instanceof \Carbon\CarbonInterface
+                        ? $bi->issued_date->format('Y-m-d')
+                        : substr((string) $bi->issued_date, 0, 10);
+                }
+                return [
+                    'issue_id' => (int) $bi->id,
+                    'id' => (int) $bi->pos_item_id,
+                    'item_code' => $bi->item?->item_code,
+                    'name' => $bi->item?->name ?: ('Item #' . $bi->pos_item_id),
+                    'category' => $bi->item?->category,
+                    'issued_date' => $issuedDate,
+                    'remarks' => $bi->remarks,
+                ];
+            })
+            ->values()
+            ->all();
+
+        $allActiveBooks = PosItem::where('status', 'Active')
+            ->orderByRaw("CASE WHEN category = 'Course Book' THEN 0 ELSE 1 END ASC")
+            ->orderBy('name')
+            ->get(['id', 'item_code', 'name', 'category', 'unit', 'current_stock', 'low_stock_threshold']);
+
+        return response()->json([
+            'success' => true,
+            'student' => [
+                'id' => (int) $student->id,
+                'name' => trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? '')),
+                'enrollment_no' => $student->enrollment_no ?: $student->student_code,
+                'package_id' => $student->package_id ? (int) $student->package_id : null,
+                'package_name' => $student->package?->package_name,
+            ],
+            'required_books' => $summary['required_books'],
+            'extra_issued_books' => $extraIssuedBooks,
+            'required_count' => $summary['required_count'],
+            'issued_count' => $summary['issued_count'],
+            'pending_count' => $summary['pending_count'],
+            'book_status' => $summary['book_status'],
+            'is_full_fees_paid' => $summary['is_full_fees_paid'],
+            'needs_book_attention' => $summary['needs_book_attention'],
+            'all_active_books' => $allActiveBooks,
         ]);
-
-        $student->book_status = 'Issued';
-        $student->book_issued_at = now();
-        $student->save();
-
-        return $bookIssue;
     }
 
     /**
@@ -643,7 +1039,7 @@ class PosController extends Controller
     }
 
     /**
-     * Full-fees-paid enrolled students awaiting their book.
+     * Full-fees-paid enrolled students awaiting one or more package books (Not Issued or Partial).
      */
     public function eligibleStudents(Request $request)
     {
@@ -652,10 +1048,11 @@ class PosController extends Controller
             'fees' => function ($fq) {
                 $fq->orderByDesc('id');
             },
+            'bookIssues.item',
         ])
             ->where(function ($q) {
                 $q->whereNull('book_status')
-                  ->orWhere('book_status', 'Not Issued');
+                  ->orWhereIn('book_status', ['Not Issued', 'Partial']);
             })
             ->whereHas('fees', function ($fq) {
                 $fq->whereIn('payment_status', ['Paid', 'Completed'])
@@ -675,16 +1072,13 @@ class PosController extends Controller
         }
 
         $students = $query->limit(200)->get();
+        self::attachBookSummariesToStudents($students);
 
-        $packageBooks = PosItem::where('status', 'Active')
-            ->whereNotNull('package_id')
-            ->orderByDesc('current_stock')
-            ->get()
-            ->keyBy('package_id');
-
-        $enriched = $students->map(function ($stu) use ($packageBooks) {
+        $enriched = $students->map(function ($stu) {
             $arr = $stu->toArray();
-            $arr['suggested_item'] = $stu->package_id ? ($packageBooks[$stu->package_id] ?? null) : null;
+            $summary = $stu->getAttribute('book_summary') ?? [];
+            $unissuedReq = collect($summary['required_books'] ?? [])->first(fn ($b) => empty($b['is_issued']));
+            $arr['suggested_item'] = $unissuedReq ?: null;
             return $arr;
         });
 
@@ -695,35 +1089,58 @@ class PosController extends Controller
     }
 
     /**
-     * Issue a book to an enrolled full-fees-paid student.
+     * Issue one or multiple books to an enrolled full-fees-paid student.
      */
     public function issueBook(Request $request)
     {
         $validated = $request->validate([
             'student_id' => 'required|integer|exists:students,id',
-            'pos_item_id' => 'required|integer|exists:pos_items,id',
+            'pos_item_id' => 'nullable|integer|exists:pos_items,id',
+            'pos_item_ids' => 'nullable|array|min:1',
+            'pos_item_ids.*' => 'integer|exists:pos_items,id',
             'fee_id' => 'nullable|integer|exists:fees,id',
             'quantity' => 'nullable|integer|min:1',
             'issued_date' => 'nullable|date',
             'remarks' => 'nullable|string|max:500',
         ]);
 
-        $issue = DB::transaction(function () use ($validated, $request) {
-            return self::performStudentBookIssue(
+        $itemIds = $validated['pos_item_ids'] ?? [];
+        if (!empty($validated['pos_item_id'])) {
+            $itemIds[] = (int) $validated['pos_item_id'];
+        }
+        $itemIds = array_values(array_unique(array_filter(array_map('intval', $itemIds), fn ($id) => $id > 0)));
+        if (empty($itemIds)) {
+            throw ValidationException::withMessages([
+                'pos_item_ids' => ['Please select at least one book to issue.'],
+            ]);
+        }
+
+        $issues = DB::transaction(function () use ($validated, $request, $itemIds) {
+            return self::performStudentBookIssuesBatch(
                 studentId: (int) $validated['student_id'],
-                posItemId: (int) $validated['pos_item_id'],
+                posItemIds: $itemIds,
                 feeId: $validated['fee_id'] ?? null,
                 quantity: (int) ($validated['quantity'] ?? 1),
                 issuedDate: $validated['issued_date'] ?? null,
                 remarks: $validated['remarks'] ?? null,
-                issuedBy: $request->user()?->id
+                issuedBy: $request->user()?->id,
+                skipDuplicates: !empty($validated['pos_item_ids'])
             );
         });
 
+        $issues->load(['student', 'item', 'issuer:id,name']);
+        $student = Student::with(['bookIssues.item', 'fees'])->find((int) $validated['student_id']);
+        $summary = $student ? self::buildStudentBookSummary($student) : null;
+        $count = $issues->count();
+
         return response()->json([
             'success' => true,
-            'message' => 'Book issued and inventory stock deducted successfully.',
-            'book_issue' => $issue->load(['student', 'item', 'issuer:id,name']),
+            'message' => $count > 1
+                ? "{$count} books issued and inventory stock deducted successfully."
+                : 'Book issued and inventory stock deducted successfully.',
+            'book_issue' => $issues->first(),
+            'book_issues' => $issues,
+            'book_summary' => $summary,
         ], 201);
     }
 
@@ -775,14 +1192,7 @@ class PosController extends Controller
             ]);
 
             if ($student) {
-                $hasRemainingIssued = PosBookIssue::where('student_id', $student->id)
-                    ->where('status', 'Issued')
-                    ->exists();
-                $student->book_status = $hasRemainingIssued ? 'Issued' : 'Not Issued';
-                if (!$hasRemainingIssued) {
-                    $student->book_issued_at = null;
-                }
-                $student->save();
+                self::recalculateStudentBookStatus($student);
             }
 
             return $bookIssue->load(['student', 'item', 'issuer:id,name']);

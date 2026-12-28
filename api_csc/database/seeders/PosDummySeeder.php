@@ -28,8 +28,8 @@ class PosDummySeeder extends Seeder
         }
 
         $userId = User::orderBy('id')->value('id');
-        $packages = Package::orderBy('id')->take(3)->get();
-        $courses = Course::orderBy('id')->take(3)->get();
+        $packages = Package::orderBy('id')->take(4)->get();
+        $courses = Course::orderBy('id')->take(4)->get();
 
         $pkg1 = $packages->get(0);
         $pkg2 = $packages->get(1) ?? $pkg1;
@@ -39,20 +39,28 @@ class PosDummySeeder extends Seeder
         $crs2 = $courses->get(1) ?? $crs1;
         $crs3 = $courses->get(2) ?? $crs1;
 
+        $allPkgIds = $packages->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $sharedPkgIds12 = array_values(array_unique(array_filter([$pkg1?->id, $pkg2?->id])));
+        $sharedPkgIds23 = array_values(array_unique(array_filter([$pkg2?->id, $pkg3?->id])));
+        $sharedCrsIds12 = array_values(array_unique(array_filter([$crs1?->id, $crs2?->id])));
+        $sharedCrsIds23 = array_values(array_unique(array_filter([$crs2?->id, $crs3?->id])));
+
         $itemsSpec = [
             [
                 'item_code' => 'POS-0001',
-                'name' => 'DCA Complete Course Book Set',
+                'name' => 'HTML, CSS & Bootstrap Book',
                 'category' => 'Course Book',
                 'package_id' => $pkg1?->id,
-                'course_id' => $crs1?->id,
-                'unit' => 'set',
-                'default_unit_cost' => 320.00,
+                'course_id' => $crs2?->id,
+                'package_ids' => $allPkgIds,
+                'course_ids' => $sharedCrsIds12,
+                'unit' => 'pcs',
+                'default_unit_cost' => 220.00,
                 'current_stock' => 25,
                 'low_stock_threshold' => 10,
                 'default_supplier' => 'CSC Head Office',
                 'status' => 'Active',
-                'notes' => 'Includes MS Office, Windows & Internet workbook',
+                'notes' => 'Shared front-end web workbook across HDFT, Full Stack & UI packages',
             ],
             [
                 'item_code' => 'POS-0002',
@@ -60,6 +68,8 @@ class PosDummySeeder extends Seeder
                 'category' => 'Calendar',
                 'package_id' => null,
                 'course_id' => null,
+                'package_ids' => [],
+                'course_ids' => [],
                 'unit' => 'pcs',
                 'default_unit_cost' => 45.00,
                 'current_stock' => 40,
@@ -70,17 +80,19 @@ class PosDummySeeder extends Seeder
             ],
             [
                 'item_code' => 'POS-0003',
-                'name' => 'Tally Prime Practical Workbook',
+                'name' => 'Java Programming Book',
                 'category' => 'Course Book',
-                'package_id' => $pkg2?->id,
-                'course_id' => $crs2?->id,
+                'package_id' => $pkg1?->id,
+                'course_id' => $crs1?->id,
+                'package_ids' => $sharedPkgIds12,
+                'course_ids' => array_values(array_unique(array_filter([$crs1?->id]))),
                 'unit' => 'pcs',
-                'default_unit_cost' => 240.00,
+                'default_unit_cost' => 290.00,
                 'current_stock' => 18,
                 'low_stock_threshold' => 10,
                 'default_supplier' => 'CSC Head Office',
                 'status' => 'Active',
-                'notes' => 'GST, Inventory & Payroll practical exercise book',
+                'notes' => 'Core OOP, Collections & JDBC lab manual shared across Java & HDFT packages',
             ],
             [
                 'item_code' => 'POS-0004',
@@ -88,6 +100,8 @@ class PosDummySeeder extends Seeder
                 'category' => 'Certificate Folder',
                 'package_id' => null,
                 'course_id' => null,
+                'package_ids' => [],
+                'course_ids' => [],
                 'unit' => 'pcs',
                 'default_unit_cost' => 55.00,
                 'current_stock' => 30,
@@ -102,6 +116,8 @@ class PosDummySeeder extends Seeder
                 'category' => 'Diary',
                 'package_id' => null,
                 'course_id' => null,
+                'package_ids' => [],
+                'course_ids' => [],
                 'unit' => 'pcs',
                 'default_unit_cost' => 140.00,
                 'current_stock' => 7,
@@ -112,31 +128,35 @@ class PosDummySeeder extends Seeder
             ],
             [
                 'item_code' => 'POS-0006',
-                'name' => 'HDCA Programming & Tally Book Kit',
+                'name' => 'Python Programming Book',
                 'category' => 'Course Book',
-                'package_id' => $pkg3?->id,
+                'package_id' => $pkg2?->id,
                 'course_id' => $crs3?->id,
-                'unit' => 'set',
-                'default_unit_cost' => 480.00,
+                'package_ids' => $sharedPkgIds23,
+                'course_ids' => $sharedCrsIds23,
+                'unit' => 'pcs',
+                'default_unit_cost' => 310.00,
                 'current_stock' => 4,
                 'low_stock_threshold' => 10,
                 'default_supplier' => 'CSC Head Office',
                 'status' => 'Active',
-                'notes' => 'C, C++, Python & Tally Prime combined kit',
+                'notes' => 'Python basics, OOP & Django exercises shared across HDFT & Python Full Stack',
             ],
             [
                 'item_code' => 'POS-0007',
-                'name' => 'A4 Lab Observation Notebook & Pen Kit',
-                'category' => 'Stationery',
-                'package_id' => null,
-                'course_id' => null,
-                'unit' => 'kit',
-                'default_unit_cost' => 65.00,
+                'name' => 'C & C++ Programming Book',
+                'category' => 'Course Book',
+                'package_id' => $pkg1?->id,
+                'course_id' => $crs1?->id,
+                'package_ids' => $sharedPkgIds12,
+                'course_ids' => $sharedCrsIds12,
+                'unit' => 'pcs',
+                'default_unit_cost' => 195.00,
                 'current_stock' => 2,
                 'low_stock_threshold' => 10,
-                'default_supplier' => 'Metro Stationery Mart',
+                'default_supplier' => 'CSC Head Office',
                 'status' => 'Active',
-                'notes' => 'Welcome kit notebook with branded blue pen',
+                'notes' => 'Pointers, structures & OOP fundamentals shared across foundational packages',
             ],
             [
                 'item_code' => 'POS-0008',
@@ -144,6 +164,8 @@ class PosDummySeeder extends Seeder
                 'category' => 'Hardware / Spare',
                 'package_id' => null,
                 'course_id' => null,
+                'package_ids' => [],
+                'course_ids' => [],
                 'unit' => 'set',
                 'default_unit_cost' => 550.00,
                 'current_stock' => 0,
@@ -156,10 +178,18 @@ class PosDummySeeder extends Seeder
 
         $seededItems = [];
         foreach ($itemsSpec as $spec) {
-            $seededItems[$spec['item_code']] = PosItem::updateOrCreate(
+            $packageIds = $spec['package_ids'] ?? [];
+            $courseIds = $spec['course_ids'] ?? [];
+            unset($spec['package_ids'], $spec['course_ids']);
+
+            $posItem = PosItem::updateOrCreate(
                 ['item_code' => $spec['item_code']],
                 $spec
             );
+            $posItem->packages()->sync($packageIds);
+            $posItem->courses()->sync($courseIds);
+
+            $seededItems[$spec['item_code']] = $posItem;
         }
 
         // 2 Sample Purchases + Purchase Items + Stock Movements (idempotent)
@@ -173,7 +203,7 @@ class PosDummySeeder extends Seeder
                 'invoice_no' => 'HO-2026-1042',
                 'payment_mode' => 'Bank Transfer',
                 'payment_status' => 'Paid',
-                'total_amount' => 14120.00,
+                'total_amount' => 12520.00,
                 'total_quantity' => 83,
                 'notes' => 'Monthly book & calendar stock consignment',
                 'created_by' => $userId,
@@ -182,9 +212,9 @@ class PosDummySeeder extends Seeder
 
         if ($pur1->wasRecentlyCreated) {
             $lines1 = [
-                ['item' => $seededItems['POS-0001'], 'qty' => 25, 'cost' => 320.00],
+                ['item' => $seededItems['POS-0001'], 'qty' => 25, 'cost' => 220.00],
                 ['item' => $seededItems['POS-0002'], 'qty' => 40, 'cost' => 45.00],
-                ['item' => $seededItems['POS-0003'], 'qty' => 18, 'cost' => 240.00],
+                ['item' => $seededItems['POS-0003'], 'qty' => 18, 'cost' => 290.00],
             ];
             foreach ($lines1 as $line) {
                 PosPurchaseItem::create([
@@ -216,9 +246,9 @@ class PosDummySeeder extends Seeder
                 'invoice_no' => 'MSM-881',
                 'payment_mode' => 'UPI',
                 'payment_status' => 'Paid',
-                'total_amount' => 2760.00,
+                'total_amount' => 3020.00,
                 'total_quantity' => 39,
-                'notes' => 'Certificate folders & stationery restock',
+                'notes' => 'Certificate folders & foundational books restock',
                 'created_by' => $userId,
             ]
         );
@@ -227,7 +257,7 @@ class PosDummySeeder extends Seeder
             $lines2 = [
                 ['item' => $seededItems['POS-0004'], 'qty' => 30, 'cost' => 55.00],
                 ['item' => $seededItems['POS-0005'], 'qty' => 7, 'cost' => 140.00],
-                ['item' => $seededItems['POS-0007'], 'qty' => 2, 'cost' => 65.00],
+                ['item' => $seededItems['POS-0007'], 'qty' => 2, 'cost' => 195.00],
             ];
             foreach ($lines2 as $line) {
                 PosPurchaseItem::create([

@@ -49,6 +49,16 @@ class PosItem extends Model
         return $this->belongsTo(Course::class);
     }
 
+    public function packages()
+    {
+        return $this->belongsToMany(Package::class, 'pos_item_package')->withTimestamps();
+    }
+
+    public function courses()
+    {
+        return $this->belongsToMany(Course::class, 'pos_item_course')->withTimestamps();
+    }
+
     public function stockMovements()
     {
         return $this->hasMany(PosStockMovement::class, 'pos_item_id')->orderByDesc('id');

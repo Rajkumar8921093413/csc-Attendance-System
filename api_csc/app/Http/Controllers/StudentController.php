@@ -119,6 +119,7 @@ class StudentController extends Controller
         // Pagination
         $perPage = min(max((int) $request->input('per_page', 20), 1), 1000);
         $students = $query->paginate($perPage);
+        PosController::attachBookSummariesToStudents($students->getCollection());
         
         return response()->json($students);
     }
@@ -141,6 +142,8 @@ class StudentController extends Controller
             'latestAdmissionWhatsappLog',
             'bookIssues.item'
         ])->findOrFail($id);
+
+        PosController::attachBookSummariesToStudents([$student]);
 
         return response()->json($student);
     }

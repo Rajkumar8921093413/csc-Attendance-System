@@ -38,7 +38,27 @@ export interface Student {
   fingerprint_template?: string;
   device_user_id?: string | number | null;
   certificate_status?: 'Not Issued' | 'Issued' | string;
-  book_status?: 'Not Issued' | 'Issued' | 'Not Applicable' | string;
+  book_status?: 'Not Issued' | 'Partial' | 'Issued' | 'Not Applicable' | string;
+  book_summary?: {
+    required_books: Array<{
+      id: number;
+      item_code: string;
+      name: string;
+      unit: string;
+      current_stock: number;
+      low_stock_threshold: number;
+      is_low_stock: boolean;
+      is_issued: boolean;
+      issue_id?: number | null;
+      issued_date?: string | null;
+    }>;
+    required_count: number;
+    issued_count: number;
+    pending_count: number;
+    book_status: 'Not Issued' | 'Partial' | 'Issued' | string;
+    is_full_fees_paid: boolean;
+    needs_book_attention: boolean;
+  } | null;
 }
 
 export interface StaffMember {

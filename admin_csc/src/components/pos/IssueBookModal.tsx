@@ -1,11 +1,17 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, CheckCircle2 } from 'lucide-react';
+import { X, CheckCircle2, PlusCircle } from 'lucide-react';
 import App3DIcon from '../App3DIcon';
 import AppLoader from '../AppLoader';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useFormHotkeys } from '../../hooks/useFormHotkeys';
-import { getPosItems, issueStudentBook, type PosItem } from '../../services/posService';
+import {
+  getStudentBookStatus,
+  issueStudentBook,
+  type PosItem,
+  type PosRequiredBookItem,
+  type StudentBooksResponse,
+} from '../../services/posService';
 
 interface IssueBookModalProps {
   isOpen: boolean;
@@ -32,9 +38,11 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
   onIssued,
   triggerToast,
 }) => {
-  const [books, setBooks] = useState<PosItem[]>([]);
   const [loadingBooks, setLoadingBooks] = useState(false);
-  const [selectedItemId, setSelectedItemId] = useState<string>('');
+  const [bookStatusData, setBookStatusData] = useState<StudentBooksResponse | null>(null);
+  const [checkedBookIds, setCheckedBookIds] = useState<number[]>([]);
+  const [showExtraPicker, setShowExtraPicker] = useState(false);
+  const [extraBookId, setExtraBookId] = useState<string>('');
   const [issuedDate, setIssuedDate] = useState(new Date().toISOString().split('T')[0]);
   const [remarks, setRemarks] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -51,31 +59,37 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
     if (!isOpen || !student) return;
     setIssuedDate(new Date().toISOString().split('T')[0]);
     setRemarks('');
+    setExtraBookId('');
+    setShowExtraPicker(false);
+    setCheckedBookIds([]);
     let active = true;
     setLoadingBooks(true);
-    getPosItems({ status: 'Active', all: true })
+
+    getStudentBookStatus(student.id)
       .then((res) => {
         if (!active) return;
-        const allItems = Array.isArray(res.items) ? res.items : res.items?.data || [];
-        const sorted = [...allItems].sort((a, b) => {
-          const aBook = a.category === 'Course Book' ? 0 : 1;
-          const bBook = b.category === 'Course Book' ? 0 : 1;
-          if (aBook !== bBook) return aBook - bBook;
-          return a.name.localeCompare(b.name);
-        });
-        setBooks(sorted);
+        setBookStatusData(res);
 
-        const matchedBySuggestion = suggestedItemId ? sorted.find((i) => i.id === suggestedItemId) : undefined;
-        const matchedByPkg = student.package_id
-          ? sorted.find((i) => Number(i.package_id) === Number(student.package_id))
-          : undefined;
-        const firstBook = sorted.find((i) => i.category === 'Course Book' && i.current_stock > 0) || sorted[0];
+        const defaultChecked = (res.required_books || [])
+          .filter((b: PosRequiredBookItem) => !b.is_issued && b.current_stock > 0)
+          .map((b: PosRequiredBookItem) => b.id);
 
-        const chosen = matchedBySuggestion || matchedByPkg || firstBook;
-        setSelectedItemId(chosen ? String(chosen.id) : '');
+        if (suggestedItemId && !defaultChecked.includes(suggestedItemId)) {
+          const suggestedInReq = (res.required_books || []).find((b) => b.id === suggestedItemId);
+          if (suggestedInReq && !suggestedInReq.is_issued && suggestedInReq.current_stock > 0) {
+            defaultChecked.push(suggestedItemId);
+          }
+        }
+        setCheckedBookIds(defaultChecked);
+
+        if ((res.required_books || []).length === 0) {
+          setShowExtraPicker(true);
+          const fallback = (res.all_active_books || []).find((b) => b.current_stock > 0);
+          if (fallback) setExtraBookId(String(fallback.id));
+        }
       })
       .catch((err) => {
-        if (active) triggerToast(err?.message || 'Failed to load books catalog.', 'warning');
+        if (active) triggerToast(err?.message || 'Failed to load student book checklist.', 'warning');
       })
       .finally(() => {
         if (active) setLoadingBooks(false);
@@ -88,33 +102,54 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
 
   if (!isOpen || !student) return null;
 
-  const selectedBook = books.find((b) => String(b.id) === selectedItemId);
+  const requiredBooks = bookStatusData?.required_books || [];
+  const extraIssued = bookStatusData?.extra_issued_books || [];
+  const allActiveBooks: PosItem[] = bookStatusData?.all_active_books || [];
+  const requiredAndIssuedIds = new Set<number>([
+    ...requiredBooks.map((b) => b.id),
+    ...extraIssued.map((b) => b.id),
+  ]);
+  const additionalChoices = allActiveBooks.filter((b) => !requiredAndIssuedIds.has(b.id));
+
+  const toggleBook = (id: number) => {
+    setCheckedBookIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const selectedIdsToIssue = Array.from(
+    new Set([
+      ...checkedBookIds,
+      ...(extraBookId ? [Number(extraBookId)] : []),
+    ])
+  ).filter((id) => id > 0);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedItemId) {
-      triggerToast('Please select a book/item to issue.', 'warning');
+    if (selectedIdsToIssue.length === 0) {
+      triggerToast('Select at least one available book to issue.', 'warning');
       return;
     }
+
     setIsSubmitting(true);
     try {
       const res = await issueStudentBook({
         student_id: Number(student.id),
-        pos_item_id: Number(selectedItemId),
+        pos_item_ids: selectedIdsToIssue,
         fee_id: feeId ?? null,
         quantity: 1,
         issued_date: issuedDate,
         remarks: remarks.trim() || undefined,
       });
-      triggerToast(res.message || 'Book issued successfully!', 'success');
+      triggerToast(res.message || 'Books issued successfully!', 'success');
       onIssued();
       onClose();
     } catch (err: any) {
-      triggerToast(err?.message || 'Failed to issue student book.', 'warning');
+      triggerToast(err?.message || 'Failed to issue student books.', 'warning');
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const packageDisplayName = bookStatusData?.student?.package_name || student.package_name;
 
   return createPortal(
     <div
@@ -131,7 +166,7 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
         padding: '16px',
       }}
     >
-      <div className="modern-modal-shell" style={{ maxWidth: '500px', width: '100%' }}>
+      <div className="modern-modal-shell" style={{ maxWidth: '580px', width: '100%' }}>
         <div className="modern-modal-header">
           <div className="modern-modal-title-group">
             <div className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--success-badge-bg)' }}>
@@ -139,7 +174,7 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
             </div>
             <div>
               <h2 style={{ fontSize: '17px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                Issue Course Book
+                Issue Course Books Checklist
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
                 {student.name} {student.enrollment_no ? `• ${student.enrollment_no}` : ''}
@@ -153,74 +188,229 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
 
         <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
           <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-            {student.package_name && (
+            {packageDisplayName && (
               <div
                 style={{
                   padding: '10px 12px',
                   borderRadius: '9px',
                   background: 'var(--bg-main)',
                   border: '1px solid var(--border-glass)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
                   fontSize: '12.5px',
                   color: 'var(--text-secondary)',
                 }}
               >
-                Enrolled Package: <strong style={{ color: 'var(--primary)' }}>{student.package_name}</strong>
+                <span>
+                  Enrolled Package: <strong style={{ color: 'var(--primary)' }}>{packageDisplayName}</strong>
+                </span>
+                {bookStatusData && bookStatusData.required_count > 0 && (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      padding: '2px 9px',
+                      borderRadius: '999px',
+                      background:
+                        bookStatusData.book_status === 'Issued'
+                          ? 'var(--success-badge-bg)'
+                          : bookStatusData.book_status === 'Partial'
+                          ? 'var(--warning-badge-bg)'
+                          : 'var(--danger-badge-bg)',
+                      color:
+                        bookStatusData.book_status === 'Issued'
+                          ? 'var(--success)'
+                          : bookStatusData.book_status === 'Partial'
+                          ? 'var(--warning)'
+                          : 'var(--danger)',
+                    }}
+                  >
+                    {bookStatusData.issued_count}/{bookStatusData.required_count} Issued
+                  </span>
+                )}
               </div>
             )}
 
-            <div className="form-group">
-              <label className="form-label">Select Book / Kit <span className="required-star">*</span></label>
-              {loadingBooks ? (
-                <AppLoader variant="inline" label="Loading inventory catalog..." />
-              ) : (
-                <select
-                  className="glass-input"
-                  value={selectedItemId}
-                  onChange={(e) => setSelectedItemId(e.target.value)}
-                  required
-                >
-                  <option value="">-- Select Book / Item --</option>
-                  {books.map((item) => (
-                    <option key={item.id} value={String(item.id)} disabled={item.current_stock <= 0}>
-                      {item.name} ({item.category}) — Stock: {item.current_stock} {item.unit}
-                    </option>
-                  ))}
-                </select>
-              )}
+            {loadingBooks ? (
+              <AppLoader variant="inline" label="Resolving package course books..." />
+            ) : (
+              <>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label className="form-label" style={{ marginBottom: 0 }}>
+                      Package Required Books ({requiredBooks.length})
+                    </label>
+                    {requiredBooks.some((b) => !b.is_issued && b.current_stock > 0) && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const allAvail = requiredBooks.filter((b) => !b.is_issued && b.current_stock > 0).map((b) => b.id);
+                          setCheckedBookIds(checkedBookIds.length === allAvail.length ? [] : allAvail);
+                        }}
+                        style={{ background: 'transparent', border: 'none', color: 'var(--primary)', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer', padding: 0 }}
+                      >
+                        Toggle All Available
+                      </button>
+                    )}
+                  </div>
 
-              {selectedBook && (
-                <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '12px' }}>
-                  <span style={{ color: 'var(--text-muted)' }}>Code: {selectedBook.item_code}</span>
-                  <span
-                    style={{
-                      fontWeight: 700,
-                      color: selectedBook.current_stock <= selectedBook.low_stock_threshold ? 'var(--danger)' : 'var(--success)',
-                    }}
-                  >
-                    {selectedBook.current_stock <= 0
-                      ? 'Out of Stock (0)'
-                      : selectedBook.current_stock <= selectedBook.low_stock_threshold
-                      ? `Low Stock Warning: ${selectedBook.current_stock} left`
-                      : `In Stock: ${selectedBook.current_stock} ${selectedBook.unit}`}
-                  </span>
+                  {requiredBooks.length === 0 ? (
+                    <div
+                      style={{
+                        padding: '12px',
+                        borderRadius: '9px',
+                        background: 'var(--bg-main)',
+                        border: '1px dashed var(--border-glass)',
+                        fontSize: '12.5px',
+                        color: 'var(--text-muted)',
+                      }}
+                    >
+                      No Course Books mapped to this package/courses yet. Use the Additional Book selector below.
+                    </div>
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
+                      {requiredBooks.map((book) => {
+                        const outOfStock = book.current_stock <= 0;
+                        const isChecked = book.is_issued || checkedBookIds.includes(book.id);
+                        const disabled = book.is_issued || outOfStock;
+                        return (
+                          <label
+                            key={book.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              gap: '10px',
+                              padding: '10px 12px',
+                              borderRadius: '10px',
+                              border: `1px solid ${
+                                book.is_issued
+                                  ? 'var(--success-badge-border)'
+                                  : isChecked
+                                  ? 'var(--primary)'
+                                  : 'var(--border-glass)'
+                              }`,
+                              background: book.is_issued
+                                ? 'var(--success-badge-bg)'
+                                : isChecked
+                                ? 'var(--primary-muted)'
+                                : 'var(--bg-main)',
+                              cursor: disabled ? 'default' : 'pointer',
+                              opacity: outOfStock && !book.is_issued ? 0.65 : 1,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                disabled={disabled}
+                                onChange={() => !disabled && toggleBook(book.id)}
+                                style={{ width: '16px', height: '16px', accentColor: book.is_issued ? 'var(--success)' : 'var(--primary)', flexShrink: 0 }}
+                              />
+                              <div style={{ minWidth: 0 }}>
+                                <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                                  {book.name}
+                                </div>
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
+                                  {book.item_code}
+                                </div>
+                              </div>
+                            </div>
+
+                            {book.is_issued ? (
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  padding: '3px 9px',
+                                  borderRadius: '999px',
+                                  background: 'var(--bg-card)',
+                                  border: '1px solid var(--success-badge-border)',
+                                  color: 'var(--success)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                Issued {book.issued_date ? `(${book.issued_date})` : ''}
+                              </span>
+                            ) : (
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 700,
+                                  padding: '3px 9px',
+                                  borderRadius: '999px',
+                                  background: outOfStock || book.is_low_stock ? 'var(--danger)' : 'var(--success-badge-bg)',
+                                  color: outOfStock || book.is_low_stock ? '#ffffff' : 'var(--success)',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {outOfStock ? 'Out of Stock' : book.is_low_stock ? `Low: ${book.current_stock} ${book.unit}` : `${book.current_stock} ${book.unit}`}
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <div className="form-group">
-              <label className="form-label">Issue Date</label>
-              <input type="date" className="glass-input" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} required />
-            </div>
+                {extraIssued.length > 0 && (
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                    Additional issued: {extraIssued.map((e) => `${e.name} (${e.issued_date || 'Issued'})`).join(', ')}
+                  </div>
+                )}
 
-            <div className="form-group">
-              <label className="form-label">Remarks (Optional)</label>
-              <input
-                type="text"
-                className="glass-input"
-                value={remarks}
-                onChange={(e) => setRemarks(e.target.value)}
-                placeholder="e.g. Received by student in person"
-              />
+                {/* Optional Additional / Unmapped Book */}
+                <div>
+                  {!showExtraPicker ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowExtraPicker(true)}
+                      className="btn-secondary"
+                      style={{ padding: '6px 11px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                    >
+                      <PlusCircle size={14} /> Issue Additional / Unmapped Book
+                    </button>
+                  ) : (
+                    <div className="form-group">
+                      <label className="form-label">Additional / Unmapped Book (Optional)</label>
+                      <select
+                        className="glass-input"
+                        value={extraBookId}
+                        onChange={(e) => setExtraBookId(e.target.value)}
+                      >
+                        <option value="">-- None / Skip Additional Book --</option>
+                        {additionalChoices.map((item) => (
+                          <option key={item.id} value={String(item.id)} disabled={item.current_stock <= 0}>
+                            {item.name} ({item.category}) — Stock: {item.current_stock} {item.unit}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="form-group">
+                <label className="form-label">Issue Date</label>
+                <input type="date" className="glass-input" value={issuedDate} onChange={(e) => setIssuedDate(e.target.value)} required />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Remarks (Optional)</label>
+                <input
+                  type="text"
+                  className="glass-input"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder="e.g. Received by student in person"
+                />
+              </div>
             </div>
           </div>
 
@@ -231,10 +421,16 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
             <button
               type="submit"
               className="btn-primary"
-              disabled={isSubmitting || loadingBooks || !selectedBook || selectedBook.current_stock <= 0}
+              disabled={isSubmitting || loadingBooks || selectedIdsToIssue.length === 0}
             >
               {isSubmitting ? <AppLoader variant="button" /> : <CheckCircle2 size={15} />}
-              <span>Issue Book &amp; Deduct Stock</span>
+              <span>
+                {selectedIdsToIssue.length > 1
+                  ? `Issue Selected Books (${selectedIdsToIssue.length})`
+                  : selectedIdsToIssue.length === 1
+                  ? 'Issue Selected Book (1)'
+                  : 'Issue Selected Books (0)'}
+              </span>
             </button>
           </div>
         </form>

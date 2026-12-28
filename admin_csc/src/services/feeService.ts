@@ -33,6 +33,7 @@ export const feeService = {
     payment_mode: string;
     reference_no?: string;
     issue_book_item_id?: number | null;
+    issue_book_item_ids?: number[];
     issue_book_remarks?: string;
   }) {
     const response = await apiFetch(`${API_BASE_URL}/payments`, {

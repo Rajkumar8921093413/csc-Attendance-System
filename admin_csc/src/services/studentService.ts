@@ -54,7 +54,8 @@ export const studentService = {
       face_encoding: item.face_encoding,
       fingerprint_template: item.fingerprint_template,
       certificate_status: item.certificate_status || 'Not Issued',
-      book_status: item.book_status || 'Not Issued'
+      book_status: item.book_summary?.book_status || item.book_status || 'Not Issued',
+      book_summary: item.book_summary || null,
     }));
 
     return {

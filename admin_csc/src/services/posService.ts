@@ -39,9 +39,64 @@ export interface PosItem {
   status: 'Active' | 'Inactive';
   notes?: string | null;
   is_low_stock?: boolean;
+  package_ids?: number[];
+  course_ids?: number[];
+  packages?: Array<{ id: number; package_name: string }>;
+  courses?: Array<{ id: number; course_name?: string; name?: string }>;
   package?: { id: number; package_name: string } | null;
   course?: { id: number; course_name?: string; name?: string } | null;
   created_at?: string;
+}
+
+export interface PosRequiredBookItem {
+  id: number;
+  item_code: string;
+  name: string;
+  unit: string;
+  current_stock: number;
+  low_stock_threshold: number;
+  is_low_stock: boolean;
+  is_issued: boolean;
+  issue_id?: number | null;
+  issued_date?: string | null;
+}
+
+export interface StudentBookSummary {
+  required_books: PosRequiredBookItem[];
+  required_count: number;
+  issued_count: number;
+  pending_count: number;
+  book_status: 'Not Issued' | 'Partial' | 'Issued' | string;
+  is_full_fees_paid: boolean;
+  needs_book_attention: boolean;
+}
+
+export interface StudentBooksResponse {
+  success: boolean;
+  student: {
+    id: number;
+    name: string;
+    enrollment_no?: string;
+    package_id?: number | null;
+    package_name?: string | null;
+  };
+  required_books: PosRequiredBookItem[];
+  extra_issued_books: Array<{
+    issue_id: number;
+    id: number;
+    item_code?: string;
+    name: string;
+    category?: string;
+    issued_date?: string | null;
+    remarks?: string | null;
+  }>;
+  required_count: number;
+  issued_count: number;
+  pending_count: number;
+  book_status: 'Not Issued' | 'Partial' | 'Issued' | string;
+  is_full_fees_paid: boolean;
+  needs_book_attention: boolean;
+  all_active_books: PosItem[];
 }
 
 export interface PosPurchaseItemRow {
@@ -126,7 +181,8 @@ export interface EligibleBookStudent {
     pending_amount: string | number;
     payment_status: string;
   }>;
-  suggested_item?: PosItem | null;
+  suggested_item?: PosRequiredBookItem | PosItem | null;
+  book_summary?: StudentBookSummary | null;
 }
 
 export interface PosServiceLog {
@@ -308,14 +364,21 @@ export const getEligibleBookStudents = async (search = ''): Promise<{ students: 
   return res.json();
 };
 
+export const getStudentBookStatus = async (studentId: number | string): Promise<StudentBooksResponse> => {
+  const res = await apiFetch(`${API_BASE_URL}/pos/students/${studentId}/books`);
+  if (!res.ok) throw await handleApiError(res, 'Failed to fetch student book checklist');
+  return res.json();
+};
+
 export const issueStudentBook = async (payload: {
   student_id: number;
-  pos_item_id: number;
+  pos_item_id?: number;
+  pos_item_ids?: number[];
   fee_id?: number | null;
   quantity?: number;
   issued_date?: string;
   remarks?: string;
-}): Promise<{ message: string; book_issue: PosBookIssue }> => {
+}): Promise<{ message: string; book_issue: PosBookIssue; book_issues?: PosBookIssue[]; book_summary?: StudentBookSummary }> => {
   const res = await apiFetch(`${API_BASE_URL}/pos/book-issues`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

@@ -51,4 +51,20 @@ class Package extends Model
     {
         return $this->hasMany(Fee::class);
     }
+
+    /**
+     * Get POS inventory items directly mapped to this package.
+     */
+    public function posItems()
+    {
+        return $this->belongsToMany(PosItem::class, 'pos_item_package')->withTimestamps();
+    }
+
+    /**
+     * Resolve all active Course Books required for this package (direct + via its courses).
+     */
+    public function requiredBooks()
+    {
+        return \App\Http\Controllers\PosController::getPackageRequiredBooks($this->id);
+    }
 }

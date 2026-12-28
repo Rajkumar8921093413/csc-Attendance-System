@@ -8,6 +8,7 @@ import TableSkeleton from './TableSkeleton';
 import EmptyState from './EmptyState';
 import AppLoader from './AppLoader';
 import IssueBookModal from './pos/IssueBookModal';
+import type { StudentBookSummary } from '../services/posService';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
@@ -23,6 +24,7 @@ interface FeeRecord {
     common_ent_no?: string;
     package_id?: number | null;
     book_status?: string;
+    book_summary?: StudentBookSummary | null;
   };
   package: {
     id?: number;
@@ -113,7 +115,8 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
     if (filters.paid_amount && !String(fee.paid_amount || '').includes(filters.paid_amount)) return false;
     if (filters.pending_amount && !String(fee.pending_amount || '').includes(filters.pending_amount)) return false;
     if (filters.payment_status && fee.payment_status !== filters.payment_status) return false;
-    if (filters.book_status && (fee.student?.book_status || 'Not Issued') !== filters.book_status) return false;
+    const resolvedBookStatus = fee.student?.book_summary?.book_status || fee.student?.book_status || 'Not Issued';
+    if (filters.book_status && resolvedBookStatus !== filters.book_status) return false;
     return true;
   });
 
@@ -303,7 +306,8 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
               <th style={{ padding: '8px 16px' }}>
                 <select className="filter-input" value={filters.book_status || ''} onChange={(e) => handleFilterChange('book_status', e.target.value)}>
                   <option value="">All Books</option>
-                  <option value="Issued">Book Given</option>
+                  <option value="Issued">Book Issued</option>
+                  <option value="Partial">Partial</option>
                   <option value="Not Issued">Not Issued</option>
                 </select>
               </th>
@@ -339,15 +343,65 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
                     {getStatusBadge(fee.payment_status)}
                   </td>
                   <td style={{ padding: '16px 16px' }}>
-                    {(fee.student?.book_status || 'Not Issued') === 'Issued' ? (
-                      <span style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: 'var(--success-badge-bg)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
-                        Book Given
-                      </span>
-                    ) : (
-                      <span style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, background: 'var(--bg-main)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)', whiteSpace: 'nowrap' }}>
-                        Not Issued
-                      </span>
-                    )}
+                    {(() => {
+                      const summary = fee.student?.book_summary;
+                      const bookStatus = summary?.book_status || fee.student?.book_status || 'Not Issued';
+                      const isFullPaid = fee.payment_status === 'Paid' || Number(fee.pending_amount) <= 0;
+                      const reqCount = summary?.required_count ?? 0;
+                      const issuedCount = summary?.issued_count ?? 0;
+                      const tooltip = summary?.required_books?.length
+                        ? summary.required_books.map((b) => `${b.is_issued ? '✓' : '✗'} ${b.name}`).join('\n')
+                        : undefined;
+
+                      if (bookStatus === 'Issued') {
+                        return (
+                          <span
+                            title={tooltip}
+                            style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 700, background: 'var(--success-badge-bg)', color: 'var(--success)', border: '1px solid var(--success-badge-border)', whiteSpace: 'nowrap', display: 'inline-block' }}
+                          >
+                            {reqCount > 0 ? `Book Issued (${issuedCount}/${reqCount})` : 'Book Given'}
+                          </span>
+                        );
+                      }
+
+                      if (isFullPaid) {
+                        return (
+                          <span
+                            title={tooltip || 'Full fees paid — books pending issuance'}
+                            className="book-alert-blink"
+                            style={{
+                              padding: '4px 9px',
+                              borderRadius: '999px',
+                              fontSize: '11px',
+                              fontWeight: 800,
+                              background: 'var(--danger-badge-bg)',
+                              color: 'var(--danger)',
+                              border: '1px solid var(--danger)',
+                              whiteSpace: 'nowrap',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                            }}
+                          >
+                            <span className="book-alert-dot" />
+                            <span>
+                              {bookStatus === 'Partial' && reqCount > 0
+                                ? `Partial ${issuedCount}/${reqCount} — Pending`
+                                : 'Book Pending'}
+                            </span>
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <span
+                          title={tooltip}
+                          style={{ padding: '4px 9px', borderRadius: '999px', fontSize: '11px', fontWeight: 600, background: 'var(--bg-main)', color: 'var(--text-muted)', border: '1px solid var(--border-glass)', whiteSpace: 'nowrap', display: 'inline-block' }}
+                        >
+                          Awaiting Full Fees
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="sticky-action-col" style={{ padding: '16px 20px', textAlign: 'right' }}>
                     {fee.payment_status !== 'Paid' ? (
@@ -358,22 +412,25 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
                       >
                         <App3DIcon name="money-bag" size={15} /> Collect
                       </button>
-                    ) : (fee.student?.book_status || 'Not Issued') !== 'Issued' && fee.student?.id ? (
+                    ) : (fee.student?.book_summary?.book_status || fee.student?.book_status || 'Not Issued') !== 'Issued' && fee.student?.id ? (
                       <button
                         type="button"
                         onClick={() => setIssueBookFee(fee)}
-                        className="btn-secondary"
+                        className="btn-secondary book-alert-blink"
                         style={{
                           padding: '6px 11px',
                           fontSize: '12px',
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '5px',
-                          borderColor: 'var(--success-badge-border)',
-                          color: 'var(--success)',
+                          gap: '6px',
+                          borderColor: 'var(--danger)',
+                          background: 'var(--danger-badge-bg)',
+                          color: 'var(--danger)',
+                          fontWeight: 700,
                         }}
                       >
-                        <App3DIcon name="books" size={15} /> Issue Book
+                        <span className="book-alert-dot" />
+                        <App3DIcon name="books" size={15} /> Issue Books
                       </button>
                     ) : (
                       <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--success)' }}>Completed</span>
@@ -422,9 +479,10 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
       {selectedFee && (
         <PaymentModal 
           feeId={selectedFee.id}
+          studentId={selectedFee.student?.id}
           studentName={`${selectedFee.student?.first_name} ${selectedFee.student?.last_name}`}
           pendingAmount={Number(selectedFee.pending_amount)}
-          studentBookStatus={selectedFee.student?.book_status}
+          studentBookStatus={selectedFee.student?.book_summary?.book_status || selectedFee.student?.book_status}
           packageId={selectedFee.package_id ?? selectedFee.package?.id ?? selectedFee.student?.package_id}
           onClose={() => setSelectedFee(null)}
           onSuccess={() => {

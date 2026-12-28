@@ -188,6 +188,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/movements', [\App\Http\Controllers\PosController::class, 'movements'])->middleware('check.permission:pos,view');
 
         // Student Book Issues (Full-Fees-Paid Enrolled Students Only)
+        Route::get('/students/{studentId}/books', [\App\Http\Controllers\PosController::class, 'studentBooks']);
         Route::get('/book-issues', [\App\Http\Controllers\PosController::class, 'bookIssues'])->middleware('check.permission:pos,view');
         Route::get('/book-issues/eligible-students', [\App\Http\Controllers\PosController::class, 'eligibleStudents'])->middleware('check.permission:pos,view');
         Route::post('/book-issues', [\App\Http\Controllers\PosController::class, 'issueBook'])->middleware('check.permission:pos,add');

@@ -202,27 +202,94 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     </span>
                   </td>
                   <td style={{ padding: '16px 20px' }}>
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        color: stu.book_status === 'Issued' ? 'var(--success)' : 'var(--text-muted)',
-                        fontWeight: 600,
-                        fontSize: '12px',
-                        background: stu.book_status === 'Issued' ? 'var(--success-badge-bg)' : 'var(--bg-main)',
-                        padding: '4px 8px',
-                        borderRadius: '6px',
-                        border: stu.book_status === 'Issued' ? '1px solid var(--success-badge-border)' : '1px solid var(--border-glass)',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {stu.book_status === 'Issued' ? (
-                        <>
-                          <App3DIcon name="books" size={14} /> Book Given
-                        </>
-                      ) : 'Not Issued'}
-                    </span>
+                    {(() => {
+                      const summary = stu.book_summary;
+                      const bookStatus = summary?.book_status || stu.book_status || 'Not Issued';
+                      const reqCount = summary?.required_count ?? 0;
+                      const issuedCount = summary?.issued_count ?? 0;
+                      const needsAttention = Boolean(summary?.needs_book_attention);
+                      const tooltip = summary?.required_books?.length
+                        ? summary.required_books
+                            .map((b) => `${b.is_issued ? '✓ Issued' : '✗ Not Issued'}: ${b.name}${b.issued_date ? ` (${b.issued_date})` : ''}`)
+                            .join('\n')
+                        : undefined;
+
+                      if (bookStatus === 'Issued') {
+                        return (
+                          <span
+                            title={tooltip}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              color: 'var(--success)',
+                              fontWeight: 600,
+                              fontSize: '12px',
+                              background: 'var(--success-badge-bg)',
+                              padding: '4px 8px',
+                              borderRadius: '6px',
+                              border: '1px solid var(--success-badge-border)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <App3DIcon name="books" size={14} />
+                            <span>{reqCount > 0 ? `All Issued (${issuedCount}/${reqCount})` : 'Book Given'}</span>
+                          </span>
+                        );
+                      }
+
+                      if (needsAttention) {
+                        return (
+                          <span
+                            title={tooltip || 'Full fees paid — books pending issuance'}
+                            className="book-alert-blink"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '6px',
+                              color: 'var(--danger)',
+                              fontWeight: 800,
+                              fontSize: '11.5px',
+                              background: 'var(--danger-badge-bg)',
+                              padding: '4px 9px',
+                              borderRadius: '6px',
+                              border: '1px solid var(--danger)',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <span className="book-alert-dot" />
+                            <span>
+                              {reqCount > 0 && issuedCount > 0
+                                ? `${issuedCount}/${reqCount} Issued — Pending`
+                                : reqCount > 0
+                                ? `0/${reqCount} Pending`
+                                : 'Book Pending'}
+                            </span>
+                          </span>
+                        );
+                      }
+
+                      return (
+                        <span
+                          title={tooltip}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '4px',
+                            color: bookStatus === 'Partial' ? 'var(--warning)' : 'var(--text-muted)',
+                            fontWeight: 600,
+                            fontSize: '12px',
+                            background: bookStatus === 'Partial' ? 'var(--warning-badge-bg)' : 'var(--bg-main)',
+                            padding: '4px 8px',
+                            borderRadius: '6px',
+                            border: `1px solid ${bookStatus === 'Partial' ? 'var(--warning-badge-border)' : 'var(--border-glass)'}`,
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          {reqCount > 0 ? `${issuedCount}/${reqCount} Issued` : 'Not Issued'}
+                        </span>
+                      );
+                    })()}
                   </td>
                   <td className="sticky-action-col" style={{ padding: '16px 20px' }}>
                     <span style={{ 

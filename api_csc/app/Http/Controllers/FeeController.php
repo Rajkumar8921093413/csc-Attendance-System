@@ -11,24 +11,28 @@ class FeeController extends Controller
      */
     public function index(Request $request)
     {
-        $query = \App\Models\Fee::with(['student', 'student.bookIssues.item', 'package', 'student.batches'])->orderBy('created_at', 'desc');
+        $query = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package', 'student.batches'])->orderBy('created_at', 'desc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
             $query->whereHas('student', function ($q) use ($search) {
                 $q->where('first_name', 'like', "%{$search}%")
                   ->orWhere('last_name', 'like', "%{$search}%")
-                  ->orWhere('enrollment_number', 'like', "%{$search}%");
+                  ->orWhere('enrollment_no', 'like', "%{$search}%");
             });
         }
 
         $fees = $query->paginate(15);
+        PosController::attachBookSummariesToStudents($fees->getCollection()->pluck('student')->filter());
         return response()->json($fees);
     }
 
     public function show(string $id)
     {
-        $fee = \App\Models\Fee::with(['student', 'student.bookIssues.item', 'package'])->findOrFail($id);
+        $fee = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package'])->findOrFail($id);
+        if ($fee->student) {
+            PosController::attachBookSummariesToStudents([$fee->student]);
+        }
         return response()->json($fee);
     }
 

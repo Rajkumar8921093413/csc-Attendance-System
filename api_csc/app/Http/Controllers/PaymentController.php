@@ -27,13 +27,15 @@ class PaymentController extends Controller
             'payment_mode' => 'required|string',
             'reference_no' => 'nullable|string',
             'issue_book_item_id' => 'nullable|integer|exists:pos_items,id',
+            'issue_book_item_ids' => 'nullable|array',
+            'issue_book_item_ids.*' => 'integer|exists:pos_items,id',
             'issue_book_remarks' => 'nullable|string|max:500',
         ]);
 
         $payment = null;
-        $bookIssue = null;
+        $bookIssues = collect();
 
-        \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $request, &$payment, &$bookIssue) {
+        \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $request, &$payment, &$bookIssues) {
             $paymentData = collect($validated)->only(['fee_id', 'amount', 'payment_date', 'payment_mode', 'reference_no'])->toArray();
             $payment = \App\Models\Payment::create($paymentData);
 
@@ -48,22 +50,31 @@ class PaymentController extends Controller
             }
             $fee->save();
 
-            if (!empty($validated['issue_book_item_id']) && ($fee->pending_amount <= 0 || in_array($fee->payment_status, ['Paid', 'Completed'], true))) {
-                $bookIssue = PosController::performStudentBookIssue(
+            $bookIdsToIssue = $validated['issue_book_item_ids'] ?? [];
+            if (!empty($validated['issue_book_item_id'])) {
+                $bookIdsToIssue[] = (int) $validated['issue_book_item_id'];
+            }
+            $bookIdsToIssue = array_values(array_unique(array_filter(array_map('intval', $bookIdsToIssue), fn ($id) => $id > 0)));
+
+            if (!empty($bookIdsToIssue) && ($fee->pending_amount <= 0 || in_array($fee->payment_status, ['Paid', 'Completed'], true))) {
+                $bookIssues = PosController::performStudentBookIssuesBatch(
                     studentId: (int) $fee->student_id,
-                    posItemId: (int) $validated['issue_book_item_id'],
+                    posItemIds: $bookIdsToIssue,
                     feeId: (int) $fee->id,
                     quantity: 1,
                     issuedDate: $validated['payment_date'],
                     remarks: $validated['issue_book_remarks'] ?? 'Issued on full fee completion',
-                    issuedBy: $request->user()?->id
+                    issuedBy: $request->user()?->id,
+                    skipDuplicates: true
                 );
             }
         });
 
         $payload = $payment->toArray();
-        if ($bookIssue) {
-            $payload['book_issue'] = $bookIssue->load('item');
+        if ($bookIssues->isNotEmpty()) {
+            $bookIssues->load('item');
+            $payload['book_issue'] = $bookIssues->first();
+            $payload['book_issues'] = $bookIssues;
         }
 
         return response()->json($payload, 201);

@@ -332,20 +332,30 @@ const PosTab: React.FC<PosTabProps> = ({
       triggerToast('No items to export.', 'info');
       return;
     }
-    const rows = items.map((it) => ({
-      Code: it.item_code,
-      Name: it.name,
-      Category: it.category,
-      Package: it.package?.package_name || '-',
-      Course: it.course?.course_name || it.course?.name || '—',
-      Unit: it.unit,
-      'Unit Cost': Number(it.default_unit_cost || 0),
-      'Current Stock': it.current_stock,
-      'Low Threshold': it.low_stock_threshold,
-      'Low Stock Flag': it.current_stock <= it.low_stock_threshold ? 'LOW STOCK' : 'OK',
-      Supplier: it.default_supplier || '-',
-      Status: it.status,
-    }));
+    const rows = items.map((it) => {
+      const courseNames =
+        it.courses && it.courses.length > 0
+          ? it.courses.map((c) => c.course_name || c.name).filter(Boolean).join(', ')
+          : it.course?.course_name || it.course?.name || '—';
+      const packageNames =
+        it.packages && it.packages.length > 0
+          ? it.packages.map((p) => p.package_name).filter(Boolean).join(', ')
+          : it.package?.package_name || '—';
+      return {
+        Code: it.item_code,
+        Name: it.name,
+        Category: it.category,
+        Packages: packageNames,
+        Courses: courseNames,
+        Unit: it.unit,
+        'Unit Cost': Number(it.default_unit_cost || 0),
+        'Current Stock': it.current_stock,
+        'Low Threshold': it.low_stock_threshold,
+        'Low Stock Flag': it.current_stock <= it.low_stock_threshold ? 'LOW STOCK' : 'OK',
+        Supplier: it.default_supplier || '-',
+        Status: it.status,
+      };
+    });
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'POS Inventory');
@@ -442,7 +452,8 @@ const PosTab: React.FC<PosTabProps> = ({
   };
 
   const handleOneClickIssueBook = async (stu: EligibleBookStudent) => {
-    if (!stu.suggested_item || stu.suggested_item.current_stock <= 0) {
+    const pendingCount = stu.book_summary?.pending_count ?? 0;
+    if (pendingCount > 1 || !stu.suggested_item || stu.suggested_item.current_stock <= 0) {
       setIssuingStudentTarget({
         student: {
           id: stu.id,
@@ -880,8 +891,76 @@ const PosTab: React.FC<PosTabProps> = ({
                             {item.category}
                           </span>
                         </td>
-                        <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                          {item.package?.package_name || item.course?.course_name || item.course?.name || '—'}
+                        <td>
+                          {(() => {
+                            const courseTags =
+                              item.courses && item.courses.length > 0
+                                ? item.courses.map((c) => c.course_name || c.name || '').filter(Boolean)
+                                : item.course?.course_name || item.course?.name
+                                ? [item.course?.course_name || item.course?.name || '']
+                                : [];
+                            const pkgTags =
+                              item.packages && item.packages.length > 0
+                                ? item.packages.map((p) => p.package_name).filter(Boolean)
+                                : item.package?.package_name
+                                ? [item.package.package_name]
+                                : [];
+                            const allTags = [...courseTags, ...pkgTags];
+                            if (allTags.length === 0) {
+                              return <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>;
+                            }
+                            const visibleTags = allTags.slice(0, 2);
+                            const remainingCount = allTags.length - visibleTags.length;
+                            const fullTooltip = [
+                              courseTags.length > 0 ? `Courses: ${courseTags.join(', ')}` : '',
+                              pkgTags.length > 0 ? `Packages: ${pkgTags.join(', ')}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' | ');
+                            return (
+                              <div
+                                title={fullTooltip}
+                                style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'nowrap', maxWidth: '250px' }}
+                              >
+                                {visibleTags.map((label, idx) => (
+                                  <span
+                                    key={`${label}-${idx}`}
+                                    style={{
+                                      fontSize: '11px',
+                                      fontWeight: 600,
+                                      padding: '2px 7px',
+                                      borderRadius: '6px',
+                                      background: idx < courseTags.length ? 'var(--primary-muted)' : 'var(--bg-main)',
+                                      color: idx < courseTags.length ? 'var(--primary)' : 'var(--text-secondary)',
+                                      border: '1px solid var(--border-glass)',
+                                      whiteSpace: 'nowrap',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      maxWidth: '110px',
+                                    }}
+                                  >
+                                    {label}
+                                  </span>
+                                ))}
+                                {remainingCount > 0 && (
+                                  <span
+                                    style={{
+                                      fontSize: '10.5px',
+                                      fontWeight: 700,
+                                      padding: '2px 6px',
+                                      borderRadius: '6px',
+                                      background: 'var(--bg-main)',
+                                      color: 'var(--text-muted)',
+                                      border: '1px solid var(--border-glass)',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    +{remainingCount} more
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                           {formatCurrency(item.default_unit_cost)}
@@ -1365,12 +1444,16 @@ const PosTab: React.FC<PosTabProps> = ({
                         <EmptyState
                           icon="books"
                           title="All Eligible Students Issued"
-                          description="Only enrolled students with 100% completed fees and status 'Not Issued' appear here."
+                          description="Full-fees-paid students with Not Issued or Partial books appear here."
                         />
                       </td>
                     </tr>
                   ) : (
                     eligibleStudents.map((stu) => {
+                      const reqBooks = stu.book_summary?.required_books || [];
+                      const pendingBooks = reqBooks.filter((b) => !b.is_issued);
+                      const issuedCount = stu.book_summary?.issued_count ?? 0;
+                      const reqCount = stu.book_summary?.required_count ?? 0;
                       const suggested = stu.suggested_item;
                       const stockLow = suggested ? suggested.current_stock <= suggested.low_stock_threshold : false;
                       return (
@@ -1391,7 +1474,29 @@ const PosTab: React.FC<PosTabProps> = ({
                             </span>
                           </td>
                           <td>
-                            {suggested ? (
+                            {reqCount > 0 ? (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                  <span
+                                    style={{
+                                      fontSize: '11px',
+                                      fontWeight: 700,
+                                      padding: '2px 8px',
+                                      borderRadius: '999px',
+                                      background: issuedCount > 0 ? 'var(--warning-badge-bg)' : 'var(--danger-badge-bg)',
+                                      color: issuedCount > 0 ? 'var(--warning)' : 'var(--danger)',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    {issuedCount}/{reqCount} Issued • {pendingBooks.length} Pending
+                                  </span>
+                                </div>
+                                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                                  Pending: {pendingBooks.slice(0, 2).map((b) => `${b.name} (${b.current_stock})`).join(', ')}
+                                  {pendingBooks.length > 2 ? ` +${pendingBooks.length - 2} more` : ''}
+                                </div>
+                              </div>
+                            ) : suggested ? (
                               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                                 <span style={{ fontWeight: 600, fontSize: '13px' }}>{suggested.name}</span>
                                 <span
@@ -1421,7 +1526,13 @@ const PosTab: React.FC<PosTabProps> = ({
                               style={{ padding: '6px 12px', fontSize: '12px' }}
                             >
                               {oneClickIssuingId === stu.id ? <AppLoader variant="button" /> : <CheckCircle2 size={14} />}
-                              <span>{suggested && suggested.current_stock > 0 ? 'Issue Book' : 'Select & Issue'}</span>
+                              <span>
+                                {pendingBooks.length > 1
+                                  ? `Issue Books (${pendingBooks.length})`
+                                  : suggested && suggested.current_stock > 0
+                                  ? 'Issue Book'
+                                  : 'Select & Issue'}
+                              </span>
                             </button>
                           </td>
                         </tr>
