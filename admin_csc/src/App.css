@@ -157,11 +157,11 @@
 
 /* Group Headings */
 .menu-group-label {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   color: var(--sidebar-text-muted);
   text-transform: uppercase;
-  letter-spacing: 1.2px;
+  letter-spacing: 0.08em;
   margin: 12px 0 5px 8px;
   transition: opacity 0.2s ease;
   white-space: nowrap;
@@ -172,6 +172,90 @@
   pointer-events: none;
   height: 0;
   margin: 6px 0;
+}
+
+/* Modern 2026 Sidebar Dropdown Group & Vertical Tree Rail */
+.sidebar-dropdown-group {
+  border: 1px solid transparent;
+  border-radius: 12px;
+  transition: background-color 0.2s ease, border-color 0.2s ease, padding 0.2s ease, margin 0.2s ease, box-shadow 0.2s ease;
+}
+
+.sidebar-dropdown-group.is-open {
+  background: rgba(255, 255, 255, 0.045);
+  border-color: var(--sidebar-border);
+  padding: 4px;
+  margin: 4px 0;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.sidebar-dropdown-group.is-open > .sidebar-dropdown-trigger {
+  background: var(--sidebar-hover-bg);
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+  border-radius: 9px;
+  opacity: 1;
+  margin-bottom: 0;
+}
+
+.sidebar-dropdown-chevron {
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  flex-shrink: 0;
+}
+
+.sidebar-dropdown-group.is-open > .sidebar-dropdown-trigger .sidebar-dropdown-chevron {
+  transform: rotate(180deg);
+}
+
+.sidebar-submenu {
+  margin: 4px 0 2px 17px;
+  padding-left: 10px;
+  border-left: 1.5px solid var(--sidebar-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sidebar-submenu-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  min-height: 34px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--sidebar-text-muted);
+  border-left: none;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.16s ease, color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.sidebar-submenu-item:hover {
+  background: var(--sidebar-hover-bg);
+  color: var(--sidebar-text);
+}
+
+.sidebar-submenu-item:hover .app-3d-icon,
+.sidebar-submenu-item.active .app-3d-icon {
+  transform: scale(1.1);
+}
+
+.sidebar-submenu-item.active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+  box-shadow: inset 2.5px 0 0 var(--sidebar-active-border);
+}
+
+.sidebar.collapsed .sidebar-dropdown-group.is-open {
+  background: transparent;
+  border-color: transparent;
+  padding: 0;
+  margin: 0;
+  box-shadow: none;
 }
 
 .menu-item {

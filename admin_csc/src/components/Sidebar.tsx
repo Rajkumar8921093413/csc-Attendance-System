@@ -16,11 +16,11 @@ interface SidebarProps {
   posSubTab?: PosSubTab;
   posLowStockOnly?: boolean;
   onSelectPosSection?: (subTab: PosSubTab, lowStockOnly?: boolean) => void;
-  studentsCount: number;
+  studentsCount?: number;
   leadsCount?: number;
   directEnquiriesCount?: number;
   lowStockCount?: number;
-  staffCount: number;
+  staffCount?: number;
   currentUser: User | null;
   onLogout: () => void;
   isOpen: boolean;
@@ -46,11 +46,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   posSubTab = 'catalog',
   posLowStockOnly = false,
   onSelectPosSection,
-  studentsCount,
-  leadsCount = 0,
-  directEnquiriesCount = 0,
   lowStockCount = 0,
-  staffCount,
   currentUser,
   onLogout,
   isOpen,
@@ -263,6 +259,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
 
       <div className="sidebar-menu">
+        {/* 1. Core Dashboard */}
         <div className="menu-group-label">Core Dashboard</div>
         {hasPermission('dashboard') && (
           <div
@@ -300,73 +297,16 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        <div className="menu-group-label">Academic Modules</div>
-        {hasPermission('students') && (
-          <div
-            className={`menu-item ${activeTab === 'student_leads' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('student_leads')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'School Leads', leadsCount)}
-            onFocus={(e) => showFloatingTooltip(e, 'School Leads', leadsCount)}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('student_leads'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="graduation-cap" size={22} className="menu-item-icon" />
-              <span>School Leads</span>
-            </div>
-            {leadsCount > 0 && (
-              <span className="menu-badge" style={{ backgroundColor: 'rgba(56, 189, 248, 0.2)', color: '#38bdf8' }}>{leadsCount}</span>
-            )}
-          </div>
-        )}
-
-        {hasPermission('students') && (
-          <div
-            className={`menu-item ${activeTab === 'direct_enquiries' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('direct_enquiries')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'Direct Enquiries', directEnquiriesCount)}
-            onFocus={(e) => showFloatingTooltip(e, 'Direct Enquiries', directEnquiriesCount)}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('direct_enquiries'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="phone" size={22} className="menu-item-icon" />
-              <span>Direct Enquiries</span>
-            </div>
-            {directEnquiriesCount > 0 && (
-              <span className="menu-badge" style={{ backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#34d399' }}>{directEnquiriesCount}</span>
-            )}
-          </div>
-        )}
-
-        {hasPermission('students') && (
-          <div
-            className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('students')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'Students Directory', studentsCount)}
-            onFocus={(e) => showFloatingTooltip(e, 'Students Directory', studentsCount)}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('students'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="conference-call" size={22} className="menu-item-icon" />
-              <span>Students Directory</span>
-            </div>
-            <span className="menu-badge">{studentsCount}</span>
-          </div>
+        {/* 2. Finance & Inventory */}
+        {(hasPermission('pos') || hasPermission('fees') || hasPermission('expenses')) && (
+          <div className="menu-group-label">Finance &amp; Inventory</div>
         )}
 
         {hasPermission('pos') && (
-          <div className="menu-group">
+          <div className={`sidebar-dropdown-group ${isOpen && isPosMenuOpen ? 'is-open' : ''}`}>
             <div
               ref={posTriggerRef}
-              className={`menu-item ${activeTab === 'pos' && !isPosMenuOpen ? 'active' : ''}`}
+              className={`menu-item sidebar-dropdown-trigger ${activeTab === 'pos' && !(isOpen && isPosMenuOpen) ? 'active' : ''}`}
               onClick={handlePosToggle}
               onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
               onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
@@ -386,27 +326,33 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <span>POS &amp; Inventory</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {lowStockCount > 0 && (
+                {lowStockCount > 0 && !(isOpen && isPosMenuOpen) && (
                   <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
                     {lowStockCount}
                   </span>
                 )}
-                {isOpen && (isPosMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
+                {isOpen && <ChevronDown size={16} className="sidebar-dropdown-chevron" />}
               </div>
             </div>
 
             {isOpen && isPosMenuOpen && (
-              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div className="sidebar-submenu">
                 {posMenuItems.map((subItem) => (
                   <div
                     key={subItem.key}
-                    className={`menu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
+                    className={`sidebar-submenu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
                     onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
-                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectPosItem(subItem.subTab, subItem.lowStockOnly);
+                      }
+                    }}
                   >
                     <div className="menu-item-left">
-                      <App3DIcon name={subItem.icon} size={19} className="menu-item-icon" />
-                      <span style={{ fontSize: '13px' }}>{subItem.label}</span>
+                      <App3DIcon name={subItem.icon} size={18} className="menu-item-icon" />
+                      <span>{subItem.label}</span>
                     </div>
                     {subItem.badge !== undefined && (
                       <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
@@ -417,6 +363,98 @@ const Sidebar: React.FC<SidebarProps> = ({
                 ))}
               </div>
             )}
+          </div>
+        )}
+
+        {hasPermission('fees') && (
+          <div
+            className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('fees')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Fees Ledger')}
+            onFocus={(e) => showFloatingTooltip(e, 'Fees Ledger')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('fees'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="money-bag" size={22} className="menu-item-icon" />
+              <span>Fees Ledger</span>
+            </div>
+          </div>
+        )}
+
+        {hasPermission('expenses') && (
+          <div
+            className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('expenses')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
+            onFocus={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('expenses'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="receipt" size={22} className="menu-item-icon" />
+              <span>Expenses Tracking</span>
+            </div>
+          </div>
+        )}
+
+        {/* 3. Admissions & Academics */}
+        <div className="menu-group-label">Admissions &amp; Academics</div>
+        {hasPermission('students') && (
+          <div
+            className={`menu-item ${activeTab === 'student_leads' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('student_leads')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'School Leads')}
+            onFocus={(e) => showFloatingTooltip(e, 'School Leads')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('student_leads'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="graduation-cap" size={22} className="menu-item-icon" />
+              <span>School Leads</span>
+            </div>
+          </div>
+        )}
+
+        {hasPermission('students') && (
+          <div
+            className={`menu-item ${activeTab === 'direct_enquiries' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('direct_enquiries')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Direct Enquiries')}
+            onFocus={(e) => showFloatingTooltip(e, 'Direct Enquiries')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('direct_enquiries'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="phone" size={22} className="menu-item-icon" />
+              <span>Direct Enquiries</span>
+            </div>
+          </div>
+        )}
+
+        {hasPermission('students') && (
+          <div
+            className={`menu-item ${activeTab === 'students' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('students')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Students Directory')}
+            onFocus={(e) => showFloatingTooltip(e, 'Students Directory')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('students'); } }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="conference-call" size={22} className="menu-item-icon" />
+              <span>Students Directory</span>
+            </div>
           </div>
         )}
 
@@ -439,13 +477,13 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {(hasPermission('staff') || hasPermission('attendance')) && (
-          <div className="menu-group">
+          <div className={`sidebar-dropdown-group ${isOpen && isStaffMenuOpen ? 'is-open' : ''}`}>
             <div
               ref={staffTriggerRef}
-              className={`menu-item ${(activeTab === 'staff' || activeTab === 'staff_attendance') && !isStaffMenuOpen ? 'active' : ''}`}
+              className={`menu-item sidebar-dropdown-trigger ${(activeTab === 'staff' || activeTab === 'staff_attendance') && !(isOpen && isStaffMenuOpen) ? 'active' : ''}`}
               onClick={handleStaffToggle}
-              onMouseEnter={(e) => showFloatingTooltip(e, 'Staff Management', staffCount)}
-              onFocus={(e) => showFloatingTooltip(e, 'Staff Management', staffCount)}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'Staff Management')}
+              onFocus={(e) => showFloatingTooltip(e, 'Staff Management')}
               onMouseLeave={hideFloatingTooltip}
               onBlur={hideFloatingTooltip}
               tabIndex={0}
@@ -461,36 +499,45 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <App3DIcon name="manager" size={22} className="menu-item-icon" />
                 <span>Staff Management</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <span className="menu-badge">{staffCount}</span>
-                {isOpen && (isStaffMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
-              </div>
+              {isOpen && <ChevronDown size={16} className="sidebar-dropdown-chevron" />}
             </div>
 
             {isOpen && isStaffMenuOpen && (
-              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              <div className="sidebar-submenu">
                 {hasPermission('staff') && (
                   <div
-                    className={`menu-item ${activeTab === 'staff' ? 'active' : ''}`}
+                    className={`sidebar-submenu-item ${activeTab === 'staff' ? 'active' : ''}`}
                     onClick={() => handleSelectTab('staff')}
-                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectTab('staff');
+                      }
+                    }}
                   >
                     <div className="menu-item-left">
-                      <App3DIcon name="group" size={19} className="menu-item-icon" />
-                      <span style={{ fontSize: '13px' }}>Staff List</span>
+                      <App3DIcon name="group" size={18} className="menu-item-icon" />
+                      <span>Staff List</span>
                     </div>
                   </div>
                 )}
 
                 {hasPermission('attendance') && (
                   <div
-                    className={`menu-item ${activeTab === 'staff_attendance' ? 'active' : ''}`}
+                    className={`sidebar-submenu-item ${activeTab === 'staff_attendance' ? 'active' : ''}`}
                     onClick={() => handleSelectTab('staff_attendance')}
-                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleSelectTab('staff_attendance');
+                      }
+                    }}
                   >
                     <div className="menu-item-left">
-                      <App3DIcon name="checkmark" size={19} className="menu-item-icon" />
-                      <span style={{ fontSize: '13px' }}>Staff Attendance</span>
+                      <App3DIcon name="checkmark" size={18} className="menu-item-icon" />
+                      <span>Staff Attendance</span>
                     </div>
                   </div>
                 )}
@@ -571,8 +618,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        <div className="menu-group-label">Administrative</div>
-
         {hasPermission('timetable') && (
           <div
             className={`menu-item ${activeTab === 'timetable' ? 'active' : ''}`}
@@ -591,42 +636,8 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {hasPermission('fees') && (
-          <div
-            className={`menu-item ${activeTab === 'fees' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('fees')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'Fees Ledger')}
-            onFocus={(e) => showFloatingTooltip(e, 'Fees Ledger')}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('fees'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="money-bag" size={22} className="menu-item-icon" />
-              <span>Fees Ledger</span>
-            </div>
-          </div>
-        )}
-
-        {hasPermission('expenses') && (
-          <div
-            className={`menu-item ${activeTab === 'expenses' ? 'active' : ''}`}
-            onClick={() => handleSelectTab('expenses')}
-            onMouseEnter={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
-            onFocus={(e) => showFloatingTooltip(e, 'Expenses Tracking')}
-            onMouseLeave={hideFloatingTooltip}
-            onBlur={hideFloatingTooltip}
-            tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleSelectTab('expenses'); } }}
-          >
-            <div className="menu-item-left">
-              <App3DIcon name="receipt" size={22} className="menu-item-icon" />
-              <span>Expenses Tracking</span>
-            </div>
-          </div>
-        )}
-
+        {/* 4. System & Reports */}
+        <div className="menu-group-label">System &amp; Reports</div>
         {hasPermission('reports') && (
           <div
             className={`menu-item ${activeTab === 'reports' ? 'active' : ''}`}
@@ -663,7 +674,6 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        <div className="menu-group-label">System Control</div>
         {hasPermission('settings') && (
           <div
             className={`menu-item ${activeTab === 'settings' ? 'active' : ''}`}

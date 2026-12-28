@@ -813,18 +813,18 @@ const PosTab: React.FC<PosTabProps> = ({
             className={`pos-table-viewport sticky-table-scroll${isCatalogScrolled ? ' is-scrolled' : ''}`}
             onScroll={(e) => setIsCatalogScrolled(e.currentTarget.scrollTop > 2)}
           >
-            <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '940px' }}>
+            <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '1100px' }}>
               <thead>
                 <tr className="sticky-col-header-row">
-                  <th>Code</th>
-                  <th>Item Name</th>
-                  <th>Category</th>
-                  <th>Linked Package / Course</th>
-                  <th style={{ textAlign: 'right' }}>Unit Cost</th>
-                  <th style={{ textAlign: 'center' }}>Stock Level</th>
-                  <th>Supplier</th>
-                  <th>Status</th>
-                  <th className="sticky-action-col" style={{ width: '96px', textAlign: 'center' }}>Actions</th>
+                  <th style={{ minWidth: '100px' }}>Code</th>
+                  <th style={{ minWidth: '210px' }}>Item Name</th>
+                  <th style={{ minWidth: '130px' }}>Category</th>
+                  <th style={{ minWidth: '190px' }}>Linked Package / Course</th>
+                  <th style={{ textAlign: 'right', minWidth: '105px' }}>Unit Cost</th>
+                  <th style={{ textAlign: 'center', minWidth: '148px', paddingRight: '18px' }}>Stock Level</th>
+                  <th style={{ minWidth: '145px' }}>Supplier</th>
+                  <th style={{ minWidth: '88px' }}>Status</th>
+                  <th className="sticky-action-col" style={{ width: '96px', minWidth: '96px', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -965,7 +965,7 @@ const PosTab: React.FC<PosTabProps> = ({
                         <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                           {formatCurrency(item.default_unit_cost)}
                         </td>
-                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap', minWidth: '148px', paddingRight: '18px' }}>
                           {isLow ? (
                             <span
                               style={{
@@ -1002,8 +1002,8 @@ const PosTab: React.FC<PosTabProps> = ({
                             </span>
                           )}
                         </td>
-                        <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{item.default_supplier || '—'}</td>
-                        <td style={{ whiteSpace: 'nowrap' }}>
+                        <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', minWidth: '145px' }}>{item.default_supplier || '—'}</td>
+                        <td style={{ whiteSpace: 'nowrap', minWidth: '88px' }}>
                           <span
                             style={{
                               fontSize: '11px',
