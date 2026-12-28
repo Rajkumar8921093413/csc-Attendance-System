@@ -22,6 +22,11 @@ class PosDummySeeder extends Seeder
      */
     public function run(): void
     {
+        if (!app()->environment(['local', 'testing'])) {
+            $this->command?->warn('PosDummySeeder skipped: allowed only in local/testing environments.');
+            return;
+        }
+
         $userId = User::orderBy('id')->value('id');
         $packages = Package::orderBy('id')->take(3)->get();
         $courses = Course::orderBy('id')->take(3)->get();

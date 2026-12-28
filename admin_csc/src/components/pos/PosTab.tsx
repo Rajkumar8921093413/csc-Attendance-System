@@ -13,7 +13,6 @@ import StockAdjustModal from './StockAdjustModal';
 import IssueBookModal from './IssueBookModal';
 import ServiceModal from './ServiceModal';
 import ServiceTimelineModal from './ServiceTimelineModal';
-import { useStickyTableScroll } from '../../hooks/useStickyTableScroll';
 import {
   POS_CATEGORIES,
   SERVICE_ASSET_CATEGORIES,
@@ -156,10 +155,8 @@ const PosTab: React.FC<PosTabProps> = ({
   const [movementToDate, setMovementToDate] = useState('');
   const [movementSearch, setMovementSearch] = useState('');
 
-  // Sticky table refs for catalog
-  const catalogCardRef = useRef<HTMLDivElement | null>(null);
-  const catalogScrollRef = useRef<HTMLDivElement | null>(null);
-  const { isTableScrolled: isCatalogScrolled } = useStickyTableScroll(catalogCardRef, catalogScrollRef, !itemsLoading);
+  // Scroll elevation state for dedicated table viewport
+  const [isCatalogScrolled, setIsCatalogScrolled] = useState(false);
 
   const checkPermission = (action: 'view' | 'add' | 'edit' | 'delete') => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -527,33 +524,46 @@ const PosTab: React.FC<PosTabProps> = ({
   };
 
   const lowStockCount = summary?.low_stock_count ?? 0;
+  const totalMonthSpend = (summary?.monthly_purchase_spend ?? 0) + (summary?.monthly_service_spend ?? 0);
 
   return (
-    <div className="page-transition" style={{ paddingBottom: '40px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-      {/* Header */}
-      <div className="page-title-section" style={{ marginBottom: 0 }}>
-        <div>
-          <h1 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
-              <App3DIcon name="layers" size={28} />
-            </span>
-            <span>POS, Inventory &amp; Service Hub</span>
-          </h1>
-          <p className="page-subtitle">
-            Manage books, stationery &amp; diaries, fast stock purchases, full-fees student book issuance, and lab hardware servicing.
-          </p>
+    <div className="page-transition" style={{ paddingBottom: '28px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
+      {/* Compact Single-Row Page Header */}
+      <div
+        className="page-title-section"
+        style={{
+          marginBottom: 0,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+          <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)', width: '38px', height: '38px' }}>
+            <App3DIcon name="layers" size={24} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <h1 className="page-title" style={{ fontSize: '20px', lineHeight: 1.2, margin: 0 }}>
+              POS, Inventory &amp; Service Hub
+            </h1>
+            <p className="page-subtitle" style={{ fontSize: '12px', margin: '2px 0 0', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+              Books, stationery &amp; diaries, fast stock purchases, full-fees book issuance, and lab hardware servicing.
+            </p>
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
           {checkPermission('add') && (
             <>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => setSubTab('purchase')}
-                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                style={{ padding: '7px 13px', fontSize: '12.5px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <App3DIcon name="upload" size={16} /> Quick Stock Purchase
+                <App3DIcon name="upload" size={15} /> Quick Purchase
               </button>
               <button
                 type="button"
@@ -562,198 +572,224 @@ const PosTab: React.FC<PosTabProps> = ({
                   setEditingItem(null);
                   setIsItemModalOpen(true);
                 }}
+                style={{ padding: '7px 14px', fontSize: '12.5px' }}
               >
-                <App3DIcon name="plus" size={16} /> New Item
+                <App3DIcon name="plus" size={15} /> New Item
               </button>
             </>
           )}
         </div>
       </div>
 
-      {/* 4 Royal KPI Cards */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '16px' }}>
+      {/* Slim Horizontal 4-Column KPI Strip */}
+      <div className="pos-kpi-strip">
         <div
-          className="glass-panel"
+          className="glass-panel pos-kpi-card"
           onClick={() => {
             setSubTab('catalog');
             setLowStockOnly(false);
           }}
-          style={{ padding: '18px 20px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '4px solid var(--primary)' }}
+          style={{
+            borderColor: subTab === 'catalog' && !lowStockOnly ? 'var(--primary)' : undefined,
+            boxShadow: subTab === 'catalog' && !lowStockOnly ? '0 0 0 2px var(--primary-muted)' : undefined,
+          }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Total Inventory</span>
-            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
-              <App3DIcon name="layers" size={22} />
-            </span>
-          </div>
-          <div className="tabular-nums" style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)' }}>
-            {summary?.total_items ?? 0} <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>Items</span>
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            {(summary?.total_stock_units ?? 0).toLocaleString('en-IN')} total units in stock
+          <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)', width: '36px', height: '36px' }}>
+            <App3DIcon name="layers" size={20} />
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Total Inventory
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15 }}>
+                {summary?.total_items ?? 0}
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Items • {(summary?.total_stock_units ?? 0).toLocaleString('en-IN')} units
+              </span>
+            </div>
           </div>
         </div>
 
         <div
-          className="glass-panel"
+          className="glass-panel pos-kpi-card"
           onClick={() => {
             setSubTab('catalog');
             setLowStockOnly((v) => (subTab === 'catalog' ? !v : true));
           }}
           style={{
-            padding: '18px 20px',
-            cursor: 'pointer',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '10px',
-            borderLeft: `4px solid ${lowStockCount > 0 ? 'var(--danger)' : 'var(--success)'}`,
-            borderColor: lowStockCount > 0 ? 'var(--danger-badge-border)' : undefined,
-            boxShadow: lowStockCount > 0 ? '0 0 18px var(--danger-badge-bg)' : undefined,
+            borderColor: subTab === 'catalog' && lowStockOnly ? 'var(--danger)' : lowStockCount > 0 ? 'var(--danger-badge-border)' : undefined,
+            boxShadow: subTab === 'catalog' && lowStockOnly ? '0 0 0 2px var(--danger-badge-bg)' : undefined,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: lowStockCount > 0 ? 'var(--danger)' : 'var(--text-muted)', textTransform: 'uppercase' }}>
+          <span
+            className="royal-icon-badge royal-icon-badge-sm"
+            style={{ background: lowStockCount > 0 ? 'var(--danger-badge-bg)' : 'var(--success-badge-bg)', width: '36px', height: '36px' }}
+          >
+            <App3DIcon name={lowStockCount > 0 ? 'error' : 'ok'} size={20} />
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: lowStockCount > 0 ? 'var(--danger)' : 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
               Low Stock Alerts (&lt;= 10)
-            </span>
-            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: lowStockCount > 0 ? 'var(--danger-badge-bg)' : 'var(--success-badge-bg)' }}>
-              <App3DIcon name={lowStockCount > 0 ? 'error' : 'ok'} size={22} />
-            </span>
-          </div>
-          <div className="tabular-nums" style={{ fontSize: '26px', fontWeight: 800, color: lowStockCount > 0 ? 'var(--danger)' : 'var(--success)' }}>
-            {lowStockCount}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            {summary?.out_of_stock_count ? `${summary.out_of_stock_count} out of stock` : 'Click to filter low stock items'}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: lowStockCount > 0 ? 'var(--danger)' : 'var(--success)', lineHeight: 1.15 }}>
+                {lowStockCount}
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                {summary?.out_of_stock_count ? `Low • ${summary.out_of_stock_count} out` : 'Healthy stock'}
+              </span>
+            </div>
           </div>
         </div>
 
         <div
-          className="glass-panel"
+          className="glass-panel pos-kpi-card"
           onClick={() => {
             setSubTab('book_issues');
             setBookSubView('queue');
           }}
-          style={{ padding: '18px 20px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '4px solid var(--success)' }}
+          style={{
+            borderColor: subTab === 'book_issues' ? 'var(--success)' : undefined,
+            boxShadow: subTab === 'book_issues' ? '0 0 0 2px var(--success-badge-bg)' : undefined,
+          }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Pending Book Issues</span>
-            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--success-badge-bg)' }}>
-              <App3DIcon name="books" size={22} />
-            </span>
-          </div>
-          <div className="tabular-nums" style={{ fontSize: '26px', fontWeight: 800, color: 'var(--text-primary)' }}>
-            {summary?.pending_book_issues_count ?? 0}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            Full-fees-paid students ready for books
+          <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--success-badge-bg)', width: '36px', height: '36px' }}>
+            <App3DIcon name="books" size={20} />
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Pending Book Issues
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.15 }}>
+                {summary?.pending_book_issues_count ?? 0}
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Ready (Full-paid)
+              </span>
+            </div>
           </div>
         </div>
 
         <div
-          className="glass-panel"
+          className="glass-panel pos-kpi-card"
           onClick={() => setSubTab('services')}
-          style={{ padding: '18px 20px', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: '10px', borderLeft: '4px solid var(--warning)' }}
+          style={{
+            borderColor: subTab === 'services' ? 'var(--warning)' : undefined,
+            boxShadow: subTab === 'services' ? '0 0 0 2px var(--warning-badge-bg)' : undefined,
+          }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>Hardware Out for Service</span>
-            <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--warning-badge-bg)' }}>
-              <App3DIcon name="gear" size={22} />
-            </span>
-          </div>
-          <div className="tabular-nums" style={{ fontSize: '26px', fontWeight: 800, color: 'var(--warning)' }}>
-            {summary?.active_services_count ?? 0}
-          </div>
-          <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-            Month spend: {formatCurrency((summary?.monthly_purchase_spend ?? 0) + (summary?.monthly_service_spend ?? 0))}
+          <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--warning-badge-bg)', width: '36px', height: '36px' }}>
+            <App3DIcon name="gear" size={20} />
+          </span>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+              Hardware Servicing
+            </div>
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: '1px' }}>
+              <span className="tabular-nums" style={{ fontSize: '20px', fontWeight: 800, color: 'var(--warning)', lineHeight: 1.15 }}>
+                {summary?.active_services_count ?? 0}
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                Active • {formatCurrency(totalMonthSpend)}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Sub-Tabs Bar */}
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-        {[
-          { id: 'catalog' as const, label: 'Stock Catalog', icon: 'layers' as const },
-          { id: 'purchase' as const, label: 'Quick Purchase (Stock In)', icon: 'upload' as const },
-          { id: 'book_issues' as const, label: 'Student Book Issues', icon: 'books' as const },
-          { id: 'services' as const, label: 'Hardware & Service', icon: 'gear' as const },
-          { id: 'movements' as const, label: 'Stock Audit Ledger', icon: 'clock' as const },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            className={`tab-button ${subTab === tab.id ? 'active' : ''}`}
-            onClick={() => setSubTab(tab.id)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
-          >
-            <App3DIcon name={tab.icon} size={16} />
-            <span>{tab.label}</span>
-            {tab.id === 'catalog' && lowStockCount > 0 && (
-              <span
-                style={{
-                  fontSize: '10.5px',
-                  fontWeight: 800,
-                  padding: '1px 7px',
-                  borderRadius: '999px',
-                  background: 'var(--danger)',
-                  color: '#ffffff',
-                }}
+      {/* Sticky Sub-Tabs Segmented Bar */}
+      <div>
+        <div className="pos-segmented-bar" role="tablist" aria-label="POS sections">
+          {[
+            { id: 'catalog' as const, label: 'Stock Catalog', icon: 'layers' as const },
+            { id: 'purchase' as const, label: 'Quick Purchase', icon: 'upload' as const },
+            { id: 'book_issues' as const, label: 'Student Book Issues', icon: 'books' as const },
+            { id: 'services' as const, label: 'Hardware & Service', icon: 'gear' as const },
+            { id: 'movements' as const, label: 'Stock Audit Ledger', icon: 'clock' as const },
+          ].map((tab) => {
+            const isActive = subTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                className={`pos-segmented-btn ${isActive ? 'active' : ''}`}
+                onClick={() => setSubTab(tab.id)}
               >
-                {lowStockCount}
-              </span>
-            )}
-          </button>
-        ))}
+                <App3DIcon name={tab.icon} size={15} />
+                <span>{tab.label}</span>
+                {tab.id === 'catalog' && lowStockCount > 0 && (
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      padding: '1px 6px',
+                      borderRadius: '999px',
+                      background: isActive ? '#ffffff' : 'var(--danger)',
+                      color: isActive ? 'var(--danger)' : '#ffffff',
+                      lineHeight: 1.3,
+                    }}
+                  >
+                    {lowStockCount}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* =================================================================== */}
       {/* SUB-TAB 1: STOCK CATALOG                                            */}
       {/* =================================================================== */}
       {subTab === 'catalog' && (
-        <div ref={catalogCardRef} className="glass-panel sticky-table-card" style={{ padding: 0 }}>
-          <div
-            className="sticky-table-toolbar"
-            style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: '12px' }}
-          >
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', justifyContent: 'space-between' }}>
-              <div style={{ position: 'relative', flex: '1 1 260px', minWidth: '220px' }}>
-                <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+        <div className="glass-panel pos-table-panel">
+          <div className="pos-sticky-toolbar">
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div style={{ position: 'relative', flex: '1 1 260px', minWidth: '210px' }}>
+                <App3DIcon name="search" size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
                 <input
                   type="text"
                   className="glass-input"
-                  style={{ paddingLeft: '36px' }}
+                  style={{ paddingLeft: '34px', height: '36px', fontSize: '13px' }}
                   placeholder="Search item code, name, supplier..."
                   value={itemSearch}
                   onChange={(e) => setItemSearch(e.target.value)}
                 />
               </div>
 
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                 <button
                   type="button"
                   onClick={() => setLowStockOnly((v) => !v)}
-                  className={`quick-pill ${lowStockOnly ? 'active' : ''}`}
+                  className={`quick-pill pos-chip ${lowStockOnly ? 'active' : ''}`}
                   style={{
                     borderColor: lowStockOnly || lowStockCount > 0 ? 'var(--danger-badge-border)' : undefined,
                     background: lowStockOnly ? 'var(--danger)' : lowStockCount > 0 ? 'var(--danger-badge-bg)' : undefined,
                     color: lowStockOnly ? '#ffffff' : lowStockCount > 0 ? 'var(--danger)' : undefined,
                     fontWeight: 700,
+                    padding: '6px 11px',
                   }}
                 >
                   Low Stock Only (&lt;= 10){lowStockCount > 0 ? ` (${lowStockCount})` : ''}
                 </button>
 
-                <button type="button" className="btn-secondary" onClick={handleExportCatalog} style={{ padding: '8px 14px' }}>
-                  <App3DIcon name="table-1" size={16} /> Export Excel
+                <button type="button" className="btn-secondary" onClick={handleExportCatalog} style={{ padding: '6px 12px', fontSize: '12.5px' }}>
+                  <App3DIcon name="table-1" size={15} /> Export Excel
                 </button>
               </div>
             </div>
 
-            <div className="quick-pill-group">
+            <div className="pos-chip-scroll">
               {['All', ...POS_CATEGORIES].map((cat) => (
                 <button
                   key={cat}
                   type="button"
-                  className={`quick-pill ${itemCategory === cat ? 'active' : ''}`}
+                  className={`quick-pill pos-chip ${itemCategory === cat ? 'active' : ''}`}
                   onClick={() => setItemCategory(cat)}
                 >
                   {cat}
@@ -762,8 +798,11 @@ const PosTab: React.FC<PosTabProps> = ({
             </div>
           </div>
 
-          <div ref={catalogScrollRef} className={`sticky-table-scroll${isCatalogScrolled ? ' is-scrolled' : ''}`}>
-            <table className="glass-table sticky-header-table" style={{ minWidth: '920px' }}>
+          <div
+            className={`pos-table-viewport sticky-table-scroll${isCatalogScrolled ? ' is-scrolled' : ''}`}
+            onScroll={(e) => setIsCatalogScrolled(e.currentTarget.scrollTop > 2)}
+          >
+            <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '940px' }}>
               <thead>
                 <tr className="sticky-col-header-row">
                   <th>Code</th>
@@ -774,12 +813,12 @@ const PosTab: React.FC<PosTabProps> = ({
                   <th style={{ textAlign: 'center' }}>Stock Level</th>
                   <th>Supplier</th>
                   <th>Status</th>
-                  <th className="sticky-action-col sticky-action-col-compact">Actions</th>
+                  <th className="sticky-action-col" style={{ width: '96px', textAlign: 'center' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {itemsLoading ? (
-                  <TableSkeleton rows={6} columns={9} />
+                  <TableSkeleton rows={7} columns={9} />
                 ) : items.length === 0 ? (
                   <tr>
                     <td colSpan={9} style={{ padding: 0 }}>
@@ -810,40 +849,57 @@ const PosTab: React.FC<PosTabProps> = ({
                     return (
                       <tr
                         key={item.id}
-                        style={{
-                          background: isLow ? 'var(--danger-badge-bg)' : undefined,
-                          borderBottom: '1px solid var(--border-glass)',
-                        }}
+                        className={isLow ? 'pos-row-low-stock' : ''}
+                        style={{ borderBottom: '1px solid var(--border-glass)' }}
                       >
-                        <td style={{ fontWeight: 700, color: 'var(--primary)', fontFamily: 'monospace' }}>{item.item_code}</td>
-                        <td>
-                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{item.name}</div>
-                          {item.notes && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{item.notes}</div>}
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span className="pos-code-pill">{item.item_code}</span>
                         </td>
                         <td>
-                          <span style={{ fontSize: '12px', padding: '3px 9px', borderRadius: '999px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                          <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)' }}>{item.name}</div>
+                          {item.notes && (
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)', maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={item.notes}>
+                              {item.notes}
+                            </div>
+                          )}
+                        </td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span
+                            style={{
+                              fontSize: '11.5px',
+                              padding: '3px 9px',
+                              borderRadius: '999px',
+                              background: 'var(--bg-main)',
+                              border: '1px solid var(--border-glass)',
+                              color: 'var(--text-secondary)',
+                              fontWeight: 600,
+                              whiteSpace: 'nowrap',
+                              display: 'inline-block',
+                            }}
+                          >
                             {item.category}
                           </span>
                         </td>
                         <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                           {item.package?.package_name || item.course?.course_name || item.course?.name || '—'}
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                           {formatCurrency(item.default_unit_cost)}
                         </td>
-                        <td style={{ textAlign: 'center' }}>
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap' }}>
                           {isLow ? (
                             <span
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: '5px',
-                                padding: '4px 10px',
+                                padding: '3px 9px',
                                 borderRadius: '999px',
                                 fontSize: '11.5px',
                                 fontWeight: 800,
                                 background: 'var(--danger)',
                                 color: '#ffffff',
+                                whiteSpace: 'nowrap',
                               }}
                             >
                               {isOut ? 'Out of Stock: 0' : `Low Stock: ${item.current_stock} ${item.unit}`}
@@ -853,21 +909,22 @@ const PosTab: React.FC<PosTabProps> = ({
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
-                                padding: '4px 10px',
+                                padding: '3px 9px',
                                 borderRadius: '999px',
-                                fontSize: '12px',
+                                fontSize: '11.5px',
                                 fontWeight: 700,
                                 background: 'var(--success-badge-bg)',
                                 color: 'var(--success)',
                                 border: '1px solid var(--success-badge-border)',
+                                whiteSpace: 'nowrap',
                               }}
                             >
                               {item.current_stock} {item.unit}
                             </span>
                           )}
                         </td>
-                        <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{item.default_supplier || '—'}</td>
-                        <td>
+                        <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{item.default_supplier || '—'}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               fontSize: '11px',
@@ -876,61 +933,76 @@ const PosTab: React.FC<PosTabProps> = ({
                               borderRadius: '6px',
                               background: item.status === 'Active' ? 'var(--success-badge-bg)' : 'var(--bg-main)',
                               color: item.status === 'Active' ? 'var(--success)' : 'var(--text-muted)',
+                              whiteSpace: 'nowrap',
+                              display: 'inline-block',
                             }}
                           >
                             {item.status}
                           </span>
                         </td>
-                        <td className="sticky-action-col sticky-action-col-compact">
-                          <RowActionMenu
-                            ariaLabel={`Actions for ${item.name}`}
-                            items={[
-                              {
-                                key: 'restock',
-                                label: 'Quick Restock (+In)',
-                                icon: <App3DIcon name="upload" size={16} />,
-                                variant: 'success',
-                                hidden: !checkPermission('add'),
-                                onClick: () => triggerQuickRestock(item),
-                              },
-                              {
-                                key: 'adjust',
-                                label: 'Adjust / Distribute',
-                                icon: <App3DIcon name="filter" size={16} />,
-                                hidden: !checkPermission('edit'),
-                                onClick: () => setAdjustingItem(item),
-                              },
-                              {
-                                key: 'ledger',
-                                label: 'View Stock Ledger',
-                                icon: <App3DIcon name="clock" size={16} />,
-                                onClick: () => {
-                                  setMovementItemFilter(String(item.id));
-                                  setSubTab('movements');
+                        <td className="sticky-action-col" style={{ width: '96px', textAlign: 'center' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '4px' }}>
+                            {checkPermission('add') && (
+                              <button
+                                type="button"
+                                className={`pos-inline-restock-btn ${isLow ? 'is-low' : ''}`}
+                                onClick={() => triggerQuickRestock(item)}
+                                title={`Quick Restock ${item.name}`}
+                                aria-label={`Quick Restock ${item.name}`}
+                              >
+                                <Plus size={14} />
+                              </button>
+                            )}
+                            <RowActionMenu
+                              ariaLabel={`Actions for ${item.name}`}
+                              items={[
+                                {
+                                  key: 'restock',
+                                  label: 'Quick Restock (+In)',
+                                  icon: <App3DIcon name="upload" size={16} />,
+                                  variant: 'success',
+                                  hidden: !checkPermission('add'),
+                                  onClick: () => triggerQuickRestock(item),
                                 },
-                              },
-                              {
-                                key: 'edit',
-                                label: 'Edit Item',
-                                icon: <App3DIcon name="edit" size={16} />,
-                                variant: 'primary',
-                                hidden: !checkPermission('edit'),
-                                onClick: () => {
-                                  setEditingItem(item);
-                                  setIsItemModalOpen(true);
+                                {
+                                  key: 'adjust',
+                                  label: 'Adjust / Distribute',
+                                  icon: <App3DIcon name="filter" size={16} />,
+                                  hidden: !checkPermission('edit'),
+                                  onClick: () => setAdjustingItem(item),
                                 },
-                              },
-                              {
-                                key: 'delete',
-                                label: 'Delete Item',
-                                icon: <App3DIcon name="trash" size={16} />,
-                                variant: 'danger',
-                                dividerBefore: true,
-                                hidden: !checkPermission('delete'),
-                                onClick: () => setDeleteItemTarget(item),
-                              },
-                            ]}
-                          />
+                                {
+                                  key: 'ledger',
+                                  label: 'View Stock Ledger',
+                                  icon: <App3DIcon name="clock" size={16} />,
+                                  onClick: () => {
+                                    setMovementItemFilter(String(item.id));
+                                    setSubTab('movements');
+                                  },
+                                },
+                                {
+                                  key: 'edit',
+                                  label: 'Edit Item',
+                                  icon: <App3DIcon name="edit" size={16} />,
+                                  variant: 'primary',
+                                  hidden: !checkPermission('edit'),
+                                  onClick: () => {
+                                    setEditingItem(item);
+                                    setIsItemModalOpen(true);
+                                  },
+                                },
+                                {
+                                  key: 'delete',
+                                  label: 'Delete Item',
+                                  icon: <App3DIcon name="trash" size={16} />,
+                                  variant: 'danger',
+                                  dividerBefore: true,
+                                  hidden: !checkPermission('delete'),
+                                  onClick: () => setDeleteItemTarget(item),
+                                },
+                              ]}
+                            />
+                          </div>
                         </td>
                       </tr>
                     );
@@ -940,9 +1012,10 @@ const PosTab: React.FC<PosTabProps> = ({
             </table>
           </div>
 
-          <div className="sticky-table-footer" style={{ padding: '12px 18px', display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px' }}>
-            <span style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-              Showing {items.length} inventory item(s)
+          <div style={{ padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Showing <strong style={{ color: 'var(--text-primary)' }}>{items.length}</strong> inventory item(s)
+              {lowStockOnly ? ' (filtered by Low Stock)' : ''}
             </span>
           </div>
         </div>
@@ -1116,15 +1189,20 @@ const PosTab: React.FC<PosTabProps> = ({
           </form>
 
           {/* Recent Purchases History */}
-          <div className="glass-panel" style={{ padding: '20px' }}>
-            <h3 style={{ margin: '0 0 14px 0', fontSize: '16px', fontWeight: 700, color: 'var(--text-primary)' }}>
-              Recent Purchases History
-            </h3>
-            <div className="table-responsive-wrapper">
-              <table className="glass-table" style={{ minWidth: '760px' }}>
+          <div className="glass-panel pos-table-panel">
+            <div className="pos-sticky-toolbar" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Recent Purchases History
+              </h3>
+              <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+                {purchases.length} bill(s)
+              </span>
+            </div>
+            <div className="pos-table-viewport sticky-table-scroll">
+              <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '760px' }}>
                 <thead>
-                  <tr>
-                    <th></th>
+                  <tr className="sticky-col-header-row">
+                    <th style={{ width: '36px' }}></th>
                     <th>Purchase No</th>
                     <th>Date</th>
                     <th>Supplier</th>
@@ -1152,33 +1230,33 @@ const PosTab: React.FC<PosTabProps> = ({
                             onClick={() => setExpandedPurchaseId(isExpanded ? null : pur.id)}
                             style={{ cursor: 'pointer', borderBottom: '1px solid var(--border-glass)' }}
                           >
-                            <td>{isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
-                            <td style={{ fontWeight: 700, color: 'var(--primary)', fontFamily: 'monospace' }}>{pur.purchase_no}</td>
-                            <td>{pur.purchase_date?.split('T')[0]}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>{isExpanded ? <ChevronDown size={15} /> : <ChevronRight size={15} />}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}><span className="pos-code-pill">{pur.purchase_no}</span></td>
+                            <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px' }}>{pur.purchase_date?.split('T')[0]}</td>
                             <td style={{ fontWeight: 600 }}>{pur.supplier_name}</td>
-                            <td>{pur.invoice_no || '—'}</td>
-                            <td style={{ textAlign: 'center', fontWeight: 700 }}>{pur.total_quantity}</td>
-                            <td style={{ textAlign: 'right', fontWeight: 700 }}>{formatCurrency(pur.total_amount)}</td>
-                            <td>
+                            <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px', color: 'var(--text-secondary)' }}>{pur.invoice_no || '—'}</td>
+                            <td style={{ textAlign: 'center', fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{pur.total_quantity}</td>
+                            <td style={{ textAlign: 'right', fontWeight: 700, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>{formatCurrency(pur.total_amount)}</td>
+                            <td style={{ whiteSpace: 'nowrap' }}>
                               {pur.expense_id ? (
-                                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--success)', background: 'var(--success-badge-bg)', padding: '2px 8px', borderRadius: '999px' }}>
+                                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--success)', background: 'var(--success-badge-bg)', padding: '2px 8px', borderRadius: '999px', whiteSpace: 'nowrap' }}>
                                   Expense #{pur.expense_id}
                                 </span>
                               ) : (
-                                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Not synced</span>
+                                <span style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>Not synced</span>
                               )}
                             </td>
                           </tr>
                           {isExpanded && pur.items && (
                             <tr>
-                              <td colSpan={8} style={{ background: 'var(--bg-main)', padding: '12px 24px' }}>
-                                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>LINE ITEMS BREAKDOWN</div>
-                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+                              <td colSpan={8} style={{ background: 'var(--bg-main)', padding: '12px 20px' }}>
+                                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', marginBottom: '6px' }}>LINE ITEMS BREAKDOWN</div>
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                                   {pur.items.map((pi) => (
                                     <div
                                       key={pi.id}
                                       style={{
-                                        padding: '8px 12px',
+                                        padding: '7px 11px',
                                         borderRadius: '8px',
                                         background: 'var(--bg-card)',
                                         border: '1px solid var(--border-glass)',
@@ -1208,61 +1286,68 @@ const PosTab: React.FC<PosTabProps> = ({
       {/* SUB-TAB 3: STUDENT BOOK ISSUES (ENROLLED + FULL FEES PAID ONLY)     */}
       {/* =================================================================== */}
       {subTab === 'book_issues' && (
-        <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div className="quick-pill-group">
-              <button
-                type="button"
-                className={`quick-pill ${bookSubView === 'queue' ? 'active' : ''}`}
-                onClick={() => setBookSubView('queue')}
-              >
-                Ready to Issue Queue ({eligibleStudents.length})
-              </button>
-              <button
-                type="button"
-                className={`quick-pill ${bookSubView === 'history' ? 'active' : ''}`}
-                onClick={() => setBookSubView('history')}
-              >
-                Issued Books History
-              </button>
-            </div>
+        <div className="glass-panel pos-table-panel">
+          <div className="pos-sticky-toolbar">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div className="pos-chip-scroll">
+                <button
+                  type="button"
+                  className={`quick-pill pos-chip ${bookSubView === 'queue' ? 'active' : ''}`}
+                  onClick={() => setBookSubView('queue')}
+                  style={{ padding: '6px 12px' }}
+                >
+                  Ready to Issue Queue ({eligibleStudents.length})
+                </button>
+                <button
+                  type="button"
+                  className={`quick-pill pos-chip ${bookSubView === 'history' ? 'active' : ''}`}
+                  onClick={() => setBookSubView('history')}
+                  style={{ padding: '6px 12px' }}
+                >
+                  Issued Books History
+                </button>
+              </div>
 
-            {bookSubView === 'queue' ? (
-              <div style={{ position: 'relative', minWidth: '250px', flex: '0 1 320px' }}>
-                <App3DIcon name="search" size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
-                <input
-                  type="text"
-                  className="glass-input"
-                  style={{ paddingLeft: '36px' }}
-                  placeholder="Search eligible full-paid students..."
-                  value={bookQueueSearch}
-                  onChange={(e) => setBookQueueSearch(e.target.value)}
-                />
-              </div>
-            ) : (
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-                <select className="glass-input" style={{ width: '140px' }} value={bookHistoryStatus} onChange={(e) => setBookHistoryStatus(e.target.value)}>
-                  <option value="All">All Status</option>
-                  <option value="Issued">Issued</option>
-                  <option value="Returned">Returned</option>
-                </select>
-                <input
-                  type="text"
-                  className="glass-input"
-                  style={{ width: '240px' }}
-                  placeholder="Search student or book..."
-                  value={bookHistorySearch}
-                  onChange={(e) => setBookHistorySearch(e.target.value)}
-                />
-              </div>
-            )}
+              {bookSubView === 'queue' ? (
+                <div style={{ position: 'relative', minWidth: '230px', flex: '0 1 320px' }}>
+                  <App3DIcon name="search" size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <input
+                    type="text"
+                    className="glass-input"
+                    style={{ paddingLeft: '34px', height: '36px', fontSize: '13px' }}
+                    placeholder="Search eligible full-paid students..."
+                    value={bookQueueSearch}
+                    onChange={(e) => setBookQueueSearch(e.target.value)}
+                  />
+                </div>
+              ) : (
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <select className="glass-input" style={{ width: '135px', height: '36px', fontSize: '13px' }} value={bookHistoryStatus} onChange={(e) => setBookHistoryStatus(e.target.value)}>
+                    <option value="All">All Status</option>
+                    <option value="Issued">Issued</option>
+                    <option value="Returned">Returned</option>
+                  </select>
+                  <div style={{ position: 'relative', width: '230px' }}>
+                    <App3DIcon name="search" size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                    <input
+                      type="text"
+                      className="glass-input"
+                      style={{ paddingLeft: '34px', height: '36px', fontSize: '13px' }}
+                      placeholder="Search student or book..."
+                      value={bookHistorySearch}
+                      onChange={(e) => setBookHistorySearch(e.target.value)}
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
 
           {bookSubView === 'queue' ? (
-            <div className="table-responsive-wrapper">
-              <table className="glass-table" style={{ minWidth: '820px' }}>
+            <div className="pos-table-viewport sticky-table-scroll">
+              <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '820px' }}>
                 <thead>
-                  <tr>
+                  <tr className="sticky-col-header-row">
                     <th>Student</th>
                     <th>Enroll No</th>
                     <th>Package</th>
@@ -1273,7 +1358,7 @@ const PosTab: React.FC<PosTabProps> = ({
                 </thead>
                 <tbody>
                   {eligibleLoading ? (
-                    <TableSkeleton rows={5} columns={6} />
+                    <TableSkeleton rows={6} columns={6} />
                   ) : eligibleStudents.length === 0 ? (
                     <tr>
                       <td colSpan={6} style={{ padding: 0 }}>
@@ -1294,12 +1379,14 @@ const PosTab: React.FC<PosTabProps> = ({
                             <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                               {stu.first_name} {stu.last_name}
                             </div>
-                            <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>{stu.mobile || '—'}</div>
+                            <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{stu.mobile || '—'}</div>
                           </td>
-                          <td style={{ fontWeight: 700, color: 'var(--primary)' }}>{stu.enrollment_no || stu.student_code || '—'}</td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span className="pos-code-pill">{stu.enrollment_no || stu.student_code || '—'}</span>
+                          </td>
                           <td>{stu.package?.package_name || '—'}</td>
-                          <td>
-                            <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: 'var(--success-badge-bg)', color: 'var(--success)' }}>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <span style={{ fontSize: '11px', fontWeight: 700, padding: '3px 9px', borderRadius: '999px', background: 'var(--success-badge-bg)', color: 'var(--success)', whiteSpace: 'nowrap' }}>
                               Full Fees Paid
                             </span>
                           </td>
@@ -1315,6 +1402,7 @@ const PosTab: React.FC<PosTabProps> = ({
                                     borderRadius: '999px',
                                     background: stockLow ? 'var(--danger)' : 'var(--primary-muted)',
                                     color: stockLow ? '#ffffff' : 'var(--primary)',
+                                    whiteSpace: 'nowrap',
                                   }}
                                 >
                                   Stock: {suggested.current_stock}
@@ -1324,15 +1412,15 @@ const PosTab: React.FC<PosTabProps> = ({
                               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Pick manually</span>
                             )}
                           </td>
-                          <td style={{ textAlign: 'right' }}>
+                          <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                             <button
                               type="button"
                               className="btn-primary"
                               disabled={!checkPermission('add') || oneClickIssuingId === stu.id}
                               onClick={() => handleOneClickIssueBook(stu)}
-                              style={{ padding: '7px 14px', fontSize: '12.5px' }}
+                              style={{ padding: '6px 12px', fontSize: '12px' }}
                             >
-                              {oneClickIssuingId === stu.id ? <AppLoader variant="button" /> : <CheckCircle2 size={15} />}
+                              {oneClickIssuingId === stu.id ? <AppLoader variant="button" /> : <CheckCircle2 size={14} />}
                               <span>{suggested && suggested.current_stock > 0 ? 'Issue Book' : 'Select & Issue'}</span>
                             </button>
                           </td>
@@ -1344,10 +1432,10 @@ const PosTab: React.FC<PosTabProps> = ({
               </table>
             </div>
           ) : (
-            <div className="table-responsive-wrapper">
-              <table className="glass-table" style={{ minWidth: '820px' }}>
+            <div className="pos-table-viewport sticky-table-scroll">
+              <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '820px' }}>
                 <thead>
-                  <tr>
+                  <tr className="sticky-col-header-row">
                     <th>Issued Date</th>
                     <th>Student</th>
                     <th>Enroll No</th>
@@ -1359,7 +1447,7 @@ const PosTab: React.FC<PosTabProps> = ({
                 </thead>
                 <tbody>
                   {bookHistoryLoading ? (
-                    <TableSkeleton rows={5} columns={7} />
+                    <TableSkeleton rows={6} columns={7} />
                   ) : bookIssues.length === 0 ? (
                     <tr>
                       <td colSpan={7} style={{ padding: 0 }}>
@@ -1369,19 +1457,19 @@ const PosTab: React.FC<PosTabProps> = ({
                   ) : (
                     bookIssues.map((bi) => (
                       <tr key={bi.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                        <td>{bi.issued_date?.split('T')[0]}</td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px' }}>{bi.issued_date?.split('T')[0]}</td>
                         <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
                           {bi.student ? `${bi.student.first_name} ${bi.student.last_name}` : `Student #${bi.student_id}`}
                         </td>
-                        <td style={{ color: 'var(--primary)', fontWeight: 600 }}>
-                          {bi.student?.enrollment_no || bi.student?.student_code || '—'}
+                        <td style={{ whiteSpace: 'nowrap' }}>
+                          <span className="pos-code-pill">{bi.student?.enrollment_no || bi.student?.student_code || '—'}</span>
                         </td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{bi.item?.name || `Item #${bi.pos_item_id}`}</div>
                           {bi.remarks && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{bi.remarks}</div>}
                         </td>
-                        <td>{bi.issuer?.name || 'System'}</td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px' }}>{bi.issuer?.name || 'System'}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               fontSize: '11px',
@@ -1390,18 +1478,19 @@ const PosTab: React.FC<PosTabProps> = ({
                               borderRadius: '999px',
                               background: bi.status === 'Issued' ? 'var(--success-badge-bg)' : 'var(--warning-badge-bg)',
                               color: bi.status === 'Issued' ? 'var(--success)' : 'var(--warning)',
+                              whiteSpace: 'nowrap',
                             }}
                           >
                             {bi.status}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'right' }}>
+                        <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
                           {bi.status === 'Issued' && checkPermission('edit') && (
                             <button
                               type="button"
                               className="btn-secondary"
                               onClick={() => setReturnTargetIssue(bi)}
-                              style={{ padding: '5px 11px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                              style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                             >
                               <RotateCcw size={13} /> Return / Undo
                             </button>
@@ -1421,55 +1510,61 @@ const PosTab: React.FC<PosTabProps> = ({
       {/* SUB-TAB 4: HARDWARE & SERVICE TRACKER                               */}
       {/* =================================================================== */}
       {subTab === 'services' && (
-        <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div className="quick-pill-group">
-              {['All', 'Sent Out', 'In Progress', 'Completed', 'Scrapped'].map((st) => (
-                <button
-                  key={st}
-                  type="button"
-                  className={`quick-pill ${serviceStatusFilter === st ? 'active' : ''}`}
-                  onClick={() => setServiceStatusFilter(st)}
-                >
-                  {st}
-                </button>
-              ))}
-            </div>
-
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-              <select className="glass-input" style={{ width: '160px' }} value={serviceCatFilter} onChange={(e) => setServiceCatFilter(e.target.value)}>
-                <option value="All">All Asset Types</option>
-                {SERVICE_ASSET_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>{c}</option>
+        <div className="glass-panel pos-table-panel">
+          <div className="pos-sticky-toolbar">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div className="pos-chip-scroll">
+                {['All', 'Sent Out', 'In Progress', 'Completed', 'Scrapped'].map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`quick-pill pos-chip ${serviceStatusFilter === st ? 'active' : ''}`}
+                    onClick={() => setServiceStatusFilter(st)}
+                  >
+                    {st}
+                  </button>
                 ))}
-              </select>
-              <input
-                type="text"
-                className="glass-input"
-                style={{ width: '220px' }}
-                placeholder="Search asset, code, vendor..."
-                value={serviceSearch}
-                onChange={(e) => setServiceSearch(e.target.value)}
-              />
-              {checkPermission('add') && (
-                <button
-                  type="button"
-                  className="btn-primary"
-                  onClick={() => {
-                    setEditingService(null);
-                    setIsServiceModalOpen(true);
-                  }}
-                >
-                  <App3DIcon name="plus" size={16} /> Send Item Out
-                </button>
-              )}
+              </div>
+
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <select className="glass-input" style={{ width: '155px', height: '36px', fontSize: '13px' }} value={serviceCatFilter} onChange={(e) => setServiceCatFilter(e.target.value)}>
+                  <option value="All">All Asset Types</option>
+                  {SERVICE_ASSET_CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+                <div style={{ position: 'relative', width: '215px' }}>
+                  <App3DIcon name="search" size={15} style={{ position: 'absolute', left: '11px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
+                  <input
+                    type="text"
+                    className="glass-input"
+                    style={{ paddingLeft: '34px', height: '36px', fontSize: '13px' }}
+                    placeholder="Search asset, code, vendor..."
+                    value={serviceSearch}
+                    onChange={(e) => setServiceSearch(e.target.value)}
+                  />
+                </div>
+                {checkPermission('add') && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ padding: '7px 13px', fontSize: '12.5px' }}
+                    onClick={() => {
+                      setEditingService(null);
+                      setIsServiceModalOpen(true);
+                    }}
+                  >
+                    <App3DIcon name="plus" size={15} /> Send Item Out
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="table-responsive-wrapper">
-            <table className="glass-table" style={{ minWidth: '900px' }}>
+          <div className="pos-table-viewport sticky-table-scroll">
+            <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '900px' }}>
               <thead>
-                <tr>
+                <tr className="sticky-col-header-row">
                   <th>Ticket</th>
                   <th>Asset &amp; Tag</th>
                   <th>Issue Description</th>
@@ -1482,7 +1577,7 @@ const PosTab: React.FC<PosTabProps> = ({
               </thead>
               <tbody>
                 {servicesLoading ? (
-                  <TableSkeleton rows={5} columns={8} />
+                  <TableSkeleton rows={6} columns={8} />
                 ) : services.length === 0 ? (
                   <tr>
                     <td colSpan={8} style={{ padding: 0 }}>
@@ -1511,28 +1606,28 @@ const PosTab: React.FC<PosTabProps> = ({
                         onClick={() => setTimelineService(srv)}
                         style={{ cursor: 'pointer', borderBottom: '1px solid var(--border-glass)' }}
                       >
-                        <td style={{ fontWeight: 700, color: 'var(--primary)', fontFamily: 'monospace' }}>{srv.service_code}</td>
+                        <td style={{ whiteSpace: 'nowrap' }}><span className="pos-code-pill">{srv.service_code}</span></td>
                         <td>
                           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{srv.asset_name}</div>
-                          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
                             {srv.asset_category} {srv.asset_tag ? `• ${srv.asset_tag}` : ''}
                           </div>
                         </td>
                         <td style={{ maxWidth: '240px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>{srv.issue_description}</td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{srv.vendor_name}</div>
-                          {srv.vendor_phone && <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{srv.vendor_phone}</div>}
+                          {srv.vendor_phone && <div style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{srv.vendor_phone}</div>}
                         </td>
-                        <td style={{ fontSize: '12px' }}>
+                        <td style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
                           <div>Out: {srv.sent_out_date?.split('T')[0]}</div>
                           <div style={{ color: 'var(--text-muted)' }}>
                             {srv.returned_date ? `In: ${srv.returned_date.split('T')[0]}` : `Due: ${srv.expected_return_date?.split('T')[0] || '—'}`}
                           </div>
                         </td>
-                        <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+                        <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                           {formatCurrency(srv.service_cost)}
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               fontSize: '11px',
@@ -1542,6 +1637,8 @@ const PosTab: React.FC<PosTabProps> = ({
                               background: badge.bg,
                               border: `1px solid ${badge.border}`,
                               color: badge.color,
+                              whiteSpace: 'nowrap',
+                              display: 'inline-block',
                             }}
                           >
                             {srv.status}
@@ -1587,6 +1684,12 @@ const PosTab: React.FC<PosTabProps> = ({
               </tbody>
             </table>
           </div>
+
+          <div style={{ padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Showing <strong style={{ color: 'var(--text-primary)' }}>{services.length}</strong> service ticket(s)
+            </span>
+          </div>
         </div>
       )}
 
@@ -1594,47 +1697,49 @@ const PosTab: React.FC<PosTabProps> = ({
       {/* SUB-TAB 5: STOCK AUDIT LEDGER                                       */}
       {/* =================================================================== */}
       {subTab === 'movements' && (
-        <div className="glass-panel" style={{ padding: '20px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div style={{ flex: '1 1 200px' }}>
-              <label className="form-label">Filter Item</label>
-              <select className="glass-input" value={movementItemFilter} onChange={(e) => setMovementItemFilter(e.target.value)}>
-                <option value="">All Items</option>
-                {allActiveItems.map((it) => (
-                  <option key={it.id} value={String(it.id)}>{it.item_code} — {it.name}</option>
-                ))}
-              </select>
-            </div>
-            <div style={{ flex: '1 1 180px' }}>
-              <label className="form-label">Movement Type</label>
-              <select className="glass-input" value={movementTypeFilter} onChange={(e) => setMovementTypeFilter(e.target.value)}>
-                <option value="All">All Movements</option>
-                <option value="PURCHASE_IN">PURCHASE_IN (+)</option>
-                <option value="STUDENT_BOOK_ISSUE">STUDENT_BOOK_ISSUE (-)</option>
-                <option value="STUDENT_BOOK_RETURN">STUDENT_BOOK_RETURN (+)</option>
-                <option value="GENERAL_OUT">GENERAL_OUT (-)</option>
-                <option value="ADJUSTMENT_IN">ADJUSTMENT_IN (+)</option>
-                <option value="ADJUSTMENT_OUT">ADJUSTMENT_OUT (-)</option>
-              </select>
-            </div>
-            <div style={{ flex: '0 1 150px' }}>
-              <label className="form-label">From Date</label>
-              <input type="date" className="glass-input" value={movementFromDate} onChange={(e) => setMovementFromDate(e.target.value)} />
-            </div>
-            <div style={{ flex: '0 1 150px' }}>
-              <label className="form-label">To Date</label>
-              <input type="date" className="glass-input" value={movementToDate} onChange={(e) => setMovementToDate(e.target.value)} />
-            </div>
-            <div style={{ flex: '1 1 200px' }}>
-              <label className="form-label">Search Notes</label>
-              <input type="text" className="glass-input" value={movementSearch} onChange={(e) => setMovementSearch(e.target.value)} placeholder="Search student/note..." />
+        <div className="glass-panel pos-table-panel">
+          <div className="pos-sticky-toolbar">
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end' }}>
+              <div style={{ flex: '1 1 190px' }}>
+                <label className="form-label" style={{ fontSize: '11px', marginBottom: '4px' }}>Filter Item</label>
+                <select className="glass-input" style={{ height: '36px', fontSize: '13px' }} value={movementItemFilter} onChange={(e) => setMovementItemFilter(e.target.value)}>
+                  <option value="">All Items</option>
+                  {allActiveItems.map((it) => (
+                    <option key={it.id} value={String(it.id)}>{it.item_code} — {it.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ flex: '1 1 170px' }}>
+                <label className="form-label" style={{ fontSize: '11px', marginBottom: '4px' }}>Movement Type</label>
+                <select className="glass-input" style={{ height: '36px', fontSize: '13px' }} value={movementTypeFilter} onChange={(e) => setMovementTypeFilter(e.target.value)}>
+                  <option value="All">All Movements</option>
+                  <option value="PURCHASE_IN">PURCHASE_IN (+)</option>
+                  <option value="STUDENT_BOOK_ISSUE">STUDENT_BOOK_ISSUE (-)</option>
+                  <option value="STUDENT_BOOK_RETURN">STUDENT_BOOK_RETURN (+)</option>
+                  <option value="GENERAL_OUT">GENERAL_OUT (-)</option>
+                  <option value="ADJUSTMENT_IN">ADJUSTMENT_IN (+)</option>
+                  <option value="ADJUSTMENT_OUT">ADJUSTMENT_OUT (-)</option>
+                </select>
+              </div>
+              <div style={{ flex: '0 1 145px' }}>
+                <label className="form-label" style={{ fontSize: '11px', marginBottom: '4px' }}>From Date</label>
+                <input type="date" className="glass-input" style={{ height: '36px', fontSize: '13px' }} value={movementFromDate} onChange={(e) => setMovementFromDate(e.target.value)} />
+              </div>
+              <div style={{ flex: '0 1 145px' }}>
+                <label className="form-label" style={{ fontSize: '11px', marginBottom: '4px' }}>To Date</label>
+                <input type="date" className="glass-input" style={{ height: '36px', fontSize: '13px' }} value={movementToDate} onChange={(e) => setMovementToDate(e.target.value)} />
+              </div>
+              <div style={{ flex: '1 1 190px' }}>
+                <label className="form-label" style={{ fontSize: '11px', marginBottom: '4px' }}>Search Notes</label>
+                <input type="text" className="glass-input" style={{ height: '36px', fontSize: '13px' }} value={movementSearch} onChange={(e) => setMovementSearch(e.target.value)} placeholder="Search student/note..." />
+              </div>
             </div>
           </div>
 
-          <div className="table-responsive-wrapper">
-            <table className="glass-table" style={{ minWidth: '860px' }}>
+          <div className="pos-table-viewport sticky-table-scroll">
+            <table className="glass-table sticky-header-table pos-compact-table" style={{ minWidth: '860px' }}>
               <thead>
-                <tr>
+                <tr className="sticky-col-header-row">
                   <th>Date &amp; Time</th>
                   <th>Item</th>
                   <th>Type</th>
@@ -1657,14 +1762,14 @@ const PosTab: React.FC<PosTabProps> = ({
                     const isPositive = mv.quantity_change >= 0;
                     return (
                       <tr key={mv.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
-                        <td style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                        <td style={{ fontSize: '12px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
                           {new Date(mv.created_at).toLocaleString('en-IN')}
                         </td>
                         <td>
                           <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{mv.item?.name || `Item #${mv.pos_item_id}`}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{mv.item?.item_code}</div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{mv.item?.item_code}</div>
                         </td>
-                        <td>
+                        <td style={{ whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               fontSize: '11px',
@@ -1673,12 +1778,14 @@ const PosTab: React.FC<PosTabProps> = ({
                               borderRadius: '999px',
                               background: isPositive ? 'var(--success-badge-bg)' : 'var(--warning-badge-bg)',
                               color: isPositive ? 'var(--success)' : 'var(--warning)',
+                              whiteSpace: 'nowrap',
+                              display: 'inline-block',
                             }}
                           >
                             {mv.movement_type}
                           </span>
                         </td>
-                        <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums', fontWeight: 700 }}>
+                        <td style={{ textAlign: 'center', fontVariantNumeric: 'tabular-nums', fontWeight: 700, whiteSpace: 'nowrap' }}>
                           <span style={{ color: 'var(--text-secondary)' }}>{mv.stock_before}</span>
                           <span style={{ margin: '0 6px', color: isPositive ? 'var(--success)' : 'var(--danger)' }}>
                             ({isPositive ? `+${mv.quantity_change}` : mv.quantity_change})
@@ -1686,13 +1793,19 @@ const PosTab: React.FC<PosTabProps> = ({
                           <span style={{ color: 'var(--text-primary)' }}>→ {mv.stock_after}</span>
                         </td>
                         <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>{mv.notes || '—'}</td>
-                        <td style={{ fontSize: '12.5px' }}>{mv.creator?.name || 'System'}</td>
+                        <td style={{ fontSize: '12.5px', whiteSpace: 'nowrap' }}>{mv.creator?.name || 'System'}</td>
                       </tr>
                     );
                   })
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div style={{ padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
+            <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
+              Showing <strong style={{ color: 'var(--text-primary)' }}>{movements.length}</strong> movement record(s)
+            </span>
           </div>
         </div>
       )}

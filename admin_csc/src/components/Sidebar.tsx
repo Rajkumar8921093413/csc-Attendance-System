@@ -362,6 +362,64 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
+        {hasPermission('pos') && (
+          <div className="menu-group">
+            <div
+              ref={posTriggerRef}
+              className={`menu-item ${activeTab === 'pos' && !isPosMenuOpen ? 'active' : ''}`}
+              onClick={handlePosToggle}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+              onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
+              onMouseLeave={hideFloatingTooltip}
+              onBlur={hideFloatingTooltip}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handlePosToggle(e as any);
+                }
+              }}
+              style={{ justifyContent: 'space-between' }}
+            >
+              <div className="menu-item-left">
+                <App3DIcon name="layers" size={22} className="menu-item-icon" />
+                <span>POS &amp; Inventory</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                {lowStockCount > 0 && (
+                  <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                    {lowStockCount}
+                  </span>
+                )}
+                {isOpen && (isPosMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
+              </div>
+            </div>
+
+            {isOpen && isPosMenuOpen && (
+              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {posMenuItems.map((subItem) => (
+                  <div
+                    key={subItem.key}
+                    className={`menu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
+                    onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
+                    style={{ padding: '8px 12px', minHeight: '36px' }}
+                  >
+                    <div className="menu-item-left">
+                      <App3DIcon name={subItem.icon} size={19} className="menu-item-icon" />
+                      <span style={{ fontSize: '13px' }}>{subItem.label}</span>
+                    </div>
+                    {subItem.badge !== undefined && (
+                      <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
+                        {subItem.badge}
+                      </span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {hasPermission('attendance') && (
           <div
             className={`menu-item ${activeTab === 'attendance' ? 'active' : ''}`}
@@ -566,64 +624,6 @@ const Sidebar: React.FC<SidebarProps> = ({
               <App3DIcon name="receipt" size={22} className="menu-item-icon" />
               <span>Expenses Tracking</span>
             </div>
-          </div>
-        )}
-
-        {hasPermission('pos') && (
-          <div className="menu-group">
-            <div
-              ref={posTriggerRef}
-              className={`menu-item ${activeTab === 'pos' && !isPosMenuOpen ? 'active' : ''}`}
-              onClick={handlePosToggle}
-              onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
-              onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount)}
-              onMouseLeave={hideFloatingTooltip}
-              onBlur={hideFloatingTooltip}
-              tabIndex={0}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handlePosToggle(e as any);
-                }
-              }}
-              style={{ justifyContent: 'space-between' }}
-            >
-              <div className="menu-item-left">
-                <App3DIcon name="layers" size={22} className="menu-item-icon" />
-                <span>POS &amp; Inventory</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {lowStockCount > 0 && (
-                  <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                    {lowStockCount}
-                  </span>
-                )}
-                {isOpen && (isPosMenuOpen ? <ChevronDown size={16} /> : <ChevronRight size={16} />)}
-              </div>
-            </div>
-
-            {isOpen && isPosMenuOpen && (
-              <div className="submenu" style={{ paddingLeft: '24px', marginTop: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                {posMenuItems.map((subItem) => (
-                  <div
-                    key={subItem.key}
-                    className={`menu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
-                    onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
-                    style={{ padding: '8px 12px', minHeight: '36px' }}
-                  >
-                    <div className="menu-item-left">
-                      <App3DIcon name={subItem.icon} size={19} className="menu-item-icon" />
-                      <span style={{ fontSize: '13px' }}>{subItem.label}</span>
-                    </div>
-                    {subItem.badge !== undefined && (
-                      <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                        {subItem.badge}
-                      </span>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         )}
 
