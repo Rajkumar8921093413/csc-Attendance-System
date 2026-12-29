@@ -563,9 +563,8 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           {canAdd && (
             <button
               type="button"
-              className="tab-button active"
+              className="btn-primary"
               onClick={onAddStudent}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}
             >
               <App3DIcon name="plus" size={15} />
               <span>New Admission</span>

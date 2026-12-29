@@ -62,6 +62,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/', [StudentController::class, 'store'])->middleware('check.permission:students,add');
         Route::post('/import-csv', [StudentController::class, 'importCsv'])->middleware('check.permission:students,add');
         Route::post('/{id}/send-whatsapp', [StudentController::class, 'sendWhatsApp'])->middleware('check.permission:students,edit');
+        Route::post('/{id}/photo', [StudentController::class, 'updatePhoto'])->middleware('check.permission:students,edit');
+        Route::post('/{id}/documents', [StudentController::class, 'uploadDocument'])->middleware('check.permission:students,edit');
+        Route::delete('/{id}/documents/{docId}', [StudentController::class, 'deleteDocument'])->middleware('check.permission:students,edit');
         Route::get('/{id}', [StudentController::class, 'show'])->middleware('check.permission:students,view');
         Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
         Route::delete('/{id}', [StudentController::class, 'destroy'])->middleware('check.permission:students,delete');

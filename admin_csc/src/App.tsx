@@ -909,7 +909,12 @@ function App() {
   return (
     <div className="app-container">
       {/* Floating AI Chat Widget */}
-      <ChatWidget theme={theme} geminiAiActive={geminiAiActive} />
+      <ChatWidget
+        theme={theme}
+        geminiAiActive={geminiAiActive}
+        lowStockCount={lowStockItems.length}
+        todayBirthdaysCount={todayBirthdays.length}
+      />
 
       <ToastNotification toast={toast} />
 

@@ -4,7 +4,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../utils/api';
 import ConfirmDialog from './ConfirmDialog';
-import AiMascotAvatar from './AiMascotAvatar';
+import AiMascotAvatar, { type MascotReaction } from './AiMascotAvatar';
 
 interface ChatMessage {
   id: string;
@@ -22,6 +22,8 @@ interface ChatSession {
 interface ChatWidgetProps {
   theme: 'dark' | 'light';
   geminiAiActive: boolean;
+  lowStockCount?: number;
+  todayBirthdaysCount?: number;
 }
 
 const ChatTable = ({ children, ...props }: any) => {
@@ -129,8 +131,15 @@ const ChatTable = ({ children, ...props }: any) => {
   );
 };
 
-const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }) => {
+const ChatWidget: React.FC<ChatWidgetProps> = ({
+  theme: _theme,
+  geminiAiActive,
+  lowStockCount = 0,
+  todayBirthdaysCount = 0,
+}) => {
   const [isOpen, setIsOpen] = useState(false);
+  const [mascotReaction, setMascotReaction] = useState<MascotReaction>('idle');
+  const [pillDismissed, setPillDismissed] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
@@ -259,6 +268,37 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
     setConfirmState(null);
   };
 
+  // Autonomous Muse-AI style mascot expression cycle when idle in corner
+  useEffect(() => {
+    if (isOpen || !geminiAiActive) {
+      setMascotReaction('idle');
+      return;
+    }
+
+    const baseCycle: MascotReaction[] = [
+      'idle',
+      'wink',
+      'happy_laugh',
+      'scratch_head',
+      'cover_mouth',
+    ];
+    if (lowStockCount > 0 || todayBirthdaysCount > 0) {
+      baseCycle.splice(2, 0, 'notify_point');
+    }
+
+    let step = 0;
+    const timer = window.setInterval(() => {
+      step = (step + 1) % baseCycle.length;
+      setMascotReaction(baseCycle[step]);
+    }, 5600);
+
+    return () => window.clearInterval(timer);
+  }, [isOpen, geminiAiActive, lowStockCount, todayBirthdaysCount]);
+
+  useEffect(() => {
+    setPillDismissed(false);
+  }, [lowStockCount, todayBirthdaysCount]);
+
   const handleGetLocation = () => {
     if (!navigator.geolocation) {
       setLocationNotice('Geolocation is not supported by your browser.');
@@ -382,10 +422,35 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
 
   return (
     <>
-      {/* Floating 3D Mascot Action Button */}
+      {/* Floating 3D Toy Mascot Action Button */}
       {!isOpen && (
         <div className="ai-mascot-fab-wrap">
-          <span className="ai-mascot-tooltip">Ask CSC AI</span>
+          {!pillDismissed && (lowStockCount > 0 || todayBirthdaysCount > 0) ? (
+            <div className="ai-mascot-alert-pill" role="status">
+              <span
+                onClick={() => setIsOpen(true)}
+                style={{ cursor: 'pointer' }}
+              >
+                {lowStockCount > 0
+                  ? `${lowStockCount} low stock!`
+                  : `${todayBirthdaysCount} birthday${todayBirthdaysCount === 1 ? '' : 's'} today!`}
+              </span>
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPillDismissed(true);
+                }}
+                aria-label="Dismiss alert pill"
+                style={{ width: '16px', height: '16px', minHeight: '16px', padding: 0, borderRadius: '9999px' }}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          ) : (
+            <span className="ai-mascot-tooltip">Ask CSC AI</span>
+          )}
           <button
             type="button"
             onClick={() => setIsOpen(true)}
@@ -394,7 +459,13 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
             aria-label={geminiAiActive ? 'Ask CSC AI Assistant' : 'AI Offline'}
           >
             {geminiAiActive && <span className="ai-mascot-halo" aria-hidden="true" />}
-            <AiMascotAvatar size={42} animated={geminiAiActive} isOffline={!geminiAiActive} />
+            <AiMascotAvatar
+              size={54}
+              variant="character"
+              reaction={mascotReaction}
+              animated={geminiAiActive}
+              isOffline={!geminiAiActive}
+            />
             <span
               className={`ai-mascot-status-dot ${geminiAiActive ? 'online' : 'offline'}`}
               aria-hidden="true"
@@ -562,7 +633,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
               <Menu size={20} />
             </button>
             <div style={{ width: '42px', height: '42px', borderRadius: '13px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
-              <AiMascotAvatar size={32} animated={geminiAiActive} isOffline={!geminiAiActive} />
+              <AiMascotAvatar size={32} variant="head" animated={geminiAiActive} isOffline={!geminiAiActive} />
             </div>
             <div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', color: 'var(--text-primary)', fontWeight: '700' }}>AI Assistant</h3>
@@ -612,7 +683,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
             >
               {msg.role === 'model' && (
                 <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0, marginTop: '4px' }}>
-                  <AiMascotAvatar size={24} animated={false} isOffline={!geminiAiActive} />
+                  <AiMascotAvatar size={24} variant="head" animated={false} isOffline={!geminiAiActive} />
                 </div>
               )}
               
@@ -715,7 +786,7 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           {isLoading && (
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', alignSelf: 'flex-start', maxWidth: '85%' }}>
               <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
-                <AiMascotAvatar size={24} animated={true} />
+                <AiMascotAvatar size={24} variant="head" animated={true} />
               </div>
               <div style={{ background: 'var(--bg-card)', padding: '16px', borderRadius: '18px 18px 18px 4px', border: '1px solid var(--border-glass)', display: 'flex', gap: '6px' }}>
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-muted)', animation: 'bounce 1.4s infinite ease-in-out both' }}></span>

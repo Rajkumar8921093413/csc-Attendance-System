@@ -826,6 +826,112 @@ class StudentController extends Controller
     }
 
     /**
+     * Update student photo via file upload or live webcam base64 snapshot.
+     */
+    public function updatePhoto(Request $request, string $id)
+    {
+        $student = Student::findOrFail($id);
+
+        $request->validate([
+            'photo' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'photo_data_url' => 'nullable|string',
+        ]);
+
+        if (!$request->hasFile('photo') && !$request->filled('photo_data_url')) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Please upload a photo or capture one from the webcam.',
+            ], 422);
+        }
+
+        $newPath = null;
+
+        if ($request->hasFile('photo')) {
+            $newPath = $request->file('photo')->store('students/photos', 'public');
+        } elseif ($request->filled('photo_data_url')) {
+            $dataUrl = (string) $request->input('photo_data_url');
+            if (!preg_match('/^data:image\/(png|jpe?g|webp);base64,(.+)$/i', $dataUrl, $matches)) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid webcam image format.',
+                ], 422);
+            }
+
+            $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+            $binary = base64_decode($matches[2], true);
+            if ($binary === false || strlen($binary) > 5 * 1024 * 1024) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Invalid or oversized webcam image (max 5 MB).',
+                ], 422);
+            }
+
+            $filename = 'students/photos/cam_' . $student->id . '_' . time() . '_' . \Illuminate\Support\Str::random(6) . '.' . $ext;
+            Storage::disk('public')->put($filename, $binary);
+            $newPath = $filename;
+        }
+
+        if (!empty($student->photo) && Storage::disk('public')->exists($student->photo)) {
+            Storage::disk('public')->delete($student->photo);
+        }
+
+        $student->photo = $newPath;
+        $student->save();
+
+        return response()->json([
+            'success' => true,
+            'photo' => $student->photo,
+            'photo_url' => asset('storage/' . ltrim($student->photo, '/')),
+        ]);
+    }
+
+    /**
+     * Upload a signed course-completion proof or student document.
+     */
+    public function uploadDocument(Request $request, string $id)
+    {
+        $student = Student::findOrFail($id);
+
+        $validated = $request->validate([
+            'document_name' => 'required|string|max:255',
+            'file' => 'required|file|mimes:pdf,jpg,jpeg,png,webp|max:10240',
+        ]);
+
+        $filePath = $request->file('file')->store('students/documents', 'public');
+
+        $document = StudentDocument::create([
+            'student_id' => $student->id,
+            'document_name' => trim($validated['document_name']),
+            'file_path' => $filePath,
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'document' => $document,
+        ], 201);
+    }
+
+    /**
+     * Delete a student document and remove its file from storage.
+     */
+    public function deleteDocument(string $id, string $docId)
+    {
+        $document = StudentDocument::where('student_id', $id)
+            ->where('id', $docId)
+            ->firstOrFail();
+
+        if (!empty($document->file_path) && Storage::disk('public')->exists($document->file_path)) {
+            Storage::disk('public')->delete($document->file_path);
+        }
+
+        $document->delete();
+
+        return response()->json([
+            'success' => true,
+        ]);
+    }
+
+    /**
      * Safely delete an enrolled student, clean up stored files, unlink lead/enquiry conversions, and log activity.
      */
     public function destroy(Request $request, string $id)

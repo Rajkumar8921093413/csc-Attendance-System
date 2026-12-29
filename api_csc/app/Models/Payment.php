@@ -11,10 +11,13 @@ class Payment extends Model
 
     protected $fillable = [
         'fee_id',
+        'receipt_no',
         'payment_date',
         'amount',
         'payment_mode',
         'reference_no',
+        'manual_bill_no',
+        'bill_notes',
     ];
 
     protected $casts = [

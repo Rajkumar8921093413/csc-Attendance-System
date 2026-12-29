@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowLeft,
@@ -11,21 +11,27 @@ import {
   Trash2,
   Printer,
   RotateCcw,
-  ExternalLink,
+  Download,
+  Eye,
+  X,
   Copy,
   Check,
   Users,
   FileText,
   Sparkles,
+  Camera,
+  Upload,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
 import EmptyState from './EmptyState';
 import ConfirmDialog from './ConfirmDialog';
 import StudentEditModal from './StudentEditModal';
+import StudentPhotoModal from './StudentPhotoModal';
 import PaymentModal from './PaymentModal';
 import IssueBookModal from './pos/IssueBookModal';
 import FeeReceiptPrint from './FeeReceiptPrint';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 import { studentService } from '../services/studentService';
 import { feeService } from '../services/feeService';
 import {
@@ -68,10 +74,22 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   const [photoErrored, setPhotoErrored] = useState(false);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
 
-  // Edit & Delete
+  // Edit, Photo & Delete
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isDeletingStudent, setIsDeletingStudent] = useState(false);
+
+  // Course-completion proof & documents
+  const [docTitle, setDocTitle] = useState('Signed Course Completion Sheet');
+  const [docFile, setDocFile] = useState<File | null>(null);
+  const [uploadingDoc, setUploadingDoc] = useState(false);
+  const docFileInputRef = useRef<HTMLInputElement | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<any | null>(null);
+  const [deleteDocTarget, setDeleteDocTarget] = useState<any | null>(null);
+  const [isDeletingDoc, setIsDeletingDoc] = useState(false);
+
+  useEscapeKey(Boolean(previewDoc), () => setPreviewDoc(null));
 
   // Book issuance & checklist
   const [bookChecklist, setBookChecklist] = useState<StudentBooksResponse | null>(null);
@@ -216,6 +234,43 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
     }
   };
 
+  const handleUploadDocument = async () => {
+    if (!docFile) {
+      triggerToast('Please select a PDF or image file to upload.', 'info');
+      return;
+    }
+    const cleanTitle = docTitle.trim() || docFile.name;
+    try {
+      setUploadingDoc(true);
+      await studentService.uploadStudentDocument(studentId, docFile, cleanTitle);
+      triggerToast(`Uploaded "${cleanTitle}" successfully.`, 'success');
+      setDocFile(null);
+      if (docFileInputRef.current) {
+        docFileInputRef.current.value = '';
+      }
+      await fetchStudentDetails();
+    } catch (err: any) {
+      triggerToast(err?.message || 'Failed to upload document.', 'warning');
+    } finally {
+      setUploadingDoc(false);
+    }
+  };
+
+  const handleConfirmDeleteDocument = async () => {
+    if (!deleteDocTarget) return;
+    try {
+      setIsDeletingDoc(true);
+      await studentService.deleteStudentDocument(studentId, deleteDocTarget.id);
+      triggerToast(`Deleted "${deleteDocTarget.document_name}".`, 'success');
+      setDeleteDocTarget(null);
+      await fetchStudentDetails();
+    } catch (err: any) {
+      triggerToast(err?.message || 'Failed to delete document.', 'warning');
+    } finally {
+      setIsDeletingDoc(false);
+    }
+  };
+
   const handleResendAdmissionWhatsApp = async () => {
     if (!studentData || sendingWa) return;
     setSendingWa(true);
@@ -338,6 +393,191 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   }
 
   const fullName = `${studentData.first_name || ''} ${studentData.last_name || ''}`.trim() || 'Student';
+
+  const renderDocumentsCard = () => {
+    const documentsList: any[] = studentData.documents || [];
+    const quickDocTitles = [
+      'Signed Course Completion Sheet',
+      'Topic Sign-off Form',
+      'Aadhar / ID Proof',
+      'Other',
+    ];
+
+    return (
+      <div className="glass-panel" style={{ padding: '20px', minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <FileText size={16} style={{ color: 'var(--primary)' }} />
+            <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
+              Course Completion Proof &amp; Documents ({documentsList.length})
+            </h3>
+          </div>
+        </div>
+
+        {canEdit && (
+          <div
+            style={{
+              padding: '12px',
+              borderRadius: '11px',
+              background: 'var(--bg-main)',
+              border: '1px solid var(--border-glass)',
+              marginBottom: '14px',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {quickDocTitles.map((preset) => (
+                <button
+                  key={preset}
+                  type="button"
+                  className={`quick-pill${docTitle === preset ? ' active' : ''}`}
+                  onClick={() => setDocTitle(preset === 'Other' ? '' : preset)}
+                >
+                  {preset}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+              <input
+                type="text"
+                className="glass-input"
+                placeholder="Document title (e.g. Signed Course Completion Sheet)"
+                value={docTitle}
+                onChange={(e) => setDocTitle(e.target.value)}
+                style={{ flex: '1 1 200px', height: '36px', fontSize: '12.5px' }}
+              />
+              <input
+                ref={docFileInputRef}
+                type="file"
+                accept=".pdf,image/*"
+                onChange={(e) => setDocFile(e.target.files?.[0] || null)}
+                style={{ display: 'none' }}
+              />
+              <button
+                type="button"
+                className="glass-btn"
+                onClick={() => docFileInputRef.current?.click()}
+              >
+                <Upload size={14} />
+                <span>{docFile ? docFile.name.slice(0, 18) : 'Choose PDF / Image'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={handleUploadDocument}
+                disabled={uploadingDoc || !docFile}
+                style={{ height: '36px', padding: '0 14px', fontSize: '12.5px' }}
+              >
+                {uploadingDoc && <AppLoader variant="button" />}
+                <span>{uploadingDoc ? 'Uploading...' : 'Upload Document'}</span>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {documentsList.length === 0 ? (
+          <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '8px 0' }}>
+            No signed completion sheets or student documents uploaded yet.
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {documentsList.map((doc: any) => {
+              const fileUrl = `${storageBase}/storage/${doc.file_path}`;
+              const isPdf = String(doc.file_path || '').toLowerCase().endsWith('.pdf');
+              const dateStr = doc.created_at
+                ? new Date(doc.created_at).toLocaleDateString('en-IN')
+                : '';
+
+              return (
+                <div
+                  key={doc.id}
+                  style={{
+                    padding: '10px 12px',
+                    borderRadius: '10px',
+                    background: 'var(--bg-main)',
+                    border: '1px solid var(--border-glass)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '10px',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                      <span
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: '5px',
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          background: isPdf ? 'var(--danger-badge-bg)' : 'var(--primary-muted)',
+                          color: isPdf ? 'var(--danger)' : 'var(--primary)',
+                        }}
+                      >
+                        {isPdf ? 'PDF' : 'IMAGE'}
+                      </span>
+                      <span
+                        style={{
+                          fontWeight: 700,
+                          fontSize: '13px',
+                          color: 'var(--text-primary)',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {doc.document_name}
+                      </span>
+                    </div>
+                    {dateStr && (
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        Uploaded {dateStr}
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                    <button
+                      type="button"
+                      className="glass-btn glass-btn-sm"
+                      onClick={() => setPreviewDoc({ ...doc, fileUrl, isPdf })}
+                      title="Preview document"
+                    >
+                      <Eye size={13} /> Preview
+                    </button>
+                    <a
+                      href={fileUrl}
+                      download={doc.document_name}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="glass-btn glass-btn-sm"
+                      title="Download document"
+                    >
+                      <Download size={13} />
+                    </a>
+                    {canEdit && (
+                      <button
+                        type="button"
+                        className="btn-danger glass-btn-sm"
+                        onClick={() => setDeleteDocTarget(doc)}
+                        title="Delete document"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  };
   const initials = `${(studentData.first_name || 'S')[0] || 'S'}${(studentData.last_name || '')[0] || ''}`.toUpperCase();
   const birthdayNow = isBirthdayToday(studentData.dob);
   const bdayPhone = studentData.mobile || studentData.father_mobile || '';
@@ -372,42 +612,65 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0, flex: '1 1 320px' }}>
-          <div
-            style={{
-              width: '76px',
-              height: '76px',
-              borderRadius: '20px',
-              flexShrink: 0,
-              overflow: 'hidden',
-              background: 'linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)',
-              border: '2px solid var(--border-glass)',
-              boxShadow: 'var(--shadow-md)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              color: 'var(--btn-primary-text)',
-              fontSize: '24px',
-              fontWeight: 800,
-              letterSpacing: '-0.02em',
-            }}
-          >
-            {studentData.photo && !photoErrored ? (
-              <a
-                href={`${storageBase}/storage/${studentData.photo}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{ width: '100%', height: '100%', display: 'block' }}
-                title="View full photo"
+          <div style={{ position: 'relative', flexShrink: 0 }}>
+            <div
+              style={{
+                width: '76px',
+                height: '76px',
+                borderRadius: '20px',
+                overflow: 'hidden',
+                background: 'linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%)',
+                border: '2px solid var(--border-glass)',
+                boxShadow: 'var(--shadow-md)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                color: 'var(--btn-primary-text)',
+                fontSize: '24px',
+                fontWeight: 800,
+                letterSpacing: '-0.02em',
+              }}
+            >
+              {studentData.photo && !photoErrored ? (
+                <a
+                  href={`${storageBase}/storage/${studentData.photo}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  style={{ width: '100%', height: '100%', display: 'block' }}
+                  title="View full photo"
+                >
+                  <img
+                    src={`${storageBase}/storage/${studentData.photo}`}
+                    alt={fullName}
+                    onError={() => setPhotoErrored(true)}
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
+                </a>
+              ) : (
+                <span>{initials}</span>
+              )}
+            </div>
+            {canEdit && (
+              <button
+                type="button"
+                className="btn-primary"
+                onClick={() => setIsPhotoModalOpen(true)}
+                title="Capture or upload student photo"
+                aria-label="Update student photo"
+                style={{
+                  position: 'absolute',
+                  right: '-6px',
+                  bottom: '-6px',
+                  width: '28px',
+                  height: '28px',
+                  minHeight: '28px',
+                  padding: 0,
+                  borderRadius: '9999px',
+                  border: '2px solid var(--bg-card)',
+                }}
               >
-                <img
-                  src={`${storageBase}/storage/${studentData.photo}`}
-                  alt={fullName}
-                  onError={() => setPhotoErrored(true)}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                />
-              </a>
-            ) : (
-              <span>{initials}</span>
+                <Camera size={13} />
+              </button>
             )}
           </div>
 
@@ -523,17 +786,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           {canManagePos && (
             <button
               type="button"
-              className={bookAggregates.needsAttention ? 'glass-btn book-alert-blink' : 'glass-btn'}
+              className={bookAggregates.needsAttention ? 'btn-danger book-alert-blink' : 'glass-btn'}
               onClick={() => setIsIssueBookModalOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '7px',
-                background: bookAggregates.needsAttention ? 'var(--danger-badge-bg)' : undefined,
-                color: bookAggregates.needsAttention ? 'var(--danger)' : undefined,
-                borderColor: bookAggregates.needsAttention ? 'var(--danger)' : undefined,
-                fontWeight: 700,
-              }}
             >
               {bookAggregates.needsAttention && <span className="book-alert-dot" />}
               <BookOpen size={14} />
@@ -544,16 +798,9 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           {canEdit && (
             <button
               type="button"
-              className="glass-btn"
+              className="btn-success"
               onClick={handleResendAdmissionWhatsApp}
               disabled={sendingWa}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '7px',
-                color: 'var(--success)',
-                borderColor: 'var(--success-badge-border)',
-              }}
             >
               <App3DIcon name="whatsapp" size={15} />
               <span>
@@ -572,13 +819,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               target="_blank"
               rel="noreferrer"
               className="glass-btn"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--warning)',
-                textDecoration: 'none',
-              }}
+              style={{ color: 'var(--warning)' }}
             >
               <App3DIcon name="whatsapp" size={14} />
               <span>Direct wa.me Wish</span>
@@ -591,7 +832,6 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               className="glass-btn"
               onClick={handleSendBirthdayApi}
               disabled={sendingBdayApi}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Sparkles size={14} />
               <span>{sendingBdayApi ? 'Sending...' : localBdayWished ? 'Re-Wish API' : 'Auto Wish API'}</span>
@@ -601,9 +841,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           {canEdit && (
             <button
               type="button"
-              className="tab-button active"
+              className="btn-primary"
               onClick={() => setIsEditModalOpen(true)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
               <Pencil size={14} />
               <span>Edit Profile</span>
@@ -613,15 +852,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           {canDelete && (
             <button
               type="button"
-              className="glass-btn"
+              className="btn-danger"
               onClick={() => setIsDeleteConfirmOpen(true)}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '6px',
-                color: 'var(--danger)',
-                borderColor: 'var(--danger-badge-border)',
-              }}
             >
               <Trash2 size={14} />
               <span>Delete</span>
@@ -632,7 +864,6 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
             type="button"
             className="glass-btn"
             onClick={onBack}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
           >
             <ArrowLeft size={14} />
             <span>Back</span>
@@ -1080,47 +1311,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               )}
             </div>
 
-            <div className="glass-panel" style={{ padding: '20px', minWidth: 0 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <FileText size={16} style={{ color: 'var(--primary)' }} />
-                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                  Uploaded Documents ({(studentData.documents || []).length})
-                </h3>
-              </div>
-              {(studentData.documents || []).length === 0 ? (
-                <div style={{ fontSize: '13px', color: 'var(--text-muted)', padding: '12px 0' }}>
-                  No documents uploaded yet.
-                </div>
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {(studentData.documents || []).map((doc: any) => (
-                    <a
-                      key={doc.id}
-                      href={`${storageBase}/storage/${doc.file_path}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      style={{
-                        padding: '10px 12px',
-                        borderRadius: '10px',
-                        background: 'var(--bg-main)',
-                        border: '1px solid var(--border-glass)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '10px',
-                        textDecoration: 'none',
-                        color: 'var(--text-primary)',
-                      }}
-                    >
-                      <span style={{ fontWeight: 600, fontSize: '13px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {doc.document_name}
-                      </span>
-                      <ExternalLink size={14} style={{ color: 'var(--primary)', flexShrink: 0 }} />
-                    </a>
-                  ))}
-                </div>
-              )}
-            </div>
+            {renderDocumentsCard()}
           </div>
         </div>
       )}
@@ -1151,9 +1342,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               {canManagePos && (
                 <button
                   type="button"
-                  className={bookAggregates.needsAttention ? 'tab-button active book-alert-blink' : 'tab-button active'}
+                  className={bookAggregates.needsAttention ? 'btn-danger book-alert-blink' : 'btn-primary'}
                   onClick={() => setIsIssueBookModalOpen(true)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   <BookOpen size={14} />
                   <span>Issue Course Books</span>
@@ -1227,9 +1417,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                           {canManagePos && book.issue_id && (
                             <button
                               type="button"
-                              className="glass-btn"
+                              className="glass-btn glass-btn-sm"
                               onClick={() => setReturnBookTarget({ issueId: book.issue_id, name: book.name })}
-                              style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                             >
                               <RotateCcw size={12} /> Return
                             </button>
@@ -1259,9 +1448,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                           {canManagePos && (
                             <button
                               type="button"
-                              className="tab-button active"
+                              className="btn-primary glass-btn-sm"
                               onClick={() => setIsIssueBookModalOpen(true)}
-                              style={{ padding: '5px 11px', fontSize: '12px' }}
                             >
                               Issue Now
                             </button>
@@ -1304,9 +1492,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                           {canManagePos && (
                             <button
                               type="button"
-                              className="glass-btn"
+                              className="glass-btn glass-btn-sm"
                               onClick={() => setReturnBookTarget({ issueId: eb.issue_id, name: eb.name })}
-                              style={{ padding: '5px 10px', fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                             >
                               <RotateCcw size={12} /> Return
                             </button>
@@ -1374,6 +1561,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               </div>
             )}
           </div>
+
+          {renderDocumentsCard()}
         </div>
       )}
 
@@ -1407,9 +1596,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               {canManagePos && (
                 <button
                   type="button"
-                  className="tab-button active"
+                  className="btn-primary"
                   onClick={() => setIsIssueBookModalOpen(true)}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                 >
                   <BookOpen size={14} /> Issue Pending Books
                 </button>
@@ -1457,16 +1645,14 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                         type="button"
                         className="glass-btn"
                         onClick={() => handlePrint(fee, null)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                       >
                         <Printer size={14} /> Print Summary
                       </button>
                       {canCollectFees && pending > 0 && (
                         <button
                           type="button"
-                          className="tab-button active"
+                          className="btn-primary"
                           onClick={() => setCollectingFee(fee)}
-                          style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
                         >
                           <DollarSign size={14} /> Collect Payment
                         </button>
@@ -1531,8 +1717,15 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                         ) : (
                           payments.map((p: any) => (
                             <tr key={p.id}>
-                              <td style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
-                                REC-{String(p.id).padStart(6, '0')}
+                              <td>
+                                <div style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
+                                  {p.receipt_no || `REC-${String(p.id).padStart(6, '0')}`}
+                                </div>
+                                {p.manual_bill_no && (
+                                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                    HO Bill: {p.manual_bill_no}
+                                  </div>
+                                )}
                               </td>
                               <td>{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-IN') : '—'}</td>
                               <td>{p.payment_mode || 'Cash'}</td>
@@ -1544,19 +1737,17 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                                 <div style={{ display: 'inline-flex', gap: '6px' }}>
                                   <button
                                     type="button"
-                                    className="glass-btn"
+                                    className="glass-btn glass-btn-sm"
                                     onClick={() => handlePrint(fee, p)}
-                                    style={{ padding: '4px 9px', fontSize: '12px' }}
-                                    title="Print Receipt"
+                                    title="Print Tax Invoice / Receipt"
                                   >
                                     <Printer size={13} />
                                   </button>
                                   {canCollectFees && (
                                     <button
                                       type="button"
-                                      className="glass-btn"
+                                      className="glass-btn glass-btn-sm"
                                       onClick={() => setEditingPayment({ fee, payment: p })}
-                                      style={{ padding: '4px 9px', fontSize: '12px' }}
                                       title="Edit Payment"
                                     >
                                       <Pencil size={13} />
@@ -1565,9 +1756,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                                   {canDelete && (
                                     <button
                                       type="button"
-                                      className="glass-btn"
+                                      className="btn-danger glass-btn-sm"
                                       onClick={() => setDeletePaymentTarget(p)}
-                                      style={{ padding: '4px 9px', fontSize: '12px', color: 'var(--danger)' }}
                                       title="Delete Payment"
                                     >
                                       <Trash2 size={13} />
@@ -1764,6 +1954,99 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
           if (!isReturningBook) setReturnBookTarget(null);
         }}
       />
+
+      <StudentPhotoModal
+        isOpen={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+        studentId={studentData.id}
+        studentName={fullName}
+        onPhotoUpdated={() => {
+          fetchStudentDetails();
+        }}
+        triggerToast={triggerToast}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteDocTarget)}
+        title="Delete Student Document?"
+        message={
+          deleteDocTarget
+            ? `Remove "${deleteDocTarget.document_name}" permanently from this student's profile?`
+            : ''
+        }
+        confirmLabel="Yes, Delete"
+        variant="danger"
+        isLoading={isDeletingDoc}
+        onConfirm={handleConfirmDeleteDocument}
+        onCancel={() => {
+          if (!isDeletingDoc) setDeleteDocTarget(null);
+        }}
+      />
+
+      {previewDoc &&
+        createPortal(
+          <div
+            className="modal-overlay"
+            role="dialog"
+            aria-modal="true"
+            onClick={() => setPreviewDoc(null)}
+            style={{ zIndex: 3600, backgroundColor: 'var(--bg-modal-overlay)' }}
+          >
+            <div
+              className="glass-panel modern-modal-shell"
+              onClick={(e) => e.stopPropagation()}
+              style={{ width: '820px', maxWidth: '95vw' }}
+            >
+              <div className="modern-modal-header">
+                <div className="modern-modal-title-group">
+                  <div className="modern-modal-icon">
+                    <FileText size={18} />
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {previewDoc.document_name}
+                    </h2>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <a
+                    href={previewDoc.fileUrl}
+                    download={previewDoc.document_name}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="glass-btn glass-btn-sm"
+                  >
+                    <Download size={13} /> Download
+                  </a>
+                  <button
+                    type="button"
+                    className="icon-button"
+                    onClick={() => setPreviewDoc(null)}
+                    aria-label="Close document preview"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+              </div>
+              <div className="modern-modal-body" style={{ padding: '14px', textAlign: 'center', background: 'var(--bg-main)' }}>
+                {previewDoc.isPdf ? (
+                  <iframe
+                    src={previewDoc.fileUrl}
+                    title={previewDoc.document_name}
+                    style={{ width: '100%', height: '65vh', border: 'none', borderRadius: '10px' }}
+                  />
+                ) : (
+                  <img
+                    src={previewDoc.fileUrl}
+                    alt={previewDoc.document_name}
+                    style={{ maxWidth: '100%', maxHeight: '65vh', borderRadius: '10px', objectFit: 'contain' }}
+                  />
+                )}
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
 
       {/* Print Portal */}
       {printData &&

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, Camera } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import StudentPhotoModal from './StudentPhotoModal';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
 import { studentService } from '../services/studentService';
 import { offerService } from '../services/offerService';
@@ -285,6 +286,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [documentFiles, setDocumentFiles] = useState<{ file: File; name: string }[]>([]);
 
   useEffect(() => {
@@ -643,12 +645,18 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                         <Upload size={15} /> {photoFile ? 'Change Photo' : 'Upload Photo'}
                         <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
                       </label>
+                      <button
+                        type="button"
+                        className="glass-btn"
+                        onClick={() => setIsPhotoModalOpen(true)}
+                      >
+                        <Camera size={15} /> Capture via Webcam
+                      </button>
                       {photoFile && (
                         <button
                           type="button"
-                          className="glass-btn"
+                          className="btn-danger"
                           onClick={() => setPhotoFile(null)}
-                          style={{ color: 'var(--danger)', borderColor: 'var(--danger-badge-border)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
                         >
                           <Trash2 size={14} /> Remove
                         </button>
@@ -1238,6 +1246,13 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
         </div>
       </form>
+
+      <StudentPhotoModal
+        isOpen={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+        onSelectFile={(file) => setPhotoFile(file)}
+        triggerToast={(msg, type) => triggerToast?.(msg, type === 'warning' ? 'info' : type)}
+      />
 
       <OfferModal 
         show={isOfferModalOpen}

@@ -45,7 +45,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   posSubTab = 'catalog',
   posLowStockOnly = false,
   onSelectPosSection,
-  lowStockCount = 0,
+  lowStockCount: _lowStockCount = 0,
   currentUser,
   onLogout,
   isOpen,
@@ -88,7 +88,6 @@ const Sidebar: React.FC<SidebarProps> = ({
     subTab: PosSubTab;
     lowStockOnly: boolean;
     icon: Icon3DName;
-    badge?: number;
   }> = [
     { key: 'catalog', label: 'Stock Catalog', subTab: 'catalog', lowStockOnly: false, icon: 'layers' },
     {
@@ -97,7 +96,6 @@ const Sidebar: React.FC<SidebarProps> = ({
       subTab: 'catalog',
       lowStockOnly: true,
       icon: 'error',
-      badge: lowStockCount > 0 ? lowStockCount : undefined,
     },
     { key: 'purchase', label: 'Quick Purchase', subTab: 'purchase', lowStockOnly: false, icon: 'upload' },
     { key: 'book_issues', label: 'Student Book Issues', subTab: 'book_issues', lowStockOnly: false, icon: 'books' },
@@ -676,8 +674,8 @@ const Sidebar: React.FC<SidebarProps> = ({
               ref={posTriggerRef}
               className={`menu-item sidebar-dropdown-trigger ${activeTab === 'pos' && !(isOpen && isPosMenuOpen) ? 'active' : ''}`}
               onClick={(e) => toggleGroup(e, 'pos', setIsPosMenuOpen, 280)}
-              onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount, 'pos')}
-              onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', lowStockCount, 'pos')}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'POS & Inventory', undefined, 'pos')}
+              onFocus={(e) => showFloatingTooltip(e, 'POS & Inventory', undefined, 'pos')}
               onMouseLeave={hideFloatingTooltip}
               onBlur={hideFloatingTooltip}
               tabIndex={0}
@@ -693,14 +691,7 @@ const Sidebar: React.FC<SidebarProps> = ({
                 <App3DIcon name="layers" size={22} className="menu-item-icon" />
                 <span>POS &amp; Inventory</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                {lowStockCount > 0 && !(isOpen && isPosMenuOpen) && (
-                  <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                    {lowStockCount}
-                  </span>
-                )}
-                {isOpen && <ChevronDown size={16} className="sidebar-dropdown-chevron" />}
-              </div>
+              {isOpen && <ChevronDown size={16} className="sidebar-dropdown-chevron" />}
             </div>
 
             {isOpen && isPosMenuOpen && (
@@ -722,11 +713,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                       <App3DIcon name={subItem.icon} size={18} className="menu-item-icon" />
                       <span>{subItem.label}</span>
                     </div>
-                    {subItem.badge !== undefined && (
-                      <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                        {subItem.badge}
-                      </span>
-                    )}
                   </div>
                 ))}
               </div>
@@ -1007,17 +993,9 @@ const Sidebar: React.FC<SidebarProps> = ({
                     type="button"
                     className={`sidebar-floating-submenu-item ${isPosSubItemActive(subItem) ? 'active' : ''}`}
                     onClick={() => handleSelectPosItem(subItem.subTab, subItem.lowStockOnly)}
-                    style={{ justifyContent: 'space-between' }}
                   >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                      <App3DIcon name={subItem.icon} size={18} />
-                      <span>{subItem.label}</span>
-                    </span>
-                    {subItem.badge !== undefined && (
-                      <span className="menu-badge" style={{ backgroundColor: 'var(--danger)', color: '#ffffff' }}>
-                        {subItem.badge}
-                      </span>
-                    )}
+                    <App3DIcon name={subItem.icon} size={18} />
+                    <span>{subItem.label}</span>
                   </button>
                 ))}
               </>

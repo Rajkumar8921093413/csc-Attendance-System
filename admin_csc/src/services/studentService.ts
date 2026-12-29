@@ -178,5 +178,68 @@ export const studentService = {
       throw await handleApiError(response, 'Failed to delete student.');
     }
     return await response.json();
+  },
+
+  /**
+   * Update student profile photo via image File or live webcam data URL.
+   */
+  async updateStudentPhoto(
+    id: string | number,
+    options: { file?: File; dataUrl?: string }
+  ): Promise<{ success: boolean; photo: string; photo_url: string }> {
+    const payload = new FormData();
+    if (options.file) {
+      payload.append('photo', options.file);
+    }
+    if (options.dataUrl) {
+      payload.append('photo_data_url', options.dataUrl);
+    }
+
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}/photo`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: payload,
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to update student photo.');
+    }
+    return await response.json();
+  },
+
+  /**
+   * Upload a signed course completion sheet or student document.
+   */
+  async uploadStudentDocument(
+    id: string | number,
+    file: File,
+    documentName: string
+  ): Promise<{ success: boolean; document: any }> {
+    const payload = new FormData();
+    payload.append('file', file);
+    payload.append('document_name', documentName);
+
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}/documents`, {
+      method: 'POST',
+      headers: { Accept: 'application/json' },
+      body: payload,
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to upload document.');
+    }
+    return await response.json();
+  },
+
+  /**
+   * Delete a student document.
+   */
+  async deleteStudentDocument(id: string | number, docId: number | string): Promise<{ success: boolean }> {
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}/documents/${docId}`, {
+      method: 'DELETE',
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to delete document.');
+    }
+    return await response.json();
   }
 };

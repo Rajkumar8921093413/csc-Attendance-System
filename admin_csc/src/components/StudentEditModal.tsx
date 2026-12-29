@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Save, Plus, Trash2, User, DollarSign } from 'lucide-react';
+import { X, Save, Plus, Trash2, User, DollarSign, Camera } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import { packageService } from '../services/packageService';
 import { batchService } from '../services/batchService';
@@ -8,6 +8,7 @@ import type { Offer } from '../types';
 import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
 import PackageModal from './PackageModal';
+import StudentPhotoModal from './StudentPhotoModal';
 import AppLoader from './AppLoader';
 import App3DIcon from './App3DIcon';
 import { useEscapeKey } from '../hooks/useEscapeKey';
@@ -77,6 +78,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   const [batches, setBatches] = useState<any[]>([]);
   const [isOfferModalOpen, setIsOfferModalOpen] = useState(false);
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
+  const [isPhotoModalOpen, setIsPhotoModalOpen] = useState(false);
   const [packageSearchTerm, setPackageSearchTerm] = useState('');
 
   useEffect(() => {
@@ -364,14 +366,21 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
                 <div style={{ flex: 1 }}>
                   <h5 style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', marginBottom: '4px' }}>Profile Photo</h5>
                   <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>Upload a new photo, or delete the existing one.</p>
-                  <div style={{ display: 'flex', gap: '12px' }}>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
                     <div style={{ position: 'relative' }}>
                       <input type="file" accept="image/*" onChange={(e) => { if (e.target.files && e.target.files[0]) { setPhotoFile(e.target.files[0]); setDeletePhoto(true); } }} style={{ position: 'absolute', width: '100%', height: '100%', opacity: 0, cursor: 'pointer' }} />
-                      <button type="button" className="tab-button active" style={{ padding: '6px 12px', fontSize: '12px' }}>Choose Photo</button>
+                      <button type="button" className="glass-btn glass-btn-sm">Choose Photo</button>
                     </div>
+                    <button
+                      type="button"
+                      className="glass-btn glass-btn-sm"
+                      onClick={() => setIsPhotoModalOpen(true)}
+                    >
+                      <Camera size={14} /> Capture via Webcam
+                    </button>
                     {(!deletePhoto && studentData.photo) || photoFile ? (
-                      <button type="button" onClick={() => { setDeletePhoto(true); setPhotoFile(null); }} className="btn-secondary" style={{ padding: '6px 12px', fontSize: '12px', color: '#ef4444' }}>
-                        <Trash2 size={14} style={{ marginRight: '4px' }} /> Remove
+                      <button type="button" onClick={() => { setDeletePhoto(true); setPhotoFile(null); }} className="btn-danger glass-btn-sm">
+                        <Trash2 size={14} /> Remove
                       </button>
                     ) : null}
                   </div>
@@ -814,7 +823,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               <button type="button" onClick={onClose} className="glass-btn" disabled={isSubmitting}>
                 Cancel
               </button>
-              <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
+              <button type="submit" className="btn-primary" disabled={isSubmitting}>
                 {isSubmitting ? (
                   <AppLoader variant="button" />
                 ) : <Save size={16} />}
@@ -825,6 +834,17 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
         </form>
 
       </div>
+
+      <StudentPhotoModal
+        isOpen={isPhotoModalOpen}
+        onClose={() => setIsPhotoModalOpen(false)}
+        studentName={`${formData.first_name} ${formData.last_name}`.trim()}
+        onSelectFile={(file) => {
+          setPhotoFile(file);
+          setDeletePhoto(true);
+        }}
+        triggerToast={(msg, type) => triggerToast(msg, type === 'warning' ? 'info' : type)}
+      />
 
       <OfferModal 
         show={isOfferModalOpen}

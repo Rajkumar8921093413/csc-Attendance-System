@@ -32,6 +32,9 @@ export const feeService = {
     payment_date: string;
     payment_mode: string;
     reference_no?: string;
+    receipt_no?: string;
+    manual_bill_no?: string;
+    bill_notes?: string;
     issue_book_item_id?: number | null;
     issue_book_item_ids?: number[];
     issue_book_remarks?: string;
@@ -48,7 +51,18 @@ export const feeService = {
     return await response.json();
   },
 
-  async updatePayment(paymentId: number | string, payload: { amount: number, payment_date: string, payment_mode: string, reference_no?: string }) {
+  async updatePayment(
+    paymentId: number | string,
+    payload: {
+      amount: number;
+      payment_date: string;
+      payment_mode: string;
+      reference_no?: string;
+      receipt_no?: string;
+      manual_bill_no?: string;
+      bill_notes?: string;
+    }
+  ) {
     const response = await apiFetch(`${API_BASE_URL}/payments/${paymentId}`, {
       method: 'PUT',
       headers: {
@@ -57,7 +71,7 @@ export const feeService = {
       },
       body: JSON.stringify(payload)
     });
-    if (!response.ok) throw new Error('Failed to update payment');
+    if (!response.ok) throw await handleApiError(response, 'Failed to update payment');
     return await response.json();
   },
 
