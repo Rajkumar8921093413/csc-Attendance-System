@@ -1,19 +1,34 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Save, Zap, Check } from 'lucide-react';
+import { X, Save, Zap, Check, Sparkles } from 'lucide-react';
 import App3DIcon from '../App3DIcon';
 import AppLoader from '../AppLoader';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useFormHotkeys } from '../../hooks/useFormHotkeys';
+import { courseService } from '../../services/courseService';
+import { packageService } from '../../services/packageService';
 import { POS_CATEGORIES, createPosItem, updatePosItem, type PosItem } from '../../services/posService';
 import type { PackageItem, CourseItem } from '../../types';
+
+interface LoadedCourseOption {
+  id: string;
+  name: string;
+  packages?: Array<{ id: number; package_name: string }>;
+}
+
+interface LoadedPackageOption {
+  id: string;
+  package_name: string;
+  name: string;
+  courses?: Array<{ id: number; course_name?: string; name?: string }>;
+}
 
 interface PosItemModalProps {
   isOpen: boolean;
   onClose: () => void;
   editingItem?: PosItem | null;
-  packages: PackageItem[];
-  courses: CourseItem[];
+  packages?: PackageItem[];
+  courses?: CourseItem[];
   onSaved: (item: PosItem, addAnother: boolean) => void;
   triggerToast: (message: string, type?: 'success' | 'info' | 'warning') => void;
 }
@@ -22,15 +37,26 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
   isOpen,
   onClose,
   editingItem,
-  packages,
-  courses,
+  packages = [],
+  courses = [],
   onSaved,
   triggerToast,
 }) => {
   const [name, setName] = useState('');
   const [category, setCategory] = useState<string>('Course Book');
+
+  // Complete unpaginated catalog options
+  const [allCourses, setAllCourses] = useState<LoadedCourseOption[]>([]);
+  const [allPackages, setAllPackages] = useState<LoadedPackageOption[]>([]);
+  const [loadingMappings, setLoadingMappings] = useState(false);
+
+  // Course <-> Package smart auto-link state
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [selectedPackageIds, setSelectedPackageIds] = useState<number[]>([]);
+  const [manualAddedPackageIds, setManualAddedPackageIds] = useState<number[]>([]);
+  const [manualExcludedPackageIds, setManualExcludedPackageIds] = useState<number[]>([]);
+  const [packageFilterMode, setPackageFilterMode] = useState<'matched' | 'all'>('all');
+
   const [courseSearch, setCourseSearch] = useState('');
   const [packageSearch, setPackageSearch] = useState('');
   const [unit, setUnit] = useState('pcs');
@@ -56,29 +82,65 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
     enabled: !isSaving,
   });
 
+  // Compute all package IDs matched by any given array of course IDs via package_courses
+  const computeMatchedPackageIds = useCallback(
+    (
+      courseIds: number[],
+      pkgList: LoadedPackageOption[],
+      courseList: LoadedCourseOption[]
+    ): Set<number> => {
+      const courseSet = new Set(courseIds);
+      const matched = new Set<number>();
+      if (courseSet.size === 0) return matched;
+
+      for (const pkg of pkgList) {
+        if (pkg.courses?.some((c) => courseSet.has(Number(c.id)))) {
+          matched.add(Number(pkg.id));
+        }
+      }
+      for (const crs of courseList) {
+        if (courseSet.has(Number(crs.id))) {
+          for (const p of crs.packages || []) {
+            matched.add(Number(p.id));
+          }
+        }
+      }
+      return matched;
+    },
+    []
+  );
+
   useEffect(() => {
     if (!isOpen) return;
+
+    const controller = new AbortController();
+    let active = true;
+
     setCourseSearch('');
     setPackageSearch('');
+
+    const initCourseIds = editingItem
+      ? Array.isArray(editingItem.courses) && editingItem.courses.length > 0
+        ? editingItem.courses.map((c) => Number(c.id))
+        : editingItem.course_id
+        ? [Number(editingItem.course_id)]
+        : []
+      : [];
+
+    const initPackageIds = editingItem
+      ? Array.isArray(editingItem.packages) && editingItem.packages.length > 0
+        ? editingItem.packages.map((p) => Number(p.id))
+        : editingItem.package_id
+        ? [Number(editingItem.package_id)]
+        : []
+      : [];
+
     if (editingItem) {
       setName(editingItem.name || '');
       setCategory(editingItem.category || 'Course Book');
-
-      const cIds =
-        Array.isArray(editingItem.courses) && editingItem.courses.length > 0
-          ? editingItem.courses.map((c) => Number(c.id))
-          : editingItem.course_id
-          ? [Number(editingItem.course_id)]
-          : [];
-      const pIds =
-        Array.isArray(editingItem.packages) && editingItem.packages.length > 0
-          ? editingItem.packages.map((p) => Number(p.id))
-          : editingItem.package_id
-          ? [Number(editingItem.package_id)]
-          : [];
-
-      setSelectedCourseIds(cIds);
-      setSelectedPackageIds(pIds);
+      setSelectedCourseIds(initCourseIds);
+      setSelectedPackageIds(initPackageIds);
+      setPackageFilterMode(initCourseIds.length > 0 ? 'matched' : 'all');
       setUnit(editingItem.unit || 'pcs');
       setDefaultUnitCost(String(editingItem.default_unit_cost ?? 0));
       setCurrentStock(String(editingItem.current_stock ?? 0));
@@ -91,6 +153,9 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
       setCategory('Course Book');
       setSelectedCourseIds([]);
       setSelectedPackageIds([]);
+      setManualAddedPackageIds([]);
+      setManualExcludedPackageIds([]);
+      setPackageFilterMode('all');
       setUnit('pcs');
       setDefaultUnitCost('0');
       setCurrentStock('0');
@@ -99,27 +164,153 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
       setStatus('Active');
       setNotes('');
     }
+
+    // Seed with props immediately so UI is responsive, then hydrate 100% unpaginated lists from API
+    const fallbackCourses: LoadedCourseOption[] = courses.map((c) => ({
+      id: String(c.id),
+      name: c.name,
+      packages: [],
+    }));
+    const fallbackPackages: LoadedPackageOption[] = packages.map((p) => ({
+      id: String(p.id),
+      package_name: p.package_name,
+      name: p.package_name,
+      courses: p.courses?.map((c) => ({ id: Number(c.id), course_name: c.name })) || [],
+    }));
+    setAllCourses(fallbackCourses);
+    setAllPackages(fallbackPackages);
+
+    setLoadingMappings(true);
+    Promise.all([
+      courseService.getCoursesList('', controller.signal),
+      packageService.getPackagesList('', controller.signal),
+    ])
+      .then(([fullCourses, fullPackages]) => {
+        if (!active) return;
+        const normalizedCourses: LoadedCourseOption[] = fullCourses.map((c) => ({
+          id: String(c.id),
+          name: c.name,
+          packages: c.packages || [],
+        }));
+        const normalizedPackages: LoadedPackageOption[] = fullPackages.map((p) => ({
+          id: String(p.id),
+          package_name: p.package_name || p.name,
+          name: p.name || p.package_name,
+          courses: p.courses || [],
+        }));
+
+        setAllCourses(normalizedCourses);
+        setAllPackages(normalizedPackages);
+
+        // Separate saved packages into course-matched vs manual pins/exclusions
+        const matchedInit = computeMatchedPackageIds(initCourseIds, normalizedPackages, normalizedCourses);
+        setManualAddedPackageIds(initPackageIds.filter((id) => !matchedInit.has(id)));
+        setManualExcludedPackageIds(
+          Array.from(matchedInit).filter((id) => !initPackageIds.includes(id))
+        );
+      })
+      .catch((err: any) => {
+        if (active && err?.name !== 'AbortError') {
+          triggerToast('Loaded partial course/package cache; full list unavailable.', 'info');
+        }
+      })
+      .finally(() => {
+        if (active) setLoadingMappings(false);
+      });
+
     const timer = window.setTimeout(() => nameRef.current?.focus(), 40);
-    return () => window.clearTimeout(timer);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, editingItem]);
+
+  const matchedPackageIds = useMemo(
+    () => computeMatchedPackageIds(selectedCourseIds, allPackages, allCourses),
+    [selectedCourseIds, allPackages, allCourses, computeMatchedPackageIds]
+  );
+
+  const toggleCourseId = (courseId: number) => {
+    const isSelected = selectedCourseIds.includes(courseId);
+    const nextCourseIds = isSelected
+      ? selectedCourseIds.filter((id) => id !== courseId)
+      : [...selectedCourseIds, courseId];
+
+    const nextMatched = computeMatchedPackageIds(nextCourseIds, allPackages, allCourses);
+    const excludedSet = new Set(manualExcludedPackageIds);
+    const nextSelectedPackages = Array.from(
+      new Set([
+        ...Array.from(nextMatched).filter((id) => !excludedSet.has(id)),
+        ...manualAddedPackageIds,
+      ])
+    );
+
+    setSelectedCourseIds(nextCourseIds);
+    setSelectedPackageIds(nextSelectedPackages);
+
+    if (nextCourseIds.length > 0 && !isSelected) {
+      setPackageFilterMode('matched');
+    } else if (nextCourseIds.length === 0) {
+      setPackageFilterMode('all');
+    }
+  };
+
+  const togglePackageId = (pkgId: number) => {
+    const isChecked = selectedPackageIds.includes(pkgId);
+    const isMatched = matchedPackageIds.has(pkgId);
+
+    if (isChecked) {
+      setSelectedPackageIds((prev) => prev.filter((id) => id !== pkgId));
+      setManualAddedPackageIds((prev) => prev.filter((id) => id !== pkgId));
+      if (isMatched) {
+        setManualExcludedPackageIds((prev) => (prev.includes(pkgId) ? prev : [...prev, pkgId]));
+      }
+    } else {
+      setSelectedPackageIds((prev) => (prev.includes(pkgId) ? prev : [...prev, pkgId]));
+      setManualExcludedPackageIds((prev) => prev.filter((id) => id !== pkgId));
+      if (!isMatched) {
+        setManualAddedPackageIds((prev) => (prev.includes(pkgId) ? prev : [...prev, pkgId]));
+      }
+    }
+  };
 
   const filteredCourses = useMemo(() => {
     const q = courseSearch.trim().toLowerCase();
-    return courses.filter((c) => !q || (c.name || '').toLowerCase().includes(q));
-  }, [courses, courseSearch]);
+    return allCourses.filter((c) => !q || (c.name || '').toLowerCase().includes(q));
+  }, [allCourses, courseSearch]);
 
-  const filteredPackages = useMemo(() => {
+  const sortedAndFilteredPackages = useMemo(() => {
     const q = packageSearch.trim().toLowerCase();
-    return packages.filter((p) => !q || (p.package_name || '').toLowerCase().includes(q));
-  }, [packages, packageSearch]);
+    const list = allPackages.filter((p) => {
+      const matchesQuery = !q || (p.package_name || '').toLowerCase().includes(q);
+      if (!matchesQuery) return false;
+      if (packageFilterMode === 'matched' && selectedCourseIds.length > 0) {
+        return matchedPackageIds.has(Number(p.id)) || selectedPackageIds.includes(Number(p.id));
+      }
+      return true;
+    });
 
-  const toggleCourseId = (id: number) => {
-    setSelectedCourseIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+    // Always prioritize matched packages first, then manually checked packages, then alphabetical
+    return [...list].sort((a, b) => {
+      const aMatched = matchedPackageIds.has(Number(a.id)) ? 0 : 1;
+      const bMatched = matchedPackageIds.has(Number(b.id)) ? 0 : 1;
+      if (aMatched !== bMatched) return aMatched - bMatched;
+      const aSel = selectedPackageIds.includes(Number(a.id)) ? 0 : 1;
+      const bSel = selectedPackageIds.includes(Number(b.id)) ? 0 : 1;
+      if (aSel !== bSel) return aSel - bSel;
+      return (a.package_name || '').localeCompare(b.package_name || '');
+    });
+  }, [allPackages, packageSearch, packageFilterMode, selectedCourseIds.length, matchedPackageIds, selectedPackageIds]);
 
-  const togglePackageId = (id: number) => {
-    setSelectedPackageIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  const matchedPackageNames = useMemo(
+    () =>
+      allPackages
+        .filter((p) => matchedPackageIds.has(Number(p.id)))
+        .map((p) => p.package_name),
+    [allPackages, matchedPackageIds]
+  );
 
   if (!isOpen) return null;
 
@@ -160,6 +351,9 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
         setName('');
         setSelectedCourseIds([]);
         setSelectedPackageIds([]);
+        setManualAddedPackageIds([]);
+        setManualExcludedPackageIds([]);
+        setPackageFilterMode('all');
         setCurrentStock('0');
         setNotes('');
         window.setTimeout(() => nameRef.current?.focus(), 40);
@@ -188,7 +382,7 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
         padding: '16px',
       }}
     >
-      <div className="modern-modal-shell" style={{ maxWidth: '720px', width: '100%' }}>
+      <div className="modern-modal-shell" style={{ maxWidth: '780px', width: '100%' }}>
         <div className="modern-modal-header">
           <div className="modern-modal-title-group">
             <div className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
@@ -199,7 +393,7 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                 {editingItem ? `Edit Item (${editingItem.item_code})` : 'New POS Inventory Item'}
               </h2>
               <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-                Share one physical stock count across multiple courses and packages.
+                Select courses to auto-link all matching packages via a single shared stock pool.
               </p>
             </div>
           </div>
@@ -234,7 +428,7 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
               </div>
             </div>
 
-            {/* Multi-Select Courses & Packages */}
+            {/* Smart Course -> Auto-Matched Packages Picker */}
             <div
               style={{
                 padding: '12px 14px',
@@ -243,15 +437,52 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                 border: '1px solid var(--border-glass)',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: '12px',
+                gap: '10px',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '6px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                  Multi-Package &amp; Course Mapping {category === 'Course Book' ? '(Auto Book Checklist)' : '(Optional)'}
+                  1. Linked Courses &rarr; 2. Auto-Matched Packages {category === 'Course Book' ? '(Auto Book Checklist)' : '(Optional)'}
                 </span>
-                <span style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--primary)' }}>
-                  Mapped to {selectedCourseIds.length} course(s) &amp; {selectedPackageIds.length} package(s) — single stock shared
+                {loadingMappings && <AppLoader variant="inline" label="Loading all courses & packages..." />}
+              </div>
+
+              {/* Crisp Summary Strip */}
+              <div
+                style={{
+                  padding: '8px 11px',
+                  borderRadius: '8px',
+                  background: selectedCourseIds.length > 0 || selectedPackageIds.length > 0 ? 'var(--primary-muted)' : 'var(--bg-card)',
+                  border: `1px solid ${selectedCourseIds.length > 0 || selectedPackageIds.length > 0 ? 'var(--primary)' : 'var(--border-glass)'}`,
+                  fontSize: '11.5px',
+                  color: 'var(--text-primary)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '7px',
+                  lineHeight: 1.4,
+                }}
+              >
+                <Sparkles size={14} color="var(--primary)" style={{ flexShrink: 0 }} />
+                <span>
+                  {selectedCourseIds.length > 0 ? (
+                    <>
+                      Linked to <strong>{selectedCourseIds.length} Course{selectedCourseIds.length === 1 ? '' : 's'}</strong> &rarr; Auto-matched{' '}
+                      <strong>{matchedPackageIds.size} Package{matchedPackageIds.size === 1 ? '' : 's'}</strong>
+                      {matchedPackageNames.length > 0
+                        ? ` (${matchedPackageNames.slice(0, 3).join(', ')}${matchedPackageNames.length > 3 ? ` +${matchedPackageNames.length - 3} more` : ''})`
+                        : ''}
+                      {selectedPackageIds.length > matchedPackageIds.size
+                        ? ` • Total selected: ${selectedPackageIds.length} package(s).`
+                        : '.'}{' '}
+                      Single shared stock pool will deduct when issued to students in any of these packages.
+                    </>
+                  ) : selectedPackageIds.length > 0 ? (
+                    <>
+                      Manually linked to <strong>{selectedPackageIds.length} Package(s)</strong>. Single shared stock pool will deduct across all selected packages.
+                    </>
+                  ) : (
+                    <>Select one or more courses to automatically match &amp; check all packages containing them.</>
+                  )}
                 </span>
               </div>
 
@@ -260,15 +491,19 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <label className="form-label" style={{ marginBottom: 0, fontSize: '11.5px' }}>
-                      Linked Courses ({selectedCourseIds.length})
+                      Courses ({selectedCourseIds.length} / {allCourses.length})
                     </label>
                     {selectedCourseIds.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setSelectedCourseIds([])}
+                        onClick={() => {
+                          setSelectedCourseIds([]);
+                          setSelectedPackageIds(manualAddedPackageIds);
+                          setPackageFilterMode('all');
+                        }}
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '11px', cursor: 'pointer', padding: 0 }}
                       >
-                        Clear
+                        Clear courses
                       </button>
                     )}
                   </div>
@@ -276,14 +511,14 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                     type="text"
                     className="glass-input"
                     style={{ height: '32px', fontSize: '12px' }}
-                    placeholder="Filter courses (e.g. Python, Java)..."
+                    placeholder={`Search all ${allCourses.length} courses (e.g. Python, Java)...`}
                     value={courseSearch}
                     onChange={(e) => setCourseSearch(e.target.value)}
                   />
                   <div
                     className="custom-scrollbar"
                     style={{
-                      maxHeight: '120px',
+                      maxHeight: '145px',
                       overflowY: 'auto',
                       border: '1px solid var(--border-glass)',
                       borderRadius: '8px',
@@ -292,10 +527,13 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                       display: 'flex',
                       flexWrap: 'wrap',
                       gap: '5px',
+                      alignContent: 'flex-start',
                     }}
                   >
                     {filteredCourses.length === 0 ? (
-                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>No matching courses</span>
+                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>
+                        {loadingMappings ? 'Loading courses...' : 'No matching courses'}
+                      </span>
                     ) : (
                       filteredCourses.map((c) => {
                         const cid = Number(c.id);
@@ -328,19 +566,40 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                   </div>
                 </div>
 
-                {/* Linked Packages Picker */}
+                {/* Linked Packages Picker with Matched vs All Toggle */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <label className="form-label" style={{ marginBottom: 0, fontSize: '11.5px' }}>
-                      Linked Packages ({selectedPackageIds.length})
-                    </label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '4px' }}>
+                    <div style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
+                      {selectedCourseIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setPackageFilterMode('matched')}
+                          className={`quick-pill ${packageFilterMode === 'matched' ? 'active' : ''}`}
+                          style={{ padding: '2px 7px', fontSize: '10.5px' }}
+                        >
+                          Matched ({matchedPackageIds.size})
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setPackageFilterMode('all')}
+                        className={`quick-pill ${packageFilterMode === 'all' || selectedCourseIds.length === 0 ? 'active' : ''}`}
+                        style={{ padding: '2px 7px', fontSize: '10.5px' }}
+                      >
+                        All Packages ({allPackages.length})
+                      </button>
+                    </div>
                     {selectedPackageIds.length > 0 && (
                       <button
                         type="button"
-                        onClick={() => setSelectedPackageIds([])}
+                        onClick={() => {
+                          setSelectedPackageIds([]);
+                          setManualAddedPackageIds([]);
+                          setManualExcludedPackageIds(Array.from(matchedPackageIds));
+                        }}
                         style={{ background: 'transparent', border: 'none', color: 'var(--text-muted)', fontSize: '11px', cursor: 'pointer', padding: 0 }}
                       >
-                        Clear
+                        Clear ({selectedPackageIds.length})
                       </button>
                     )}
                   </div>
@@ -348,14 +607,14 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                     type="text"
                     className="glass-input"
                     style={{ height: '32px', fontSize: '12px' }}
-                    placeholder="Filter packages (e.g. HDFT, DCA)..."
+                    placeholder={`Search ${packageFilterMode === 'matched' && selectedCourseIds.length > 0 ? 'matched' : `all ${allPackages.length}`} packages...`}
                     value={packageSearch}
                     onChange={(e) => setPackageSearch(e.target.value)}
                   />
                   <div
                     className="custom-scrollbar"
                     style={{
-                      maxHeight: '120px',
+                      maxHeight: '145px',
                       overflowY: 'auto',
                       border: '1px solid var(--border-glass)',
                       borderRadius: '8px',
@@ -364,14 +623,22 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                       display: 'flex',
                       flexWrap: 'wrap',
                       gap: '5px',
+                      alignContent: 'flex-start',
                     }}
                   >
-                    {filteredPackages.length === 0 ? (
-                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>No matching packages</span>
+                    {sortedAndFilteredPackages.length === 0 ? (
+                      <span style={{ fontSize: '11.5px', color: 'var(--text-muted)', padding: '4px' }}>
+                        {loadingMappings
+                          ? 'Loading packages...'
+                          : packageFilterMode === 'matched' && selectedCourseIds.length > 0
+                          ? 'No packages bundled with selected course(s) yet — switch to "All Packages" to map manually.'
+                          : 'No matching packages'}
+                      </span>
                     ) : (
-                      filteredPackages.map((p) => {
+                      sortedAndFilteredPackages.map((p) => {
                         const pid = Number(p.id);
                         const checked = selectedPackageIds.includes(pid);
+                        const isAutoMatched = matchedPackageIds.has(pid);
                         return (
                           <button
                             key={p.id}
@@ -380,19 +647,39 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px',
+                              gap: '5px',
                               padding: '4px 9px',
                               borderRadius: '7px',
                               fontSize: '11.5px',
                               fontWeight: checked ? 700 : 500,
                               cursor: 'pointer',
-                              border: `1px solid ${checked ? 'var(--primary)' : 'var(--border-glass)'}`,
+                              border: `1px solid ${
+                                checked
+                                  ? 'var(--primary)'
+                                  : isAutoMatched
+                                  ? 'var(--warning-badge-border)'
+                                  : 'var(--border-glass)'
+                              }`,
                               background: checked ? 'var(--primary-muted)' : 'var(--bg-main)',
                               color: checked ? 'var(--primary)' : 'var(--text-secondary)',
                             }}
                           >
                             {checked && <Check size={12} />}
                             <span>{p.package_name}</span>
+                            {isAutoMatched && (
+                              <span
+                                style={{
+                                  fontSize: '9.5px',
+                                  fontWeight: 700,
+                                  padding: '1px 5px',
+                                  borderRadius: '999px',
+                                  background: 'var(--success-badge-bg)',
+                                  color: 'var(--success)',
+                                }}
+                              >
+                                Auto-linked via Course
+                              </span>
+                            )}
                           </button>
                         );
                       })

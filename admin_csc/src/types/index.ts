@@ -48,6 +48,7 @@ export interface Student {
       current_stock: number;
       low_stock_threshold: number;
       is_low_stock: boolean;
+      effective_packages_count?: number;
       is_issued: boolean;
       issue_id?: number | null;
       issued_date?: string | null;

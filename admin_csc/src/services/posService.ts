@@ -43,6 +43,8 @@ export interface PosItem {
   course_ids?: number[];
   packages?: Array<{ id: number; package_name: string }>;
   courses?: Array<{ id: number; course_name?: string; name?: string }>;
+  effective_packages?: Array<{ id: number; package_name: string }>;
+  effective_packages_count?: number;
   package?: { id: number; package_name: string } | null;
   course?: { id: number; course_name?: string; name?: string } | null;
   created_at?: string;
@@ -56,6 +58,7 @@ export interface PosRequiredBookItem {
   current_stock: number;
   low_stock_threshold: number;
   is_low_stock: boolean;
+  effective_packages_count?: number;
   is_issued: boolean;
   issue_id?: number | null;
   issued_date?: string | null;

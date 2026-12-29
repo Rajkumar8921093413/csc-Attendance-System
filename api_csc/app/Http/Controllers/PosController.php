@@ -104,18 +104,82 @@ class PosController extends Controller
             return response()->json(['success' => true, 'count' => 0, 'items' => []]);
         }
 
-        $items = PosItem::with(['package:id,package_name'])
+        $items = PosItem::with([
+            'package:id,package_name',
+            'course.packages:id,package_name',
+            'packages:id,package_name',
+            'courses.packages:id,package_name',
+        ])
             ->where('status', 'Active')
             ->whereColumn('current_stock', '<=', 'low_stock_threshold')
             ->orderBy('current_stock', 'asc')
             ->orderBy('name', 'asc')
             ->get();
 
+        self::attachEffectivePackagesToItems($items);
+
         return response()->json([
             'success' => true,
             'count' => $items->count(),
             'items' => $items,
         ]);
+    }
+
+    /**
+     * Compute deduplicated effective packages (direct + course-inherited via package_courses) on PosItem models.
+     *
+     * @param iterable<int, PosItem> $items
+     */
+    public static function attachEffectivePackagesToItems(iterable $items): void
+    {
+        $collection = \Illuminate\Database\Eloquent\Collection::make(collect($items)->filter()->values());
+        if ($collection->isEmpty()) {
+            return;
+        }
+
+        $collection->loadMissing([
+            'package:id,package_name',
+            'course.packages:id,package_name',
+            'packages:id,package_name',
+            'courses.packages:id,package_name',
+        ]);
+
+        foreach ($collection as $item) {
+            $pkgMap = [];
+            if ($item->package) {
+                $pkgMap[(int) $item->package->id] = [
+                    'id' => (int) $item->package->id,
+                    'package_name' => $item->package->package_name,
+                ];
+            }
+            foreach ($item->packages ?? [] as $pkg) {
+                $pkgMap[(int) $pkg->id] = [
+                    'id' => (int) $pkg->id,
+                    'package_name' => $pkg->package_name,
+                ];
+            }
+            if ($item->course && $item->course->packages) {
+                foreach ($item->course->packages as $pkg) {
+                    $pkgMap[(int) $pkg->id] = [
+                        'id' => (int) $pkg->id,
+                        'package_name' => $pkg->package_name,
+                    ];
+                }
+            }
+            foreach ($item->courses ?? [] as $crs) {
+                foreach ($crs->packages ?? [] as $pkg) {
+                    $pkgMap[(int) $pkg->id] = [
+                        'id' => (int) $pkg->id,
+                        'package_name' => $pkg->package_name,
+                    ];
+                }
+            }
+
+            $effective = array_values($pkgMap);
+            usort($effective, fn ($a, $b) => strcmp((string) $a['package_name'], (string) $b['package_name']));
+            $item->setAttribute('effective_packages', $effective);
+            $item->setAttribute('effective_packages_count', count($effective));
+        }
     }
 
     /**
@@ -166,16 +230,21 @@ class PosController extends Controller
               ->orderByDesc('id');
 
         if ($request->boolean('all')) {
+            $allItems = $query->get();
+            self::attachEffectivePackagesToItems($allItems);
             return response()->json([
                 'success' => true,
-                'items' => $query->get(),
+                'items' => $allItems,
             ]);
         }
 
         $perPage = min(max((int) $request->input('per_page', 50), 1), 500);
+        $paginated = $query->paginate($perPage);
+        self::attachEffectivePackagesToItems($paginated->getCollection());
+
         return response()->json([
             'success' => true,
-            'items' => $query->paginate($perPage),
+            'items' => $paginated,
         ]);
     }
 
@@ -245,12 +314,14 @@ class PosController extends Controller
                 ]);
             }
 
-            return $created->load([
+            $created->load([
                 'package:id,package_name',
                 'course:id,course_name',
                 'packages:id,package_name',
                 'courses:id,course_name',
             ]);
+            self::attachEffectivePackagesToItems([$created]);
+            return $created;
         });
 
         return response()->json([
@@ -310,15 +381,18 @@ class PosController extends Controller
             $item->courses()->sync($courseIds);
         });
 
+        $freshItem = $item->fresh([
+            'package:id,package_name',
+            'course:id,course_name',
+            'packages:id,package_name',
+            'courses:id,course_name',
+        ]);
+        self::attachEffectivePackagesToItems([$freshItem]);
+
         return response()->json([
             'success' => true,
             'message' => 'Inventory item updated successfully.',
-            'item' => $item->fresh([
-                'package:id,package_name',
-                'course:id,course_name',
-                'packages:id,package_name',
-                'courses:id,course_name',
-            ]),
+            'item' => $freshItem,
         ]);
     }
 
@@ -659,6 +733,8 @@ class PosController extends Controller
             ->get()
             ->keyBy('id');
 
+        self::attachEffectivePackagesToItems($booksById->values());
+
         $result = [];
         foreach ($uniquePkgIds as $pkgId) {
             $items = collect();
@@ -688,7 +764,7 @@ class PosController extends Controller
     /**
      * Build normalized book-issuance summary & attention flags for a student.
      */
-    public static function buildStudentBookSummary(Student $student, $preloadedRequiredBooks = null): array
+    public static function buildStudentBookSummary(Student $student, ?\Illuminate\Support\Collection $preloadedRequiredBooks = null): array
     {
         $student->loadMissing(['bookIssues.item', 'fees']);
         $requiredBooks = $preloadedRequiredBooks ?? self::getPackageRequiredBooks($student->package_id);
@@ -713,6 +789,7 @@ class PosController extends Controller
                 'current_stock' => (int) $book->current_stock,
                 'low_stock_threshold' => (int) $book->low_stock_threshold,
                 'is_low_stock' => (int) $book->current_stock <= (int) $book->low_stock_threshold,
+                'effective_packages_count' => (int) ($book->getAttribute('effective_packages_count') ?? 0),
                 'is_issued' => (bool) $issue,
                 'issue_id' => $issue?->id ? (int) $issue->id : null,
                 'issued_date' => $issuedDate,
@@ -752,8 +829,10 @@ class PosController extends Controller
 
     /**
      * Attach `book_summary` efficiently to a collection of students without N+1 queries.
+     *
+     * @param iterable<int, Student> $students
      */
-    public static function attachBookSummariesToStudents($students): void
+    public static function attachBookSummariesToStudents(iterable $students): void
     {
         $collection = collect($students)->filter();
         if ($collection->isEmpty()) {

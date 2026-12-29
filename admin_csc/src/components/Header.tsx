@@ -539,7 +539,13 @@ const Header: React.FC<HeaderProps> = ({
                           {item.name}
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--danger)', fontWeight: 700, marginTop: '2px' }}>
-                          {item.item_code} • {item.current_stock <= 0 ? 'Out of Stock (0)' : `Only ${item.current_stock} ${item.unit} left`}
+                          {item.item_code} &bull;{' '}
+                          {item.current_stock <= 0
+                            ? `0 ${item.unit} left • Out of stock`
+                            : `${item.current_stock} ${item.unit} left • ${Math.max(0, item.low_stock_threshold - item.current_stock)} below min`}
+                          {(item.effective_packages_count ?? 0) > 1
+                            ? ` • Shared: ${item.effective_packages_count} pkgs`
+                            : ''}
                         </div>
                       </div>
                       {onQuickRestockItem && (

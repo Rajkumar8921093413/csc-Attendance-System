@@ -284,6 +284,24 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                 </div>
                 <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
                   {book.item_code}
+                  {!book.is_issued && typeof book.current_stock === 'number' && (
+                    <span
+                      style={{
+                        marginLeft: '6px',
+                        fontFamily: 'var(--font-sans)',
+                        fontWeight: 700,
+                        color: book.current_stock <= 0 || book.is_low_stock ? 'var(--danger)' : 'var(--success)',
+                      }}
+                    >
+                      &bull;{' '}
+                      {book.current_stock <= 0
+                        ? 'Out of Stock (0)'
+                        : book.is_low_stock
+                        ? `Low Stock: ${book.current_stock} ${book.unit} (${Math.max(0, (book.low_stock_threshold ?? 10) - book.current_stock)} below min)`
+                        : `In Stock: ${book.current_stock} ${book.unit}`}
+                      {(book.effective_packages_count ?? 0) > 1 ? ` • Shared: ${book.effective_packages_count} pkgs` : ''}
+                    </span>
+                  )}
                 </div>
               </div>
               {book.is_issued ? (

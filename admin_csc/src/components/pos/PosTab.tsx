@@ -899,64 +899,94 @@ const PosTab: React.FC<PosTabProps> = ({
                                 : item.course?.course_name || item.course?.name
                                 ? [item.course?.course_name || item.course?.name || '']
                                 : [];
-                            const pkgTags =
-                              item.packages && item.packages.length > 0
+                            const effectivePkgs =
+                              item.effective_packages && item.effective_packages.length > 0
+                                ? item.effective_packages.map((p) => p.package_name).filter(Boolean)
+                                : item.packages && item.packages.length > 0
                                 ? item.packages.map((p) => p.package_name).filter(Boolean)
                                 : item.package?.package_name
                                 ? [item.package.package_name]
                                 : [];
-                            const allTags = [...courseTags, ...pkgTags];
-                            if (allTags.length === 0) {
+                            const effectiveCount = item.effective_packages_count ?? effectivePkgs.length;
+                            const isLow = item.current_stock <= item.low_stock_threshold;
+
+                            if (courseTags.length === 0 && effectivePkgs.length === 0) {
                               return <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>—</span>;
                             }
-                            const visibleTags = allTags.slice(0, 2);
-                            const remainingCount = allTags.length - visibleTags.length;
+
+                            const visibleCourses = courseTags.slice(0, 2);
+                            const remainingCourses = courseTags.length - visibleCourses.length;
                             const fullTooltip = [
                               courseTags.length > 0 ? `Courses: ${courseTags.join(', ')}` : '',
-                              pkgTags.length > 0 ? `Packages: ${pkgTags.join(', ')}` : '',
+                              effectivePkgs.length > 0 ? `Effective Packages (${effectiveCount}): ${effectivePkgs.join(', ')}` : '',
                             ]
                               .filter(Boolean)
                               .join(' | ');
+
                             return (
-                              <div
-                                title={fullTooltip}
-                                style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'nowrap', maxWidth: '250px' }}
-                              >
-                                {visibleTags.map((label, idx) => (
-                                  <span
-                                    key={`${label}-${idx}`}
-                                    style={{
-                                      fontSize: '11px',
-                                      fontWeight: 600,
-                                      padding: '2px 7px',
-                                      borderRadius: '6px',
-                                      background: idx < courseTags.length ? 'var(--primary-muted)' : 'var(--bg-main)',
-                                      color: idx < courseTags.length ? 'var(--primary)' : 'var(--text-secondary)',
-                                      border: '1px solid var(--border-glass)',
-                                      whiteSpace: 'nowrap',
-                                      overflow: 'hidden',
-                                      textOverflow: 'ellipsis',
-                                      maxWidth: '110px',
-                                    }}
-                                  >
-                                    {label}
-                                  </span>
-                                ))}
-                                {remainingCount > 0 && (
-                                  <span
-                                    style={{
-                                      fontSize: '10.5px',
-                                      fontWeight: 700,
-                                      padding: '2px 6px',
-                                      borderRadius: '6px',
-                                      background: 'var(--bg-main)',
-                                      color: 'var(--text-muted)',
-                                      border: '1px solid var(--border-glass)',
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
-                                    +{remainingCount} more
-                                  </span>
+                              <div title={fullTooltip} style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '250px' }}>
+                                {visibleCourses.length > 0 && (
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexWrap: 'nowrap' }}>
+                                    {visibleCourses.map((label, idx) => (
+                                      <span
+                                        key={`${label}-${idx}`}
+                                        style={{
+                                          fontSize: '11px',
+                                          fontWeight: 600,
+                                          padding: '2px 7px',
+                                          borderRadius: '6px',
+                                          background: 'var(--primary-muted)',
+                                          color: 'var(--primary)',
+                                          border: '1px solid var(--border-glass)',
+                                          whiteSpace: 'nowrap',
+                                          overflow: 'hidden',
+                                          textOverflow: 'ellipsis',
+                                          maxWidth: '110px',
+                                        }}
+                                      >
+                                        {label}
+                                      </span>
+                                    ))}
+                                    {remainingCourses > 0 && (
+                                      <span
+                                        style={{
+                                          fontSize: '10.5px',
+                                          fontWeight: 700,
+                                          padding: '2px 6px',
+                                          borderRadius: '6px',
+                                          background: 'var(--bg-main)',
+                                          color: 'var(--text-muted)',
+                                          border: '1px solid var(--border-glass)',
+                                          whiteSpace: 'nowrap',
+                                        }}
+                                      >
+                                        +{remainingCourses}
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+
+                                {effectiveCount > 0 && (
+                                  <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexWrap: 'nowrap' }}>
+                                    <span
+                                      style={{
+                                        fontSize: '10.5px',
+                                        fontWeight: 700,
+                                        padding: '2px 7px',
+                                        borderRadius: '999px',
+                                        background: isLow && effectiveCount > 1 ? 'var(--warning-badge-bg)' : 'var(--bg-main)',
+                                        color: isLow && effectiveCount > 1 ? 'var(--danger)' : 'var(--text-secondary)',
+                                        border: `1px solid ${isLow && effectiveCount > 1 ? 'var(--danger-badge-border)' : 'var(--border-glass)'}`,
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      {isLow && effectiveCount > 1
+                                        ? `Shared by ${effectiveCount} packages`
+                                        : effectiveCount > 1
+                                        ? `Shared: ${effectiveCount} pkgs`
+                                        : effectivePkgs[0]}
+                                    </span>
+                                  </div>
                                 )}
                               </div>
                             );
@@ -965,42 +995,90 @@ const PosTab: React.FC<PosTabProps> = ({
                         <td style={{ textAlign: 'right', fontWeight: 600, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
                           {formatCurrency(item.default_unit_cost)}
                         </td>
-                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap', minWidth: '148px', paddingRight: '18px' }}>
-                          {isLow ? (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '3px 9px',
-                                borderRadius: '999px',
-                                fontSize: '11.5px',
-                                fontWeight: 800,
-                                background: 'var(--danger)',
-                                color: '#ffffff',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {isOut ? 'Out of Stock: 0' : `Low Stock: ${item.current_stock} ${item.unit}`}
-                            </span>
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                padding: '3px 9px',
-                                borderRadius: '999px',
-                                fontSize: '11.5px',
-                                fontWeight: 700,
-                                background: 'var(--success-badge-bg)',
-                                color: 'var(--success)',
-                                border: '1px solid var(--success-badge-border)',
-                                whiteSpace: 'nowrap',
-                              }}
-                            >
-                              {item.current_stock} {item.unit}
-                            </span>
-                          )}
+                        <td style={{ textAlign: 'center', whiteSpace: 'nowrap', minWidth: '164px', paddingRight: '18px' }}>
+                          {(() => {
+                            const threshold = Math.max(0, Number(item.low_stock_threshold ?? 10));
+                            const stock = Math.max(0, Number(item.current_stock ?? 0));
+                            const shortage = Math.max(0, threshold - stock);
+                            const pct = threshold > 0 ? Math.min(100, Math.round((stock / threshold) * 100)) : 0;
+
+                            if (isOut) {
+                              return (
+                                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '3px' }}>
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      padding: '3px 9px',
+                                      borderRadius: '999px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 800,
+                                      background: 'var(--danger)',
+                                      color: '#ffffff',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    Out of Stock (0)
+                                  </span>
+                                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' }}>
+                                    Short by {threshold} {item.unit} (Min: {threshold})
+                                  </span>
+                                </div>
+                              );
+                            }
+
+                            if (isLow) {
+                              return (
+                                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '3px', minWidth: '118px' }}>
+                                  <span
+                                    style={{
+                                      display: 'inline-flex',
+                                      alignItems: 'center',
+                                      padding: '3px 9px',
+                                      borderRadius: '999px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 800,
+                                      background: 'var(--danger)',
+                                      color: '#ffffff',
+                                      whiteSpace: 'nowrap',
+                                    }}
+                                  >
+                                    Low: {stock} {item.unit}
+                                  </span>
+                                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' }}>
+                                    {shortage} below min ({threshold})
+                                  </span>
+                                  <div style={{ width: '100%', height: '3px', borderRadius: '999px', background: 'var(--danger-badge-bg)', overflow: 'hidden' }}>
+                                    <div style={{ width: `${pct}%`, height: '100%', background: 'var(--danger)', borderRadius: '999px' }} />
+                                  </div>
+                                </div>
+                              );
+                            }
+
+                            return (
+                              <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: '2px' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    padding: '3px 9px',
+                                    borderRadius: '999px',
+                                    fontSize: '11.5px',
+                                    fontWeight: 700,
+                                    background: 'var(--success-badge-bg)',
+                                    color: 'var(--success)',
+                                    border: '1px solid var(--success-badge-border)',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  {stock} {item.unit}
+                                </span>
+                                <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                  Min: {threshold}
+                                </span>
+                              </div>
+                            );
+                          })()}
                         </td>
                         <td style={{ fontSize: '12.5px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', minWidth: '145px' }}>{item.default_supplier || '—'}</td>
                         <td style={{ whiteSpace: 'nowrap', minWidth: '88px' }}>

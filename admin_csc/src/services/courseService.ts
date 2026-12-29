@@ -41,7 +41,7 @@ export const courseService = {
     };
   },
 
-  async getCoursesList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string }[]> {
+  async getCoursesList(search: string = '', signal?: AbortSignal): Promise<{ id: string; name: string; packages?: { id: number; package_name: string }[] }[]> {
     const url = new URL(`${API_URL}/courses/list`, window.location.origin);
     const trimmedSearch = search.trim();
     if (trimmedSearch) url.searchParams.append('search', trimmedSearch);
@@ -50,7 +50,8 @@ export const courseService = {
     const data = await response.json();
     return data.map((item: any) => ({
       id: item.id.toString(),
-      name: item.name
+      name: item.name || item.course_name,
+      packages: Array.isArray(item.packages) ? item.packages : [],
     }));
   },
 

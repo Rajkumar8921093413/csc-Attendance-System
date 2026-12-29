@@ -12,13 +12,14 @@ class PackageController extends Controller
      */
     public function list(Request $request)
     {
-        $query = Package::select('id', 'package_name', 'final_amount', 'status')->where('status', 'active');
+        $query = Package::select('id', 'package_name', 'final_amount', 'status')
+            ->whereRaw("LOWER(COALESCE(status, 'active')) = 'active'");
         if ($request->has('search')) {
             $query->where('package_name', 'like', '%' . $request->input('search') . '%');
         }
         $packages = $query->with('courses:id,course_name')
             ->orderBy('package_name', 'asc')
-            ->limit(1000)
+            ->limit(2000)
             ->get();
         return response()->json($packages);
     }
@@ -84,7 +85,7 @@ class PackageController extends Controller
     /**
      * Display the specified package.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $package = Package::with('courses')->findOrFail($id);
         return response()->json($package);
@@ -93,7 +94,7 @@ class PackageController extends Controller
     /**
      * Update the specified package in storage.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $package = Package::findOrFail($id);
 

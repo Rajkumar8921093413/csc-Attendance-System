@@ -347,7 +347,12 @@ const IssueBookModal: React.FC<IssueBookModalProps> = ({
                                   whiteSpace: 'nowrap',
                                 }}
                               >
-                                {outOfStock ? 'Out of Stock' : book.is_low_stock ? `Low: ${book.current_stock} ${book.unit}` : `${book.current_stock} ${book.unit}`}
+                                {outOfStock
+                                  ? 'Out of Stock (0)'
+                                  : book.is_low_stock
+                                  ? `Low Stock: ${book.current_stock} ${book.unit} (${Math.max(0, book.low_stock_threshold - book.current_stock)} below min)`
+                                  : `In Stock: ${book.current_stock} ${book.unit}`}
+                                {(book.effective_packages_count ?? 0) > 1 ? ` • Shared: ${book.effective_packages_count} pkgs` : ''}
                               </span>
                             )}
                           </label>

@@ -48,7 +48,7 @@ export const packageService = {
     };
   },
 
-  async getPackagesList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string, final_amount: number, status: string }[]> {
+  async getPackagesList(search: string = '', signal?: AbortSignal): Promise<{ id: string; package_name: string; name: string; final_amount: number; status: string; courses?: { id: number; course_name: string }[] }[]> {
     const url = new URL(`${API_BASE_URL}/packages/list`, window.location.origin);
     if (search) url.searchParams.append('search', search);
     const response = await apiFetch(url.toString(), { signal });
@@ -57,9 +57,11 @@ export const packageService = {
     return data.map((item: any) => ({
       ...item,
       id: item.id.toString(),
+      package_name: item.package_name,
       name: item.package_name,
       final_amount: Number(item.final_amount),
-      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive'
+      status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
+      courses: Array.isArray(item.courses) ? item.courses : [],
     }));
   },
 

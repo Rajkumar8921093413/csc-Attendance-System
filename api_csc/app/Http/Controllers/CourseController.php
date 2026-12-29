@@ -14,11 +14,13 @@ class CourseController extends Controller
      */
     public function list(Request $request)
     {
-        $query = Course::select('id', 'course_name as name')->where('status', 'active');
+        $query = Course::select('id', 'course_name', 'course_name as name', 'status')
+            ->whereRaw("LOWER(COALESCE(status, 'active')) = 'active'")
+            ->with(['packages:id,package_name']);
         if ($request->has('search')) {
             $query->where('course_name', 'like', '%' . $request->input('search') . '%');
         }
-        $courses = $query->orderBy('course_name', 'asc')->limit(1000)->get();
+        $courses = $query->orderBy('course_name', 'asc')->limit(2000)->get();
         return response()->json($courses);
     }
 
@@ -84,7 +86,7 @@ class CourseController extends Controller
     /**
      * Update the specified course in storage.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $validated = $request->validate([
             'name' => 'required|string|max:255',

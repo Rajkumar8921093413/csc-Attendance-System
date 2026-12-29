@@ -351,7 +351,16 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
                               whiteSpace: 'nowrap',
                             }}
                           >
-                            {book.is_issued ? 'Already Issued' : out ? 'Out (0)' : `Stock: ${book.current_stock}`}
+                            {book.is_issued
+                              ? 'Already Issued'
+                              : out
+                              ? 'Out of Stock (0)'
+                              : book.is_low_stock
+                              ? `Low Stock: ${book.current_stock} ${book.unit} (${Math.max(0, book.low_stock_threshold - book.current_stock)} below min)`
+                              : `In Stock: ${book.current_stock} ${book.unit}`}
+                            {!book.is_issued && (book.effective_packages_count ?? 0) > 1
+                              ? ` • Shared: ${book.effective_packages_count} pkgs`
+                              : ''}
                           </span>
                         </label>
                       );
