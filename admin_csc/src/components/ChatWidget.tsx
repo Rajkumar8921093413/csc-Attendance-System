@@ -139,7 +139,11 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [mascotReaction, setMascotReaction] = useState<MascotReaction>('idle');
+  const [isMascotHovered, setIsMascotHovered] = useState(false);
+  const [lookOffset, setLookOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
   const [pillDismissed, setPillDismissed] = useState(false);
+  const fabButtonRef = useRef<HTMLButtonElement | null>(null);
+  const hoverLeaveTimerRef = useRef<number | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   
   const [sessions, setSessions] = useState<ChatSession[]>(() => {
@@ -268,19 +272,23 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
     setConfirmState(null);
   };
 
-  // Autonomous Muse-AI style mascot expression cycle when idle in corner
+  // Autonomous Muse-AI style Panda pet reaction cycle when idle in corner
   useEffect(() => {
     if (isOpen || !geminiAiActive) {
       setMascotReaction('idle');
       return;
     }
 
+    if (isMascotHovered) {
+      setMascotReaction('flying_kiss');
+      return;
+    }
+
     const baseCycle: MascotReaction[] = [
       'idle',
-      'wink',
+      'wave_hi',
+      'idle',
       'happy_laugh',
-      'scratch_head',
-      'cover_mouth',
     ];
     if (lowStockCount > 0 || todayBirthdaysCount > 0) {
       baseCycle.splice(2, 0, 'notify_point');
@@ -290,10 +298,87 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
     const timer = window.setInterval(() => {
       step = (step + 1) % baseCycle.length;
       setMascotReaction(baseCycle[step]);
-    }, 5600);
+    }, 6000);
 
     return () => window.clearInterval(timer);
-  }, [isOpen, geminiAiActive, lowStockCount, todayBirthdaysCount]);
+  }, [isOpen, geminiAiActive, isMascotHovered, lowStockCount, todayBirthdaysCount]);
+
+  useEffect(() => {
+    return () => {
+      if (hoverLeaveTimerRef.current !== null) {
+        window.clearTimeout(hoverLeaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleMascotMouseEnter = () => {
+    if (hoverLeaveTimerRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimerRef.current);
+      hoverLeaveTimerRef.current = null;
+    }
+    setIsMascotHovered(true);
+  };
+
+  const handleMascotMouseLeave = () => {
+    if (hoverLeaveTimerRef.current !== null) {
+      window.clearTimeout(hoverLeaveTimerRef.current);
+    }
+    hoverLeaveTimerRef.current = window.setTimeout(() => {
+      setIsMascotHovered(false);
+      hoverLeaveTimerRef.current = null;
+    }, 450);
+  };
+
+  // Smooth rAF-throttled mouse-proximity look tracking for the corner Panda pet
+  useEffect(() => {
+    if (isOpen || !geminiAiActive) {
+      setLookOffset({ x: 0, y: 0 });
+      return;
+    }
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    let rafId: number | null = null;
+    let latestEvent: MouseEvent | null = null;
+
+    const updateLook = () => {
+      rafId = null;
+      const ev = latestEvent;
+      const btn = fabButtonRef.current;
+      if (!ev || !btn) return;
+
+      const rect = btn.getBoundingClientRect();
+      const cx = rect.left + rect.width / 2;
+      const cy = rect.top + rect.height / 2;
+      const dx = ev.clientX - cx;
+      const dy = ev.clientY - cy;
+      const dist = Math.hypot(dx, dy);
+
+      if (dist > 360 || dist < 1) {
+        setLookOffset((prev) => (prev.x === 0 && prev.y === 0 ? prev : { x: 0, y: 0 }));
+        return;
+      }
+
+      const strength = Math.max(0, 1 - dist / 360);
+      const nx = Math.round(((dx / dist) * strength) * 100) / 100;
+      const ny = Math.round(((dy / dist) * strength) * 100) / 100;
+      setLookOffset({ x: nx, y: ny });
+    };
+
+    const handleMouseMove = (e: MouseEvent) => {
+      latestEvent = e;
+      if (rafId === null) {
+        rafId = window.requestAnimationFrame(updateLook);
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      if (rafId !== null) window.cancelAnimationFrame(rafId);
+    };
+  }, [isOpen, geminiAiActive]);
 
   useEffect(() => {
     setPillDismissed(false);
@@ -449,20 +534,25 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({
               </button>
             </div>
           ) : (
-            <span className="ai-mascot-tooltip">Ask CSC AI</span>
+            <span className="ai-mascot-tooltip">Hi! Click to chat with CSC AI</span>
           )}
           <button
+            ref={fabButtonRef}
             type="button"
             onClick={() => setIsOpen(true)}
-            className={`ai-mascot-fab chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
+            onMouseEnter={handleMascotMouseEnter}
+            onMouseLeave={handleMascotMouseLeave}
+            className={`ai-mascot-fab is-panda-pet chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
             title={geminiAiActive ? 'Ask CSC AI Assistant' : 'AI Offline'}
             aria-label={geminiAiActive ? 'Ask CSC AI Assistant' : 'AI Offline'}
           >
             {geminiAiActive && <span className="ai-mascot-halo" aria-hidden="true" />}
             <AiMascotAvatar
-              size={54}
+              size={82}
               variant="character"
               reaction={mascotReaction}
+              isHovered={isMascotHovered}
+              lookOffset={lookOffset}
               animated={geminiAiActive}
               isOffline={!geminiAiActive}
             />
