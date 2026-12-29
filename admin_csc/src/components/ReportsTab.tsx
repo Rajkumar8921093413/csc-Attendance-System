@@ -107,7 +107,7 @@ const ReportsTab: React.FC = () => {
 
     const headers = [
       'Student Code', 'Enrollment No', 'Common Ent No', 'Account Status',
-      'First Name', 'Last Name', 'Gender', 'Date of Birth', 'Mobile Number', 'Email Address',
+      'Full Name', 'Gender', 'Date of Birth', 'Mobile Number', 'Email Address',
       'Religion', 'Community', 'Aadhar Card No',
       'Student Category', 'College/School Name', 'Department / Year',
       'Package / Course', 'Assigned Batches', 'Applied Offer',
@@ -124,8 +124,7 @@ const ReportsTab: React.FC = () => {
           `"${stu.enrollment_no || ''}"`,
           `"${stu.common_ent_no || ''}"`,
           `"${stu.status || ''}"`,
-          `"${stu.first_name || ''}"`,
-          `"${stu.last_name || ''}"`,
+          `"${`${stu.first_name || ''} ${stu.last_name || ''}`.trim()}"`,
           `"${stu.gender || ''}"`,
           `"${stu.dob ? new Date(stu.dob).toLocaleDateString() : ''}"`,
           `"${stu.mobile || ''}"`,
@@ -187,8 +186,7 @@ const ReportsTab: React.FC = () => {
                     
                     {/* Personal Details */}
                     <th>Photo</th>
-                    <th>First Name</th>
-                    <th>Last Name</th>
+                    <th>Full Name</th>
                     <th>Gender</th>
                     <th>Date of Birth</th>
                     <th>Mobile Number</th>
@@ -261,10 +259,7 @@ const ReportsTab: React.FC = () => {
                     
                     <th style={{ padding: '8px 20px' }}></th>
                     <th style={{ padding: '8px 20px' }}>
-                      <input type="text" placeholder="First Name..." className="filter-input" value={filters.first_name || ''} onChange={(e) => handleFilterChange('first_name', e.target.value)} />
-                    </th>
-                    <th style={{ padding: '8px 20px' }}>
-                      <input type="text" placeholder="Last Name..." className="filter-input" value={filters.last_name || ''} onChange={(e) => handleFilterChange('last_name', e.target.value)} />
+                      <input type="text" placeholder="Full Name..." className="filter-input" value={filters.student_name || ''} onChange={(e) => handleFilterChange('student_name', e.target.value)} />
                     </th>
                     <th style={{ padding: '8px 20px' }}>
                       <select className="filter-input" value={filters.gender || ''} onChange={(e) => handleFilterChange('gender', e.target.value)}>
@@ -366,10 +361,10 @@ const ReportsTab: React.FC = () => {
                 </thead>
                 <tbody>
                   {reportLoading && reportRows.length === 0 ? (
-                    <TableSkeleton rows={6} columns={29} />
+                    <TableSkeleton rows={6} columns={28} />
                   ) : reportRows.length === 0 ? (
                     <tr>
-                      <td colSpan={29} style={{ padding: '80px 20px', textAlign: 'center' }}>
+                      <td colSpan={28} style={{ padding: '80px 20px', textAlign: 'center' }}>
                         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                           <App3DIcon name="conference-call" size={48} style={{ marginBottom: '16px' }} />
                           <h3 style={{ fontSize: '18px', color: 'var(--text-primary)', marginBottom: '8px' }}>No Data Found</h3>
@@ -420,8 +415,7 @@ const ReportsTab: React.FC = () => {
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>
                           {stu.photo ? <div style={{width: '32px', height: '32px', borderRadius: '50%', background: `url(${import.meta.env.VITE_API_BASE || ''}/storage/${stu.photo}) center/cover`}}></div> : <div style={{width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(255,255,255,0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '12px'}}>No</div>}
                         </td>
-                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.first_name || 'N/A'}</td>
-                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.last_name || 'N/A'}</td>
+                        <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{`${stu.first_name || ''} ${stu.last_name || ''}`.trim() || 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.gender || 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.dob ? new Date(stu.dob).toLocaleDateString() : 'N/A'}</td>
                         <td style={{ padding: '16px 20px', whiteSpace: 'nowrap' }}>{stu.mobile || 'N/A'}</td>

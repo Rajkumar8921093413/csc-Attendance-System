@@ -33,7 +33,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'info'>('success');
-  const firstNameInputRef = useRef<HTMLInputElement | null>(null);
+  const fullNameInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
 
   useFormHotkeys({
@@ -44,15 +44,14 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      firstNameInputRef.current?.focus();
+      fullNameInputRef.current?.focus();
     }, 60);
     return () => window.clearTimeout(timer);
   }, []);
 
   // Form State
   const [formData, setFormData] = useState({
-    first_name: '',
-    last_name: '',
+    full_name: '',
     gender: 'Male',
     religion: '',
     community: '',
@@ -152,14 +151,9 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
   useEffect(() => {
     if (initialLeadData) {
-      const nameParts = (initialLeadData.name || '').trim().split(' ');
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.slice(1).join(' ') || '.';
-      
       setFormData(prev => ({
         ...prev,
-        first_name: firstName,
-        last_name: lastName,
+        full_name: (initialLeadData.name || '').trim(),
         gender: (initialLeadData.gender as any) || 'Male',
         dob: initialLeadData.dob ? initialLeadData.dob.split('T')[0] : '',
         category: 'School',
@@ -198,10 +192,6 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
   useEffect(() => {
     if (initialDirectEnquiryData) {
-      const nameParts = (initialDirectEnquiryData.name || '').trim().split(/\s+/);
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.slice(1).join(' ') || '.';
-
       const normalizedCategory = ['School', 'College', 'Employee'].includes(initialDirectEnquiryData.category)
         ? initialDirectEnquiryData.category
         : initialDirectEnquiryData.category === 'Job Seeker'
@@ -218,8 +208,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
       setFormData(prev => ({
         ...prev,
-        first_name: firstName,
-        last_name: lastName,
+        full_name: (initialDirectEnquiryData.name || '').trim(),
         gender: (initialDirectEnquiryData.gender as any) || 'Male',
         dob: initialDirectEnquiryData.dob ? String(initialDirectEnquiryData.dob).split('T')[0] : '',
         mobile: initialDirectEnquiryData.mobile || initialDirectEnquiryData.father_guardian_mobile || '',
@@ -379,6 +368,13 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanedFullName = formData.full_name.trim();
+    if (!cleanedFullName) {
+      setError('Please enter student full name.');
+      fullNameInputRef.current?.focus();
+      return;
+    }
+
     setIsSubmitting(true);
     setError(null);
 
@@ -389,10 +385,14 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
       Object.entries(formData).forEach(([key, value]) => {
         if (key === 'batch_ids') {
           payload.append('batch_ids', JSON.stringify(formData.batch_ids));
-        } else if (value !== undefined && value !== null && value !== '' && key !== 'enrollment_no_staff') {
+        } else if (key !== 'full_name' && value !== undefined && value !== null && value !== '' && key !== 'enrollment_no_staff') {
           payload.append(key, value as string);
         }
       });
+
+      payload.append('full_name', cleanedFullName);
+      payload.append('first_name', cleanedFullName);
+      payload.append('last_name', '');
 
       if (formData.enrollment_no_staff) {
         payload.append('enrollment_no', getEnrollmentPrefix() + formData.enrollment_no_staff);
@@ -425,7 +425,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
       );
 
       const res = await studentService.createStudent(payload);
-      const fullName = `${formData.first_name.trim()} ${formData.last_name.trim()}`.trim() || 'Student';
+      const fullName = formData.full_name.trim() || 'Student';
       const waStatus = res?.whatsapp?.status;
       const parentSent = res?.whatsapp?.parent_result?.status === 'sent';
 
@@ -542,13 +542,18 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             </div>
             
             <div className="responsive-grid-2">
-              <div className="form-group">
-                <label>First Name <span className="required-star">*</span></label>
-                <input ref={firstNameInputRef} type="text" className="glass-input" name="first_name" required value={formData.first_name} onChange={handleChange} />
-              </div>
-              <div className="form-group">
-                <label>Last Name <span className="required-star">*</span></label>
-                <input type="text" className="glass-input" name="last_name" required value={formData.last_name} onChange={handleChange} />
+              <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                <label>Full Name <span className="required-star">*</span></label>
+                <input
+                  ref={fullNameInputRef}
+                  type="text"
+                  className="glass-input"
+                  name="full_name"
+                  placeholder="Enter student's full name"
+                  required
+                  value={formData.full_name}
+                  onChange={handleChange}
+                />
               </div>
               <div className="form-group">
                 <label>Gender</label>
@@ -1038,7 +1043,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
               normalizeTen(rawParentPhone) !== '' &&
               normalizeTen(rawParentPhone) !== normalizeTen(formData.mobile);
 
-            const fullName = `${formData.first_name.trim()} ${formData.last_name.trim()}`.trim() || 'Student Name';
+            const fullName = formData.full_name.trim() || 'Student Name';
             const pkgName = (selectedPackage?.package_name || '').trim();
             const selectedBatchNames = batches
               .filter(b => formData.batch_ids.includes(b.id?.toString()))

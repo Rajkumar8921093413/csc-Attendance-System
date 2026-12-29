@@ -220,17 +220,25 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({
           </div>
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: '16px' }}>
-            {batch.students.map((student: any) => (
-              <div key={student.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '10px' }}>
-                <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: '700', fontSize: '14px' }}>
-                  {student.first_name?.charAt(0)}{student.last_name?.charAt(0)}
+            {batch.students.map((student: any) => {
+              const studentFullName = `${student.first_name || ''} ${student.last_name || ''}`.trim() || 'Student';
+              const parts = studentFullName.split(/\s+/).filter(Boolean);
+              const studentInitials =
+                parts.length >= 2
+                  ? `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+                  : (parts[0]?.slice(0, 2) || 'S').toUpperCase();
+              return (
+                <div key={student.id} style={{ display: 'flex', alignItems: 'center', gap: '12px', padding: '16px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '10px' }}>
+                  <div style={{ width: '40px', height: '40px', borderRadius: '50%', background: 'rgba(56, 189, 248, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--primary)', fontWeight: '700', fontSize: '14px' }}>
+                    {studentInitials}
+                  </div>
+                  <div>
+                    <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)' }}>{studentFullName}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{student.student_code}</div>
+                  </div>
                 </div>
-                <div>
-                  <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)' }}>{student.first_name} {student.last_name}</div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{student.student_code}</div>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

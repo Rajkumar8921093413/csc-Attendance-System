@@ -55,6 +55,14 @@ class Student extends Model
     ];
 
     /**
+     * Combined full name helper without altering serialized JSON keys.
+     */
+    public function getFullNameAttribute(): string
+    {
+        return trim(($this->first_name ?? '') . ' ' . ($this->last_name ?? ''));
+    }
+
+    /**
      * Get the package of the student.
      */
     public function package()

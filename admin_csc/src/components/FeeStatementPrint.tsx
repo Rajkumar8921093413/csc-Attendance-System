@@ -88,7 +88,7 @@ const FeeStatementPrint: React.FC<FeeStatementPrintProps> = ({
           {filteredFees.map((fee, index) => (
             <tr key={fee.id || index} style={{ backgroundColor: index % 2 === 0 ? '#fff' : '#fafafa', borderBottom: '1px solid #eee' }}>
               <td style={{ padding: '10px' }}>{new Date(fee.created_at).toLocaleDateString()}</td>
-              <td style={{ padding: '10px', fontWeight: 'bold' }}>{fee.student?.first_name} {fee.student?.last_name}</td>
+              <td style={{ padding: '10px', fontWeight: 'bold' }}>{`${fee.student?.first_name || ''} ${fee.student?.last_name || ''}`.trim() || 'Student'}</td>
               <td style={{ padding: '10px' }}>{fee.student?.enrollment_no || '-'}</td>
               <td style={{ padding: '10px', textAlign: 'right' }}>₹{Number(fee.final_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>
               <td style={{ padding: '10px', textAlign: 'right', color: '#166534' }}>₹{Number(fee.paid_amount).toLocaleString('en-IN', { minimumFractionDigits: 2 })}</td>

@@ -427,7 +427,7 @@ const BatchAddEditPage: React.FC<BatchAddEditPageProps> = ({
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                                 <div style={{ fontSize: '14px', fontWeight: '600', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                  {student.first_name} {student.last_name}
+                                  {`${student.first_name || ''} ${student.last_name || ''}`.trim() || 'Student'}
                                   {student.status && (
                                     <span style={{ fontSize: '10px', padding: '2px 6px', borderRadius: '4px', background: student.status === 'Active' ? 'rgba(34, 197, 94, 0.1)' : 'rgba(239, 68, 68, 0.1)', color: student.status === 'Active' ? 'var(--success)' : 'var(--danger)', fontWeight: 'bold', textTransform: 'uppercase' }}>
                                       {student.status}

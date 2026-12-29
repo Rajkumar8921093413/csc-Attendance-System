@@ -592,7 +592,11 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
       </div>
     );
   };
-  const initials = `${(studentData.first_name || 'S')[0] || 'S'}${(studentData.last_name || '')[0] || ''}`.toUpperCase();
+  const nameParts = fullName.trim().split(/\s+/).filter(Boolean);
+  const initials =
+    nameParts.length >= 2
+      ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}`.toUpperCase()
+      : (nameParts[0]?.slice(0, 2) || 'S').toUpperCase();
   const birthdayNow = isBirthdayToday(studentData.dob);
   const bdayPhone = studentData.mobile || studentData.father_mobile || '';
   const bdayWaUrl = birthdayNow ? buildBirthdayWhatsAppUrl(fullName, bdayPhone, instituteProfile?.name) : null;

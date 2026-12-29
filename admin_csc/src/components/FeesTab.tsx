@@ -486,7 +486,7 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
         <PaymentModal 
           feeId={selectedFee.id}
           studentId={selectedFee.student?.id}
-          studentName={`${selectedFee.student?.first_name} ${selectedFee.student?.last_name}`}
+          studentName={`${selectedFee.student?.first_name || ''} ${selectedFee.student?.last_name || ''}`.trim() || 'Student'}
           pendingAmount={Number(selectedFee.pending_amount)}
           studentBookStatus={selectedFee.student?.book_summary?.book_status || selectedFee.student?.book_status}
           packageId={selectedFee.package_id ?? selectedFee.package?.id ?? selectedFee.student?.package_id}
@@ -506,7 +506,7 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
           issueBookFee?.student?.id
             ? {
                 id: issueBookFee.student.id,
-                name: `${issueBookFee.student.first_name} ${issueBookFee.student.last_name}`.trim(),
+                name: `${issueBookFee.student.first_name || ''} ${issueBookFee.student.last_name || ''}`.trim(),
                 enrollment_no: issueBookFee.student.enrollment_no || issueBookFee.student.student_code,
                 package_id: issueBookFee.package_id ?? issueBookFee.package?.id ?? issueBookFee.student.package_id,
                 package_name: issueBookFee.package?.package_name,

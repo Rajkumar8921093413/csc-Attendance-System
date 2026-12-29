@@ -46,7 +46,7 @@ export const studentService = {
       return {
         id: item.id.toString(),
         code: item.student_code,
-        name: `${item.first_name} ${item.last_name}`,
+        name: `${item.first_name || ''} ${item.last_name || ''}`.trim(),
         type: item.category,
         schoolCollegeCompany:
           item.category === 'School' || item.category === 'College'

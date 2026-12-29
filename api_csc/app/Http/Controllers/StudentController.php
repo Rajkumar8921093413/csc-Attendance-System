@@ -165,9 +165,23 @@ class StudentController extends Controller
             }
         }
 
+        // Normalize single Full Name field or legacy first_name + last_name cleanly before validation
+        if ($request->filled('full_name')) {
+            $request->merge([
+                'first_name' => trim((string) $request->input('full_name')),
+                'last_name' => '',
+            ]);
+        } else {
+            $request->merge([
+                'first_name' => trim((string) ($request->input('first_name') ?? '')),
+                'last_name' => trim((string) ($request->input('last_name') ?? '')),
+            ]);
+        }
+
         $validated = $request->validate([
+            'full_name' => 'nullable|string|max:255',
             'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
+            'last_name' => 'nullable|string|max:255',
             'enrollment_no' => 'nullable|string|unique:students,enrollment_no',
             'common_ent_no' => 'nullable|string|unique:students,common_ent_no',
             'offer_id' => 'nullable|integer|exists:offers,id',
@@ -256,10 +270,11 @@ class StudentController extends Controller
             $studentData = array_merge($validated, [
                 'student_code' => $studentCode,
                 'photo' => $photoPath,
+                'last_name' => (string) ($validated['last_name'] ?? ''),
             ]);
             
             // Remove non-student-table fields before Student::create()
-            unset($studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id'], $studentData['send_whatsapp'], $studentData['send_whatsapp_parent']);
+            unset($studentData['full_name'], $studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id'], $studentData['send_whatsapp'], $studentData['send_whatsapp_parent']);
             
             $student = Student::create($studentData);
 
@@ -501,6 +516,14 @@ class StudentController extends Controller
             $student = Student::findOrFail($id);
 
             $studentData = $request->except(['siblings', 'documents', 'document_names', 'deleted_document_ids', 'delete_photo']);
+
+            if ($request->filled('full_name')) {
+                $studentData['first_name'] = trim((string) $request->input('full_name'));
+                $studentData['last_name'] = '';
+            } elseif (array_key_exists('last_name', $studentData) && $studentData['last_name'] === null) {
+                $studentData['last_name'] = '';
+            }
+            unset($studentData['full_name']);
             
             if (empty($studentData['offer_id'])) {
                 $studentData['offer_id'] = null;
@@ -770,7 +793,7 @@ class StudentController extends Controller
                 // Create student
                 $student = Student::create([
                     'first_name' => trim($row[$colName]),
-                    'last_name' => null,
+                    'last_name' => '',
                     'mobile' => $mobile,
                     'package_id' => $package->id,
                     'student_code' => $studentCode,

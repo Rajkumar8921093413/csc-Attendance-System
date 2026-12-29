@@ -464,7 +464,7 @@ const PosTab: React.FC<PosTabProps> = ({
       setIssuingStudentTarget({
         student: {
           id: stu.id,
-          name: `${stu.first_name} ${stu.last_name}`.trim(),
+          name: `${stu.first_name || ''} ${stu.last_name || ''}`.trim(),
           enrollment_no: stu.enrollment_no || stu.student_code,
           package_id: stu.package_id,
           package_name: stu.package?.package_name,
@@ -1777,7 +1777,7 @@ const PosTab: React.FC<PosTabProps> = ({
                         <tr key={stu.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                           <td>
                             <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                              {stu.first_name} {stu.last_name}
+                              {`${stu.first_name || ''} ${stu.last_name || ''}`.trim() || 'Student'}
                             </div>
                             <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{stu.mobile || '—'}</div>
                           </td>
@@ -1887,7 +1887,7 @@ const PosTab: React.FC<PosTabProps> = ({
                       <tr key={bi.id} style={{ borderBottom: '1px solid var(--border-glass)' }}>
                         <td style={{ whiteSpace: 'nowrap', fontSize: '12.5px' }}>{bi.issued_date?.split('T')[0]}</td>
                         <td style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {bi.student ? `${bi.student.first_name} ${bi.student.last_name}` : `Student #${bi.student_id}`}
+                          {bi.student ? `${bi.student.first_name || ''} ${bi.student.last_name || ''}`.trim() : `Student #${bi.student_id}`}
                         </td>
                         <td style={{ whiteSpace: 'nowrap' }}>
                           <span className="pos-code-pill">{bi.student?.enrollment_no || bi.student?.student_code || '—'}</span>

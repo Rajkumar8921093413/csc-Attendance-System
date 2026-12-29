@@ -129,7 +129,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '350px', overflowY: 'auto' }} className="custom-scrollbar">
             {today.recent_admissions?.map((adm: any, idx: number) => (
               <div key={idx} style={{ display: 'flex', flexDirection: 'column', gap: '4px', padding: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', borderRadius: '8px', borderLeft: '3px solid var(--accent-cyan)' }}>
-                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{adm.first_name} {adm.last_name}</span>
+                <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{`${adm.first_name || ''} ${adm.last_name || ''}`.trim() || 'Student'}</span>
                 <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{adm.package_name || 'No Package'}</span>
               </div>
             ))}
@@ -521,7 +521,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
             {recent_admissions.length > 0 ? recent_admissions.map((adm: any, idx: number) => (
               <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'var(--bg-main)', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
                 <div>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{adm.first_name} {adm.last_name}</div>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{`${adm.first_name || ''} ${adm.last_name || ''}`.trim() || 'Student'}</div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{adm.enrollment_no} • {adm.package_name || 'No Package'}</div>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
@@ -540,7 +540,7 @@ const PerformanceMonitorTab: React.FC<PerformanceMonitorTabProps> = ({ triggerTo
             {top_defaulters.length > 0 ? top_defaulters.map((def: any, idx: number) => (
               <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px', background: 'rgba(239, 68, 68, 0.05)', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.1)' }}>
                 <div>
-                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{def.first_name} {def.last_name}</div>
+                  <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{`${def.first_name || ''} ${def.last_name || ''}`.trim() || 'Student'}</div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{def.mobile || 'No Mobile'}</div>
                 </div>
                 <div style={{ textAlign: 'right' }}>

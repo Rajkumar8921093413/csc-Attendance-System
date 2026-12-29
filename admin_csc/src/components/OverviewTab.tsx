@@ -901,7 +901,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                          {def.first_name} {def.last_name}
+                          {`${def.first_name || ''} ${def.last_name || ''}`.trim() || 'Student'}
                         </div>
                         <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{def.mobile || 'No Mobile'}</div>
                       </div>
@@ -1010,7 +1010,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
                 >
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                      {adm.first_name} {adm.last_name}
+                      {`${adm.first_name || ''} ${adm.last_name || ''}`.trim() || 'Student'}
                     </div>
                     <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
                       {adm.enrollment_no || 'Pending ID'} • {adm.package_name || 'No Package'}

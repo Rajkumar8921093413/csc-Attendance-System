@@ -26,8 +26,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   if (!show || !studentData) return null;
 
   const [formData, setFormData] = useState({
-    first_name: studentData.first_name || '',
-    last_name: studentData.last_name || '',
+    full_name: `${studentData.first_name || ''} ${studentData.last_name || ''}`.trim(),
     gender: studentData.gender || 'Male',
     religion: studentData.religion || '',
     community: studentData.community || '',
@@ -251,8 +250,9 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.first_name || !formData.last_name || !formData.mobile) {
-      triggerToast('Please fill out required core fields (Name, Mobile)', 'info');
+    const cleanedFullName = formData.full_name.trim();
+    if (!cleanedFullName || !formData.mobile) {
+      triggerToast('Please fill out required core fields (Full Name, Mobile)', 'info');
       return;
     }
     
@@ -264,10 +264,14 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       Object.entries(formData).forEach(([key, value]) => {
         if (key === 'batch_ids') {
           payload.append('batch_ids', JSON.stringify(formData.batch_ids));
-        } else if (value !== undefined && value !== null && key !== 'enrollment_no_staff') {
+        } else if (key !== 'full_name' && value !== undefined && value !== null && key !== 'enrollment_no_staff') {
           payload.append(key, value as string);
         }
       });
+
+      payload.append('full_name', cleanedFullName);
+      payload.append('first_name', cleanedFullName);
+      payload.append('last_name', '');
 
       if (formData.enrollment_no_staff) {
         payload.append('enrollment_no', getEnrollmentPrefix() + formData.enrollment_no_staff);
@@ -388,13 +392,17 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
               </div>
 
               <div className="responsive-grid-2">
-                <div className="form-group">
-                  <label className="form-label">First Name *</label>
-                  <input type="text" name="first_name" className="glass-input" value={formData.first_name} onChange={handleChange} required />
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Last Name *</label>
-                  <input type="text" name="last_name" className="glass-input" value={formData.last_name} onChange={handleChange} required />
+                <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                  <label className="form-label">Full Name *</label>
+                  <input
+                    type="text"
+                    name="full_name"
+                    className="glass-input"
+                    placeholder="Enter student's full name"
+                    value={formData.full_name}
+                    onChange={handleChange}
+                    required
+                  />
                 </div>
                 <div className="form-group">
                   <label className="form-label">Mobile *</label>
@@ -838,7 +846,7 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
       <StudentPhotoModal
         isOpen={isPhotoModalOpen}
         onClose={() => setIsPhotoModalOpen(false)}
-        studentName={`${formData.first_name} ${formData.last_name}`.trim()}
+        studentName={formData.full_name.trim()}
         onSelectFile={(file) => {
           setPhotoFile(file);
           setDeletePhoto(true);
