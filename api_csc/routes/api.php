@@ -131,7 +131,12 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Batches
     Route::get('/batches/list', [BatchController::class, 'list']);
-    Route::apiResource('batches', BatchController::class)->middleware('check.permission:batches,view');
+    Route::get('/batches', [BatchController::class, 'index'])->middleware('check.permission:batches,view');
+    Route::get('/batches/{batch}', [BatchController::class, 'show'])->middleware('check.permission:batches,view');
+    Route::post('/batches', [BatchController::class, 'store'])->middleware('check.permission:batches,add');
+    Route::put('/batches/{batch}', [BatchController::class, 'update'])->middleware('check.permission:batches,edit');
+    Route::patch('/batches/{batch}', [BatchController::class, 'update'])->middleware('check.permission:batches,edit');
+    Route::delete('/batches/{batch}', [BatchController::class, 'destroy'])->middleware('check.permission:batches,delete');
 
     // Offers
     Route::apiResource('offers', OfferController::class)->middleware('check.permission:offers,view');

@@ -804,7 +804,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               onClick={() => setIsIssueBookModalOpen(true)}
             >
               {bookAggregates.needsAttention && <span className="book-alert-dot" />}
-              <BookOpen size={14} />
+              <App3DIcon name="books" size={15} />
               <span>{bookAggregates.needsAttention ? 'Issue Pending Books' : 'Issue Books'}</span>
             </button>
           )}
@@ -858,7 +858,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               className="btn-primary"
               onClick={() => setIsEditModalOpen(true)}
             >
-              <Pencil size={14} />
+              <App3DIcon name="edit" size={15} />
               <span>Edit Profile</span>
             </button>
           )}
@@ -869,7 +869,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
               className="btn-danger"
               onClick={() => setIsDeleteConfirmOpen(true)}
             >
-              <Trash2 size={14} />
+              <App3DIcon name="trash" size={15} />
               <span>Delete</span>
             </button>
           )}

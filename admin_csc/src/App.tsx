@@ -906,6 +906,33 @@ function App() {
     }
   };
 
+  const handleDeleteBatch = async (batch: any) => {
+    try {
+      await batchService.deleteBatch(batch.id);
+      setBatches(prev => prev.filter(b => b.id !== batch.id));
+
+      try {
+        const updatedBatches = await batchService.getBatches(1);
+        setBatches(updatedBatches.data || []);
+        setHasMoreBatches(updatedBatches.current_page < updatedBatches.last_page);
+        setBatchPage(updatedBatches.current_page);
+      } catch {
+        // Keep optimistic removal if background refresh fails
+      }
+
+      if (viewingBatch?.id === batch.id || activeTab === 'batch_view') {
+        setViewingBatch(null);
+        setActiveTab('batches');
+      }
+
+      triggerToast(`Batch "${batch.batch_name}" deleted successfully.`, 'success');
+    } catch (error: any) {
+      console.error('Failed to delete batch:', error);
+      triggerToast(error?.message || 'Failed to delete batch.', 'warning');
+      throw error;
+    }
+  };
+
   return (
     <div className="app-container">
       {/* Floating AI Chat Widget */}
@@ -1153,6 +1180,7 @@ function App() {
                   onAddBatchTrigger={() => { setEditingBatch(null); setActiveTab('batch_add'); }}
                   onEditBatchTrigger={(batch) => { setEditingBatch(batch); setActiveTab('batch_edit'); }}
                   onViewBatchTrigger={(batch) => { setViewingBatch(batch); setActiveTab('batch_view'); }}
+                  onDeleteBatchTrigger={handleDeleteBatch}
                   currentUser={currentUser}
                 />
               )}
@@ -1171,6 +1199,12 @@ function App() {
                 <BatchViewPage
                   batch={viewingBatch}
                   onBack={() => setActiveTab('batches')}
+                  currentUser={currentUser}
+                  onEdit={(b) => {
+                    setEditingBatch(b);
+                    setActiveTab('batch_edit');
+                  }}
+                  onDelete={handleDeleteBatch}
                 />
               )}
 

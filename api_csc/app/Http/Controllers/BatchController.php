@@ -4,6 +4,8 @@ namespace App\Http\Controllers;
 
 use App\Models\Batch;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class BatchController extends Controller
 {
@@ -29,7 +31,9 @@ class BatchController extends Controller
 
     public function index(Request $request)
     {
-        $query = Batch::with(['course', 'trainer', 'students'])->orderBy('id', 'desc');
+        $query = Batch::with(['course', 'trainer', 'students'])
+            ->withCount('studentAttendance')
+            ->orderBy('id', 'desc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -85,7 +89,9 @@ class BatchController extends Controller
      */
     public function show(int|string $id)
     {
-        $batch = Batch::with(['course', 'trainer', 'students'])->findOrFail($id);
+        $batch = Batch::with(['course', 'trainer', 'students'])
+            ->withCount('studentAttendance')
+            ->findOrFail($id);
         return response()->json($batch);
     }
 
@@ -133,14 +139,40 @@ class BatchController extends Controller
     }
 
     /**
-     * Remove the specified batch from storage.
+     * Remove the specified batch from storage safely inside a transaction.
      */
-    public function destroy(int|string $id)
+    public function destroy(Request $request, int|string $id)
     {
-        $batch = Batch::findOrFail($id);
-        $batch->delete();
+        $result = DB::transaction(function () use ($request, $id) {
+            $batch = Batch::withCount(['students', 'studentAttendance'])->findOrFail($id);
+            $batchName = $batch->batch_name;
+            $studentCount = (int) $batch->students_count;
+            $attendanceCount = (int) $batch->student_attendance_count;
 
-        return response()->json(['message' => 'Batch deleted successfully']);
+            $batch->delete();
+
+            if (Schema::hasTable('activity_logs')) {
+                \App\Models\ActivityLog::create([
+                    'user_id' => $request->user()?->id,
+                    'module_name' => 'batches',
+                    'action' => "Deleted batch {$batchName} (ID #{$id}; unlinked {$studentCount} students, removed {$attendanceCount} attendance logs)",
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+
+            return [
+                'deleted_id' => (int) $id,
+                'unlinked_students' => $studentCount,
+                'deleted_attendance_logs' => $attendanceCount,
+            ];
+        });
+
+        return response()->json([
+            'message' => 'Batch deleted successfully.',
+            'deleted_id' => $result['deleted_id'],
+            'unlinked_students' => $result['unlinked_students'],
+            'deleted_attendance_logs' => $result['deleted_attendance_logs'],
+        ]);
     }
 
     /**

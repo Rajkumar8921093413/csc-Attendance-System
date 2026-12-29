@@ -67,14 +67,15 @@ export const batchService = {
   /**
    * Delete a batch.
    */
-  async deleteBatch(id: string | number): Promise<void> {
+  async deleteBatch(id: string | number): Promise<any> {
     const response = await apiFetch(`${API_BASE_URL}/batches/${id}`, {
       method: 'DELETE',
     });
 
     if (!response.ok) {
-      throw new Error(`Failed to delete batch: ${response.statusText}`);
+      throw await handleApiError(response, 'Failed to delete batch.');
     }
+    return await response.json();
   },
 
   /**

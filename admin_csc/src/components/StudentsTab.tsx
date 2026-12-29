@@ -1,14 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import {
-  Filter,
-  RotateCcw,
-  RefreshCw,
-  Eye,
-  Pencil,
-  BookOpen,
-  Trash2,
-} from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
 import TableSkeleton from './TableSkeleton';
@@ -556,7 +548,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
               disabled={studentsLoading}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}
             >
-              <RefreshCw size={14} className={studentsLoading ? 'spin-animation' : ''} />
+              <App3DIcon name="refresh" size={15} className={studentsLoading ? 'spin-animation' : ''} />
               <span>Refresh</span>
             </button>
           )}
@@ -769,7 +761,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
               className={`quick-pill${showColumnFilters || activeColFilterCount > 0 ? ' active' : ''}`}
               style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}
             >
-              <Filter size={13} />
+              <App3DIcon name="filter" size={15} />
               <span>Column Filters</span>
               {activeColFilterCount > 0 && (
                 <span
@@ -975,13 +967,15 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     {
                       key: 'view',
                       label: 'View Profile',
-                      icon: <Eye size={14} />,
+                      icon: <App3DIcon name="visible" size={17} />,
                       onClick: () => onStudentClick?.(stu.id),
                     },
                     {
                       key: 'edit',
                       label: loadingEditId === stu.id ? 'Loading...' : 'Edit Student',
-                      icon: <Pencil size={14} />,
+                      icon: loadingEditId === stu.id ? <span className="spinner spinner-sm" /> : <App3DIcon name="edit" size={17} />,
+                      variant: 'primary',
+                      loading: loadingEditId === stu.id,
                       hidden: !canEdit,
                       disabled: loadingEditId === stu.id,
                       onClick: () => handleOpenEdit(stu),
@@ -989,7 +983,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     {
                       key: 'issue-books',
                       label: needsBookAttention ? 'Issue Pending Books' : 'Manage Books',
-                      icon: <BookOpen size={14} />,
+                      icon: <App3DIcon name="books" size={17} />,
                       variant: needsBookAttention ? 'primary' : 'default',
                       hidden: !canIssuePos,
                       onClick: () =>
@@ -1005,7 +999,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     {
                       key: 'delete',
                       label: 'Delete Student',
-                      icon: <Trash2 size={14} />,
+                      icon: <App3DIcon name="trash" size={17} />,
                       variant: 'danger',
                       dividerBefore: true,
                       hidden: !canDelete,

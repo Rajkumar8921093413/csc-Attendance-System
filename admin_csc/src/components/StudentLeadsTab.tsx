@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { CheckCircle, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
 import App3DIcon, { type Icon3DName } from './App3DIcon';
 import type { StudentLead, LeadStats, User } from '../types';
 import { studentLeadService } from '../services/studentLeadService';
@@ -974,7 +974,7 @@ const StudentLeadsTab: React.FC<StudentLeadsTabProps> = ({
                               : {
                                   key: 'admitted',
                                   label: 'Already Admitted',
-                                  icon: <CheckCircle size={15} />,
+                                  icon: <App3DIcon name="ok" size={17} />,
                                   variant: 'success',
                                   disabled: true,
                                 },

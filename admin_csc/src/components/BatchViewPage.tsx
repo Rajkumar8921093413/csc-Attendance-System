@@ -1,14 +1,66 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, Users, Building, Clock, UserSquare2 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import ConfirmDialog from './ConfirmDialog';
 
 interface BatchViewPageProps {
   batch: any;
   onBack: () => void;
+  currentUser?: any;
+  onEdit?: (batch: any) => void;
+  onDelete?: (batch: any) => Promise<void>;
 }
 
-const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
+const BatchViewPage: React.FC<BatchViewPageProps> = ({
+  batch,
+  onBack,
+  currentUser,
+  onEdit,
+  onDelete,
+}) => {
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
   if (!batch) return null;
+
+  const checkPermission = (moduleName: string, action: 'view' | 'add' | 'edit' | 'delete') => {
+    if (!currentUser) return false;
+    if (currentUser?.role === 'Super Admin') return true;
+    if (!currentUser?.permissions) return false;
+    const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
+    return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
+
+  const buildDeleteMessage = (): string => {
+    const enrolledCount = Number(batch.students?.length ?? 0);
+    const attendanceCount = Number(batch.student_attendance_count ?? 0);
+    const parts: string[] = [`Are you sure you want to delete "${batch.batch_name}"?`];
+    if (enrolledCount > 0) {
+      parts.push(
+        `${enrolledCount} enrolled student(s) will be unlinked from this batch (student profiles will NOT be deleted).`
+      );
+    }
+    if (attendanceCount > 0) {
+      parts.push(
+        `WARNING: ${attendanceCount} attendance record(s) linked to this batch will be permanently deleted. If you want to preserve attendance history, edit the batch status to "Completed" or "Cancelled" instead.`
+      );
+    }
+    if (enrolledCount === 0 && attendanceCount === 0) {
+      parts.push('This batch has no enrolled students or attendance records and can be safely removed.');
+    }
+    return parts.join('\n\n');
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!onDelete) return;
+    setIsDeleting(true);
+    try {
+      await onDelete(batch);
+      setConfirmDeleteOpen(false);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   const formatTime = (timeString: string) => {
     if (!timeString) return '';
@@ -38,21 +90,46 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
     <div className="fade-in" style={{ paddingBottom: '40px' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '32px' }}>
-        <button onClick={onBack} style={{ background: 'var(--bg-card)', border: '1px solid var(--border-glass)', borderRadius: '50%', width: '40px', height: '40px', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', color: 'var(--text-primary)' }}>
-          <ArrowLeft size={20} />
-        </button>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
-              <App3DIcon name="school" size={28} />
-            </span>
-            <h2 className="page-title" style={{ margin: 0 }}>{batch.batch_name}</h2>
-            <span style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: getStatusColor(batch.status), background: 'var(--bg-card)', border: '1px solid var(--border-glass)', padding: '4px 10px', borderRadius: '12px' }}>
-              {batch.status}
-            </span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap', marginBottom: '32px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', minWidth: 0 }}>
+          <button type="button" onClick={onBack} className="glass-btn" style={{ borderRadius: '50%', width: '40px', height: '40px', padding: 0 }} aria-label="Back to batches">
+            <ArrowLeft size={18} />
+          </button>
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+              <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+                <App3DIcon name="school" size={28} />
+              </span>
+              <h2 className="page-title" style={{ margin: 0 }}>{batch.batch_name}</h2>
+              <span style={{ fontSize: '11px', fontWeight: '700', textTransform: 'uppercase', color: getStatusColor(batch.status), background: 'var(--bg-card)', border: '1px solid var(--border-glass)', padding: '4px 10px', borderRadius: '12px' }}>
+                {batch.status}
+              </span>
+            </div>
+            <p className="page-subtitle">Detailed operational overview and enrolled students.</p>
           </div>
-          <p className="page-subtitle">Detailed operational overview and enrolled students.</p>
+        </div>
+
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+          {onEdit && checkPermission('batches', 'edit') && (
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={() => onEdit(batch)}
+            >
+              <App3DIcon name="edit" size={15} />
+              <span>Edit Batch</span>
+            </button>
+          )}
+          {onDelete && checkPermission('batches', 'delete') && (
+            <button
+              type="button"
+              className="btn-danger"
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              <App3DIcon name="trash" size={15} />
+              <span>Delete Batch</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -157,6 +234,19 @@ const BatchViewPage: React.FC<BatchViewPageProps> = ({ batch, onBack }) => {
           </div>
         )}
       </div>
+
+      <ConfirmDialog
+        isOpen={confirmDeleteOpen}
+        title="Delete Batch"
+        message={buildDeleteMessage()}
+        confirmLabel="Delete Permanently"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!isDeleting) setConfirmDeleteOpen(false);
+        }}
+      />
 
     </div>
   );

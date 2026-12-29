@@ -4,6 +4,7 @@ import App3DIcon from './App3DIcon';
 import CardGridSkeleton from './CardGridSkeleton';
 import EmptyState from './EmptyState';
 import AppLoader from './AppLoader';
+import ConfirmDialog from './ConfirmDialog';
 
 import type { User } from '../types';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
@@ -16,6 +17,7 @@ interface BatchesTabProps {
   onAddBatchTrigger: () => void;
   onEditBatchTrigger: (batch: any) => void;
   onViewBatchTrigger: (batch: any) => void;
+  onDeleteBatchTrigger: (batch: any) => Promise<void>;
   currentUser: User | null;
 }
 
@@ -27,9 +29,12 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
   onAddBatchTrigger, 
   onEditBatchTrigger,
   onViewBatchTrigger,
+  onDeleteBatchTrigger,
   currentUser
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const observerTarget = useInfiniteScroll<HTMLDivElement>({
     hasMore: Boolean(hasMoreBatches),
@@ -43,6 +48,38 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
     if (!currentUser?.permissions) return false;
     const perm = currentUser.permissions.find((p: any) => p.module_name === moduleName);
     return perm?.[`can_${action}`] === 1 || perm?.[`can_${action}`] === true;
+  };
+
+  const buildDeleteMessage = (batch: any): string => {
+    if (!batch) return '';
+    const enrolledCount = Number(batch.students?.length ?? 0);
+    const attendanceCount = Number(batch.student_attendance_count ?? 0);
+    const parts: string[] = [`Are you sure you want to delete "${batch.batch_name}"?`];
+    if (enrolledCount > 0) {
+      parts.push(
+        `${enrolledCount} enrolled student(s) will be unlinked from this batch (student profiles will NOT be deleted).`
+      );
+    }
+    if (attendanceCount > 0) {
+      parts.push(
+        `WARNING: ${attendanceCount} attendance record(s) linked to this batch will be permanently deleted. If you want to preserve attendance history, edit the batch status to "Completed" or "Cancelled" instead.`
+      );
+    }
+    if (enrolledCount === 0 && attendanceCount === 0) {
+      parts.push('This batch has no enrolled students or attendance records and can be safely removed.');
+    }
+    return parts.join('\n\n');
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    setIsDeleting(true);
+    try {
+      await onDeleteBatchTrigger(deleteTarget);
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (batchesLoading && batches.length === 0) {
@@ -127,7 +164,7 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
             />
           </div>
           {checkPermission('batches', 'add') && (
-            <button className="tab-button active" onClick={onAddBatchTrigger} style={{ display: 'flex', alignItems: 'center', gap: '8px', height: '44px', margin: 0 }}>
+            <button className="btn-primary" onClick={onAddBatchTrigger} style={{ height: '44px' }}>
               <App3DIcon name="plus" size={16} /> New Batch
             </button>
           )}
@@ -225,13 +262,36 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>/ {batch.max_students} Students</span>
                 </div>
                 
-                <div style={{ display: 'flex', gap: '8px' }}>
-                  <button className="tab-button" onClick={() => onViewBatchTrigger(batch)} style={{ padding: '6px 12px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                    View
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="glass-btn glass-btn-sm"
+                    onClick={() => onViewBatchTrigger(batch)}
+                  >
+                    <App3DIcon name="visible" size={15} />
+                    <span>View</span>
                   </button>
-                  <button className="tab-button active" onClick={() => onEditBatchTrigger(batch)} style={{ padding: '6px 12px', fontSize: '12px' }}>
-                    Edit
-                  </button>
+                  {checkPermission('batches', 'edit') && (
+                    <button
+                      type="button"
+                      className="btn-primary glass-btn-sm"
+                      onClick={() => onEditBatchTrigger(batch)}
+                    >
+                      <App3DIcon name="edit" size={15} />
+                      <span>Edit</span>
+                    </button>
+                  )}
+                  {checkPermission('batches', 'delete') && (
+                    <button
+                      type="button"
+                      className="btn-danger glass-btn-sm"
+                      onClick={() => setDeleteTarget(batch)}
+                      title="Delete Batch"
+                    >
+                      <App3DIcon name="trash" size={15} />
+                      <span>Delete</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -250,6 +310,19 @@ const BatchesTab: React.FC<BatchesTabProps> = ({
           )}
         </div>
       )}
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        title="Delete Batch"
+        message={buildDeleteMessage(deleteTarget)}
+        confirmLabel="Delete Permanently"
+        variant="danger"
+        isLoading={isDeleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!isDeleting) setDeleteTarget(null);
+        }}
+      />
 
     </div>
   );
