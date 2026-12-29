@@ -150,14 +150,14 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
     <div
       className="tax-invoice-sheet"
       style={{
-        padding: '22px 26px',
+        padding: '14px 18px',
         fontFamily: "'Inter', 'Segoe UI', Arial, sans-serif",
         color: '#111111',
         backgroundColor: '#ffffff',
         maxWidth: '794px',
         margin: '0 auto',
-        fontSize: '11.5px',
-        lineHeight: 1.45,
+        fontSize: '11px',
+        lineHeight: 1.4,
         boxSizing: 'border-box',
       }}
     >
@@ -535,8 +535,8 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
           justifyContent: 'space-between',
           alignItems: 'flex-end',
           gap: '24px',
-          marginTop: '34px',
-          paddingTop: '10px',
+          marginTop: '24px',
+          paddingTop: '6px',
         }}
       >
         <div style={{ width: '38%', textAlign: 'center' }}>

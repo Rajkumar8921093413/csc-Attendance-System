@@ -147,10 +147,16 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
         <button 
           onClick={() => {
             setIsPrinting(true);
+            document.body.classList.add('printing-portal-mode');
+            const cleanup = () => {
+              document.body.classList.remove('printing-portal-mode');
+              setIsPrinting(false);
+            };
+            window.addEventListener('afterprint', cleanup, { once: true });
             setTimeout(() => {
               window.print();
-              setTimeout(() => setIsPrinting(false), 500);
-            }, 100);
+              setTimeout(cleanup, 1200);
+            }, 120);
           }}
           className="btn-primary" 
           style={{ padding: '10px 20px', display: 'flex', alignItems: 'center', gap: '8px' }}

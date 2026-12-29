@@ -162,11 +162,25 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
     fetchBookChecklist();
   }, [fetchStudentDetails, fetchBookChecklist]);
 
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('printing-portal-mode');
+    };
+  }, []);
+
   const handlePrint = (fee: any, payment: any = null) => {
     setPrintData({ fee, payment });
+    document.body.classList.add('printing-portal-mode');
+
+    const cleanup = () => {
+      document.body.classList.remove('printing-portal-mode');
+      setPrintData(null);
+    };
+
+    window.addEventListener('afterprint', cleanup, { once: true });
     setTimeout(() => {
       window.print();
-    }, 280);
+    }, 180);
   };
 
   const handleCopy = (label: string, text: string) => {

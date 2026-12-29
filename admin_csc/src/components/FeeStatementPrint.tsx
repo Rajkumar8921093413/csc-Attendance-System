@@ -30,7 +30,7 @@ const FeeStatementPrint: React.FC<FeeStatementPrintProps> = ({
   const printDate = new Date().toLocaleDateString() + ' ' + new Date().toLocaleTimeString();
 
   return (
-    <div className="print-container" style={{ padding: '40px', fontFamily: 'Arial, sans-serif', color: '#000', backgroundColor: '#fff', minHeight: '100vh' }}>
+    <div className="print-only print-container" style={{ padding: '40px', fontFamily: 'Arial, sans-serif', color: '#000', backgroundColor: '#fff', minHeight: '100vh' }}>
       
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #000', paddingBottom: '20px', marginBottom: '20px' }}>
