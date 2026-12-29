@@ -258,6 +258,125 @@
   box-shadow: none;
 }
 
+/* ==========================================================================
+   MUSE AI-STYLE 3D TOY MASCOT FLOATING ASSISTANT
+   ========================================================================== */
+.ai-mascot-fab-wrap {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ai-mascot-tooltip {
+  padding: 6px 12px;
+  border-radius: 9999px;
+  background: var(--bg-modal);
+  border: 1px solid var(--border-glass);
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.ai-mascot-fab-wrap:hover .ai-mascot-tooltip {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.ai-mascot-fab {
+  position: relative;
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  border: 1.5px solid var(--primary);
+  background: linear-gradient(145deg, var(--bg-card), var(--bg-main));
+  box-shadow: 0 10px 28px -6px var(--primary-glow), 0 4px 12px rgba(0, 0, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.24s ease;
+  animation: aiMascotFloat 3.4s ease-in-out infinite;
+}
+
+.ai-mascot-fab.inactive {
+  opacity: 0.65;
+  cursor: not-allowed;
+  animation: none;
+  border-color: var(--border-glass);
+}
+
+.ai-mascot-fab.active:hover {
+  transform: translateY(-3px) scale(1.07);
+  box-shadow: 0 14px 34px -4px var(--primary-glow), 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.ai-mascot-halo {
+  position: absolute;
+  inset: -4px;
+  border-radius: 21px;
+  border: 2px solid var(--primary);
+  opacity: 0.45;
+  pointer-events: none;
+  animation: aiMascotHalo 2.6s ease-out infinite;
+}
+
+.ai-mascot-status-dot {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-main);
+}
+
+.ai-mascot-status-dot.online {
+  background: var(--success);
+  box-shadow: 0 0 8px var(--success);
+}
+
+.ai-mascot-status-dot.offline {
+  background: var(--text-muted);
+}
+
+@keyframes aiMascotFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes aiMascotHalo {
+  0% { transform: scale(0.96); opacity: 0.55; }
+  75%, 100% { transform: scale(1.18); opacity: 0; }
+}
+
+@keyframes aiMascotBlink {
+  0%, 44%, 48%, 92%, 96%, 100% { transform: scaleY(1); }
+  46%, 94% { transform: scaleY(0.12); }
+}
+
+.ai-mascot-eye {
+  animation: aiMascotBlink 4.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-mascot-fab,
+  .ai-mascot-halo,
+  .ai-mascot-eye {
+    animation: none;
+  }
+}
+
 .menu-item {
   display: flex;
   align-items: center;

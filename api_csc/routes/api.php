@@ -64,6 +64,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{id}/send-whatsapp', [StudentController::class, 'sendWhatsApp'])->middleware('check.permission:students,edit');
         Route::get('/{id}', [StudentController::class, 'show'])->middleware('check.permission:students,view');
         Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
+        Route::delete('/{id}', [StudentController::class, 'destroy'])->middleware('check.permission:students,delete');
     });
 
     // Student Leads (Pre-admission & School Database)

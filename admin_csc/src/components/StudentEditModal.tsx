@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Save, Plus, Trash2, User, DollarSign } from 'lucide-react';
 import { offerService } from '../services/offerService';
 import { packageService } from '../services/packageService';
@@ -8,6 +9,9 @@ import SearchableSelect from './SearchableSelect';
 import OfferModal from './OfferModal';
 import PackageModal from './PackageModal';
 import AppLoader from './AppLoader';
+import App3DIcon from './App3DIcon';
+import { useEscapeKey } from '../hooks/useEscapeKey';
+import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
 interface StudentEditModalProps {
   show: boolean;
@@ -224,6 +228,14 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
   };
 
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement | null>(null);
+
+  useEscapeKey(show && !isSubmitting && !isOfferModalOpen && !isPackageModalOpen, onClose);
+  useFormHotkeys({
+    isOpen: show && !isOfferModalOpen && !isPackageModalOpen,
+    onSubmit: () => formRef.current?.requestSubmit(),
+    enabled: !isSubmitting,
+  });
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     const { name, value, type } = e.target;
@@ -286,28 +298,57 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
     }
   };
 
-  return (
-    <div className="forgot-overlay" style={{ zIndex: 2000 }}>
-      <div className="glass-panel page-transition" style={{ width: '800px', maxWidth: '95vw', maxHeight: '90vh', padding: '0', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        
+  return createPortal(
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      onClick={() => {
+        if (!isSubmitting) onClose();
+      }}
+      style={{ zIndex: 2000, backgroundColor: 'var(--bg-modal-overlay)' }}
+    >
+      <div
+        className="glass-panel modern-modal-shell page-transition"
+        onClick={(e) => e.stopPropagation()}
+        style={{ width: '860px', maxWidth: '95vw' }}
+      >
         {/* Header */}
-        <div style={{ height: '64px', borderBottom: '1px solid var(--border-glass)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 24px', background: 'var(--bg-card)' }}>
-          <div>
-            <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>Edit Student Profile</h2>
-            <p style={{ fontSize: '13px', color: 'var(--text-muted)' }}>{studentData.student_code}</p>
+        <div className="modern-modal-header">
+          <div className="modern-modal-title-group">
+            <div className="modern-modal-icon">
+              <App3DIcon name="edit" size={20} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <h2 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Edit Student Profile
+              </h2>
+              <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                {studentData.student_code} {studentData.enrollment_no ? `• ${studentData.enrollment_no}` : ''}
+              </p>
+            </div>
           </div>
-          <button onClick={onClose} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer', padding: '4px' }}>
-            <X size={20} />
+          <button
+            type="button"
+            className="icon-button"
+            onClick={onClose}
+            disabled={isSubmitting}
+            aria-label="Close edit student modal"
+          >
+            <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, overflow: 'hidden' }}>
-          <div style={{ flex: 1, padding: '24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '32px' }}>
+        <form ref={formRef} onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          <div className="modern-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
             
             {/* Personal Info */}
-            <div>
-              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Personal Information</h4>
+            <div className="form-section-card" style={{ marginBottom: 0 }}>
+              <h4 className="form-section-title">
+                <span className="form-section-num">1</span>
+                <span>Personal Information &amp; Photo</span>
+              </h4>
               
               {/* Profile Photo Upload */}
               <div style={{ display: 'flex', alignItems: 'center', gap: '24px', marginBottom: '24px', padding: '16px', background: 'var(--bg-main)', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
@@ -414,8 +455,11 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             </div>
 
             {/* Category / Sub-Details */}
-            <div>
-              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Educational / Professional Details</h4>
+            <div className="form-section-card" style={{ marginBottom: 0 }}>
+              <h4 className="form-section-title">
+                <span className="form-section-num">2</span>
+                <span>Educational / Professional Details</span>
+              </h4>
               <div className="responsive-grid-2">
                 <div className="form-group">
                   <label className="form-label">Category</label>
@@ -457,8 +501,11 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             </div>
 
             {/* Guardian & Address */}
-            <div>
-              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Additional Information</h4>
+            <div className="form-section-card" style={{ marginBottom: 0 }}>
+              <h4 className="form-section-title">
+                <span className="form-section-num">3</span>
+                <span>Parents, Guardian &amp; Address</span>
+              </h4>
               <div className="responsive-grid-2">
                 <div className="form-group">
                   <label className="form-label">Father's Name</label>
@@ -484,8 +531,11 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
             </div>
 
             {/* Offer / Enrollment Configuration */}
-            <div>
-              <h4 style={{ fontSize: '14px', color: 'var(--primary)', marginBottom: '16px', borderBottom: '1px solid var(--border-glass)', paddingBottom: '8px' }}>Enrollment Configuration</h4>
+            <div className="form-section-card" style={{ marginBottom: 0 }}>
+              <h4 className="form-section-title">
+                <span className="form-section-num">4</span>
+                <span>Enrollment, Package &amp; Batches</span>
+              </h4>
               
               <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
                 <div className="form-group">
@@ -756,16 +806,21 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
           </div>
 
           {/* Footer Actions */}
-          <div style={{ padding: '16px 24px', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-card)', display: 'flex', justifyContent: 'flex-end', gap: '12px' }}>
-            <button type="button" onClick={onClose} className="tab-button" disabled={isSubmitting}>
-              Cancel
-            </button>
-            <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
-              {isSubmitting ? (
-                <AppLoader variant="button" />
-              ) : <Save size={16} />}
-              Save Changes
-            </button>
+          <div className="modern-modal-footer">
+            <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+              Shortcut: <kbd className="kbd-hint">Ctrl ↵</kbd> to save changes
+            </span>
+            <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <button type="button" onClick={onClose} className="glass-btn" disabled={isSubmitting}>
+                Cancel
+              </button>
+              <button type="submit" className="tab-button active" style={{ display: 'flex', alignItems: 'center', gap: '8px' }} disabled={isSubmitting}>
+                {isSubmitting ? (
+                  <AppLoader variant="button" />
+                ) : <Save size={16} />}
+                Save Changes
+              </button>
+            </div>
           </div>
         </form>
 
@@ -795,7 +850,8 @@ const StudentEditModal: React.FC<StudentEditModalProps> = ({ show, studentData, 
         }}
         triggerToast={triggerToast}
       />
-    </div>
+    </div>,
+    document.body
   );
 };
 

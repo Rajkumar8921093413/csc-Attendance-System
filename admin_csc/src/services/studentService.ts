@@ -34,29 +34,45 @@ export const studentService = {
     // Laravel paginate returns { data: [...], current_page: 1, ... }
     const rawData = json.data || [];
     
-    const students = rawData.map((item: any) => ({
-      id: item.id.toString(),
-      code: item.student_code,
-      name: `${item.first_name} ${item.last_name}`,
-      type: item.category,
-      schoolCollegeCompany: item.category === 'School' || item.category === 'College' 
-        ? item.school_college_name 
-        : item.company_name,
-      detail: item.category === 'School' || item.category === 'College' 
-        ? item.standard 
-        : item.manager_name,
-      mobile: item.mobile,
-      package: item.package ? item.package.package_name : 'No Package',
-      status: item.status || 'Active',
-      enrollment_no: item.enrollment_no,
-      common_ent_no: item.common_ent_no,
-      device_user_id: item.device_user_id,
-      face_encoding: item.face_encoding,
-      fingerprint_template: item.fingerprint_template,
-      certificate_status: item.certificate_status || 'Not Issued',
-      book_status: item.book_summary?.book_status || item.book_status || 'Not Issued',
-      book_summary: item.book_summary || null,
-    }));
+    const students = rawData.map((item: any) => {
+      const feesList = Array.isArray(item.fees) ? item.fees : [];
+      const latestFee = feesList.length > 0 ? feesList[feesList.length - 1] : null;
+      const resolvedFeeStatus = latestFee
+        ? latestFee.payment_status === 'Completed' || Number(latestFee.pending_amount) <= 0
+          ? 'Paid'
+          : latestFee.payment_status || 'Pending'
+        : 'No Fee';
+
+      return {
+        id: item.id.toString(),
+        code: item.student_code,
+        name: `${item.first_name} ${item.last_name}`,
+        type: item.category,
+        schoolCollegeCompany:
+          item.category === 'School' || item.category === 'College'
+            ? item.school_college_name
+            : item.company_name,
+        detail:
+          item.category === 'School' || item.category === 'College'
+            ? item.standard
+            : item.manager_name,
+        mobile: item.mobile,
+        package: item.package ? item.package.package_name : 'No Package',
+        package_id: item.package_id ?? item.package?.id ?? null,
+        fee_status: resolvedFeeStatus,
+        latest_fee_id: latestFee?.id ?? null,
+        pending_amount: latestFee ? Number(latestFee.pending_amount || 0) : 0,
+        status: item.status || 'Active',
+        enrollment_no: item.enrollment_no,
+        common_ent_no: item.common_ent_no,
+        device_user_id: item.device_user_id,
+        face_encoding: item.face_encoding,
+        fingerprint_template: item.fingerprint_template,
+        certificate_status: item.certificate_status || 'Not Issued',
+        book_status: item.book_summary?.book_status || item.book_status || 'Not Issued',
+        book_summary: item.book_summary || null,
+      };
+    });
 
     return {
       data: students,
@@ -149,5 +165,18 @@ export const studentService = {
       throw new Error(data.message || data.whatsapp?.error || 'Failed to send admission WhatsApp message');
     }
     return data;
+  },
+
+  /**
+   * Delete an enrolled student record (cascades ledger/attendance/documents).
+   */
+  async deleteStudent(id: string | number): Promise<{ success: boolean; message: string }> {
+    const response = await apiFetch(`${API_BASE_URL}/students/${id}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to delete student.');
+    }
+    return await response.json();
   }
 };

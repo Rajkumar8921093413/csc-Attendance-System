@@ -1045,6 +1045,9 @@ function App() {
                   }}
                   onStudentClick={handleStudentClick}
                   onAddStudent={() => setActiveTab('student_add')}
+                  onRefreshStudents={() => loadStudents(1, true)}
+                  onLowStockChanged={refreshLowStock}
+                  triggerToast={triggerToast}
                 />
               )}
 
@@ -1063,6 +1066,12 @@ function App() {
                   )}
                   onRefreshBirthdays={refreshBirthdays}
                   onLowStockChanged={refreshLowStock}
+                  onStudentDeleted={() => {
+                    setSelectedStudentId(null);
+                    setActiveTab('students');
+                    loadStudents(1, true);
+                    refreshLowStock();
+                  }}
                 />
               )}
 

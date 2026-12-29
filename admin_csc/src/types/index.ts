@@ -31,6 +31,10 @@ export interface Student {
   detail: string;
   mobile: string;
   package: string;
+  package_id?: number | null;
+  fee_status?: 'Paid' | 'Partial' | 'Pending' | 'No Fee' | string;
+  latest_fee_id?: number | null;
+  pending_amount?: number;
   status: 'Active' | 'Inactive' | 'Completed' | 'Transfer' | 'Dropout' | string;
   enrollment_no?: string;
   common_ent_no?: string;

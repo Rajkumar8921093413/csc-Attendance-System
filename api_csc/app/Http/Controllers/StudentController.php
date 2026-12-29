@@ -824,4 +824,52 @@ class StudentController extends Controller
             return response()->json(['error' => 'Import failed: ' . $e->getMessage()], 500);
         }
     }
+
+    /**
+     * Safely delete an enrolled student, clean up stored files, unlink lead/enquiry conversions, and log activity.
+     */
+    public function destroy(Request $request, string $id)
+    {
+        DB::transaction(function () use ($request, $id) {
+            $student = Student::with(['documents'])->findOrFail($id);
+            $studentLabel = trim(($student->first_name ?? '') . ' ' . ($student->last_name ?? ''))
+                . ' (' . ($student->enrollment_no ?: $student->student_code) . ')';
+
+            if (!empty($student->photo) && Storage::disk('public')->exists($student->photo)) {
+                Storage::disk('public')->delete($student->photo);
+            }
+
+            foreach ($student->documents as $doc) {
+                if (!empty($doc->file_path) && Storage::disk('public')->exists($doc->file_path)) {
+                    Storage::disk('public')->delete($doc->file_path);
+                }
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('student_leads')) {
+                \App\Models\StudentLead::where('converted_student_id', $student->id)
+                    ->update(['converted_student_id' => null]);
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('direct_enquiries')) {
+                \App\Models\DirectEnquiry::where('converted_student_id', $student->id)
+                    ->update(['converted_student_id' => null]);
+            }
+
+            $student->delete();
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('activity_logs')) {
+                \App\Models\ActivityLog::create([
+                    'user_id' => $request->user()?->id,
+                    'module_name' => 'students',
+                    'action' => "Deleted student {$studentLabel} (ID #{$id})",
+                    'ip_address' => $request->ip(),
+                ]);
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Student deleted successfully.',
+        ]);
+    }
 }

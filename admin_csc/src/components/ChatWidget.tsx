@@ -1,10 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Send, Bot, User, Minimize2, MapPin, Trash2, Copy, Check, Download, Menu, Edit2, Plus, X, MessageSquare } from 'lucide-react';
+import { Send, User, Minimize2, MapPin, Trash2, Copy, Check, Download, Menu, Edit2, Plus, X, MessageSquare } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiFetch } from '../utils/api';
 import ConfirmDialog from './ConfirmDialog';
-import App3DIcon from './App3DIcon';
+import AiMascotAvatar from './AiMascotAvatar';
 
 interface ChatMessage {
   id: string;
@@ -382,37 +382,25 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
 
   return (
     <>
-      {/* Floating Action Button */}
+      {/* Floating 3D Mascot Action Button */}
       {!isOpen && (
-        <button
-          onClick={() => setIsOpen(true)}
-          className={`chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
-          style={{
-            position: 'fixed',
-            bottom: '18px',
-            right: '18px',
-            width: '48px',
-            height: '48px',
-            borderRadius: '50%',
-            background: 'linear-gradient(135deg, var(--primary), var(--primary-hover))',
-            border: 'none',
-            color: 'var(--btn-primary-text)',
-            display: 'flex',
-            justifyContent: 'center',
-            alignItems: 'center',
-            cursor: geminiAiActive ? 'pointer' : 'not-allowed',
-            boxShadow: '0 8px 24px var(--primary-glow)',
-            zIndex: 9999,
-            transition: 'all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275)',
-            transform: 'scale(1)',
-            opacity: geminiAiActive ? 1 : 0.5
-          }}
-          onMouseEnter={(e) => { if (geminiAiActive) e.currentTarget.style.transform = 'scale(1.1)'; }}
-          onMouseLeave={(e) => { if (geminiAiActive) e.currentTarget.style.transform = 'scale(1)'; }}
-          title={geminiAiActive ? 'Open AI Assistant' : 'AI Offline'}
-        >
-          <App3DIcon name="ai" size={26} className={geminiAiActive ? 'pulse-indicator' : ''} />
-        </button>
+        <div className="ai-mascot-fab-wrap">
+          <span className="ai-mascot-tooltip">Ask CSC AI</span>
+          <button
+            type="button"
+            onClick={() => setIsOpen(true)}
+            className={`ai-mascot-fab chat-widget-fab ${geminiAiActive ? 'active' : 'inactive'}`}
+            title={geminiAiActive ? 'Ask CSC AI Assistant' : 'AI Offline'}
+            aria-label={geminiAiActive ? 'Ask CSC AI Assistant' : 'AI Offline'}
+          >
+            {geminiAiActive && <span className="ai-mascot-halo" aria-hidden="true" />}
+            <AiMascotAvatar size={42} animated={geminiAiActive} isOffline={!geminiAiActive} />
+            <span
+              className={`ai-mascot-status-dot ${geminiAiActive ? 'online' : 'offline'}`}
+              aria-hidden="true"
+            />
+          </button>
+        </div>
       )}
 
       {/* Chat Panel */}
@@ -573,8 +561,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
             >
               <Menu size={20} />
             </button>
-            <div style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center' }}>
-              <App3DIcon name="ai" size={24} />
+            <div style={{ width: '42px', height: '42px', borderRadius: '13px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
+              <AiMascotAvatar size={32} animated={geminiAiActive} isOffline={!geminiAiActive} />
             </div>
             <div>
               <h3 style={{ margin: '0 0 4px 0', fontSize: '16px', color: 'var(--text-primary)', fontWeight: '700' }}>AI Assistant</h3>
@@ -623,8 +611,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
               }}
             >
               {msg.role === 'model' && (
-                <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(236, 72, 153, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0, marginTop: '4px' }}>
-                  <Bot size={18} color="var(--secondary)" />
+                <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0, marginTop: '4px' }}>
+                  <AiMascotAvatar size={24} animated={false} isOffline={!geminiAiActive} />
                 </div>
               )}
               
@@ -726,8 +714,8 @@ const ChatWidget: React.FC<ChatWidgetProps> = ({ theme: _theme, geminiAiActive }
           
           {isLoading && (
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', alignSelf: 'flex-start', maxWidth: '85%' }}>
-              <div style={{ width: '32px', height: '32px', borderRadius: '50%', background: 'rgba(236, 72, 153, 0.1)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
-                <Bot size={18} color="var(--secondary)" />
+              <div style={{ width: '32px', height: '32px', borderRadius: '10px', background: 'var(--bg-main)', border: '1px solid var(--border-glass)', display: 'flex', justifyContent: 'center', alignItems: 'center', flexShrink: 0 }}>
+                <AiMascotAvatar size={24} animated={true} />
               </div>
               <div style={{ background: 'var(--bg-card)', padding: '16px', borderRadius: '18px 18px 18px 4px', border: '1px solid var(--border-glass)', display: 'flex', gap: '6px' }}>
                 <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'var(--text-muted)', animation: 'bounce 1.4s infinite ease-in-out both' }}></span>

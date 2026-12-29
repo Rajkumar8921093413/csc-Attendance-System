@@ -284,7 +284,18 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   };
 
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [documentFiles, setDocumentFiles] = useState<{ file: File; name: string }[]>([]);
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(photoFile);
+    setPhotoPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photoFile]);
   const [siblings, setSiblings] = useState<any[]>([]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -594,12 +605,59 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
               </div>
               <div className="form-group" style={{ gridColumn: '1 / -1' }}>
                 <label>Student Photo</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                  <label className="btn-secondary" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                    <Upload size={16} /> Upload Photo
-                    <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
-                  </label>
-                  {photoFile && <span style={{ fontSize: '14px', color: 'var(--text-secondary)' }}>{photoFile.name}</span>}
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '16px',
+                    flexWrap: 'wrap',
+                    padding: '14px',
+                    borderRadius: '12px',
+                    background: 'var(--bg-main)',
+                    border: '1px dashed var(--border-glass)',
+                  }}
+                >
+                  <div
+                    style={{
+                      width: '64px',
+                      height: '64px',
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      border: '2px solid var(--border-glass)',
+                      background: 'var(--bg-card)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {photoPreviewUrl ? (
+                      <img src={photoPreviewUrl} alt="Student preview" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <User size={26} color="var(--text-muted)" />
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: '180px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                      <label className="glass-btn" style={{ cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+                        <Upload size={15} /> {photoFile ? 'Change Photo' : 'Upload Photo'}
+                        <input type="file" accept="image/*" style={{ display: 'none' }} onChange={handlePhotoChange} />
+                      </label>
+                      {photoFile && (
+                        <button
+                          type="button"
+                          className="glass-btn"
+                          onClick={() => setPhotoFile(null)}
+                          style={{ color: 'var(--danger)', borderColor: 'var(--danger-badge-border)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+                        >
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      )}
+                    </div>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                      {photoFile ? photoFile.name : 'Optional portrait photo (JPG / PNG / WebP)'}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
