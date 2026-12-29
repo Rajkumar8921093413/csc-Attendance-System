@@ -58,7 +58,7 @@ class AIToolsService
      * @param array $args
      * @return array
      */
-    public function executeTool($name, $args = [])
+    public function executeTool(string $name, array $args = [])
     {
         try {
             switch ($name) {
@@ -78,7 +78,7 @@ class AIToolsService
     /**
      * Execute a raw SELECT query safely.
      */
-    private function executeReadQuery($args)
+    private function executeReadQuery(array $args)
     {
         $query = $args['query'] ?? '';
         
@@ -125,7 +125,7 @@ class AIToolsService
      * @param array $args
      * @return array
      */
-    private function getAbsentStudents($args)
+    private function getAbsentStudents(array $args)
     {
         $dateStr = $args['date'] ?? null;
         if ($dateStr) {

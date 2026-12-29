@@ -15,6 +15,8 @@ import {
 } from 'recharts';
 import App3DIcon from './App3DIcon';
 import type { InstituteProfile } from '../types';
+import type { PosSubTab } from './pos/PosTab';
+import type { PosItem } from '../services/posService';
 import { apiFetch } from '../utils/api';
 import cscLogo from '../assets/csc-logo.png';
 
@@ -23,6 +25,7 @@ interface OverviewTabProps {
   instituteProfile?: InstituteProfile;
   setActiveTab?: (tab: string) => void;
   currentUser?: any;
+  onNavigatePos?: (subTab: PosSubTab, lowStockOnly?: boolean, prefillItem?: PosItem) => void;
 }
 
 const API_URL = import.meta.env.VITE_API_URL ?? '/api';
@@ -56,6 +59,7 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
   instituteProfile,
   setActiveTab,
   currentUser,
+  onNavigatePos,
 }) => {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -175,6 +179,20 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
   const packageDistribution: any[] = Array.isArray(exec?.package_distribution) ? exec.package_distribution : [];
   const upcomingFollowups: any[] = Array.isArray(exec?.upcoming_followups) ? exec.upcoming_followups : [];
   const defaultersCount = Number(exec?.defaulters_count ?? topDefaulters.length ?? 0);
+
+  const posPulse = data?.pos_pulse ?? {};
+  const posTotalItems = Number(posPulse?.total_items ?? 0);
+  const posTotalUnits = Number(posPulse?.total_stock_units ?? 0);
+  const posLowStockCount = Number(posPulse?.low_stock_count ?? 0);
+  const posOutOfStockCount = Number(posPulse?.out_of_stock_count ?? 0);
+  const posUrgentItems: PosItem[] = Array.isArray(posPulse?.urgent_low_stock_items)
+    ? posPulse.urgent_low_stock_items
+    : [];
+  const posPendingBooksCount = Number(posPulse?.pending_book_issues_count ?? 0);
+  const posActiveServicesCount = Number(posPulse?.active_services_count ?? 0);
+  const posOverdueServicesCount = Number(posPulse?.overdue_services_count ?? 0);
+  const posMonthlySpend = Number(posPulse?.monthly_pos_spend ?? 0);
+  const canViewPos = checkPermission('pos');
 
   const monthIncome = Number(currentMonth?.income ?? currentMonth?.revenue?.collected ?? 0);
   const monthExpense = Number(currentMonth?.expenses ?? 0);
@@ -1011,6 +1029,301 @@ const OverviewTab: React.FC<OverviewTabProps> = ({
           </div>
         </div>
       </div>
+
+      {/* SECTION 5: LIVE POS, COURSE BOOKS & LAB SERVICE PULSE (Permission-Guarded) */}
+      {canViewPos && (
+        <div style={{ marginTop: '20px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '10px', marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
+              <App3DIcon name="layers" size={20} />
+              <h2 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Inventory, Books &amp; Lab Service Pulse
+              </h2>
+            </div>
+            <button
+              type="button"
+              className="glass-btn glass-btn-sm"
+              onClick={() => (onNavigatePos ? onNavigatePos('catalog', false) : navigateTo('pos'))}
+            >
+              Open POS &amp; Inventory Hub &rarr;
+            </button>
+          </div>
+
+          <div className="bento-grid-2">
+            {/* Left Card: Urgent Low Stock Watchlist */}
+            <div className="glass-panel" style={{ padding: '20px', borderRadius: '18px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                  <div
+                    className="royal-icon-badge royal-icon-badge-sm"
+                    style={{ background: posLowStockCount > 0 ? 'var(--danger-badge-bg)' : 'var(--success-badge-bg)' }}
+                  >
+                    <App3DIcon name={posLowStockCount > 0 ? 'error' : 'ok'} size={20} />
+                  </div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Urgent Low Stock Watchlist
+                    </h3>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                      {posTotalItems} active SKUs • {posTotalUnits.toLocaleString('en-IN')} units in stock
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <span
+                    style={{
+                      padding: '3px 9px',
+                      borderRadius: '9999px',
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      background: posLowStockCount > 0 ? 'var(--danger-badge-bg)' : 'var(--success-badge-bg)',
+                      color: posLowStockCount > 0 ? 'var(--danger)' : 'var(--success)',
+                      border: `1px solid ${posLowStockCount > 0 ? 'var(--danger-badge-border)' : 'var(--success-badge-border)'}`,
+                    }}
+                  >
+                    {posLowStockCount > 0
+                      ? `${posLowStockCount} Low Stock${posOutOfStockCount > 0 ? ` (${posOutOfStockCount} Out)` : ''}`
+                      : 'All Healthy'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn-ghost"
+                    style={{ padding: '4px 8px', height: 'auto', fontSize: '12px', color: 'var(--primary)' }}
+                    onClick={() => (onNavigatePos ? onNavigatePos('catalog', posLowStockCount > 0) : navigateTo('pos'))}
+                  >
+                    View All &rarr;
+                  </button>
+                </div>
+              </div>
+
+              {posUrgentItems.length === 0 ? (
+                <div
+                  style={{
+                    padding: '22px 16px',
+                    borderRadius: '12px',
+                    background: 'var(--success-badge-bg)',
+                    border: '1px solid var(--success-badge-border)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '12px',
+                    color: 'var(--success)',
+                  }}
+                >
+                  <App3DIcon name="ok" size={24} />
+                  <div>
+                    <div style={{ fontWeight: 700, fontSize: '13.5px' }}>All inventory stock levels are healthy</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                      Every active book, stationery, and hardware item is above its minimum threshold.
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                  {posUrgentItems.map((item) => {
+                    const curr = Number(item.current_stock ?? 0);
+                    const min = Number(item.low_stock_threshold ?? 10);
+                    const belowMin = Math.max(0, min - curr);
+                    return (
+                      <div
+                        key={item.id}
+                        style={{
+                          padding: '10px 12px',
+                          borderRadius: '11px',
+                          background: 'var(--bg-main)',
+                          border: `1px solid ${curr <= 0 ? 'var(--danger-badge-border)' : 'var(--border-glass)'}`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
+                            <span className="pos-code-pill" style={{ fontSize: '11px', padding: '2px 6px' }}>
+                              {item.item_code}
+                            </span>
+                            <span style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {item.name}
+                            </span>
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px', flexWrap: 'wrap' }}>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{item.category}</span>
+                            <span
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 800,
+                                padding: '2px 7px',
+                                borderRadius: '9999px',
+                                background: curr <= 0 ? 'var(--danger)' : 'var(--danger-badge-bg)',
+                                color: curr <= 0 ? '#ffffff' : 'var(--danger)',
+                              }}
+                            >
+                              {curr <= 0 ? '0 left (Out)' : `${curr} left • ${belowMin} below min`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          className="glass-btn glass-btn-sm"
+                          onClick={() => (onNavigatePos ? onNavigatePos('purchase', false, item) : navigateTo('pos'))}
+                        >
+                          Restock
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Card: Daily Operations Action Queue */}
+            <div className="glass-panel" style={{ padding: '20px', borderRadius: '18px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                <div className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+                  <App3DIcon name="books" size={20} />
+                </div>
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                    Daily Operations Action Queue
+                  </h3>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    1-click jump to pending student books, service tickets &amp; POS spend
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', flex: 1, justifyContent: 'center' }}>
+                {/* Tile 1: Pending Student Books */}
+                <div
+                  className={posPendingBooksCount > 0 ? 'book-alert-blink' : undefined}
+                  onClick={() => (onNavigatePos ? onNavigatePos('book_issues', false) : navigateTo('pos'))}
+                  style={{
+                    padding: '13px 14px',
+                    borderRadius: '12px',
+                    background: posPendingBooksCount > 0 ? 'var(--danger-badge-bg)' : 'var(--bg-main)',
+                    border: `1px solid ${posPendingBooksCount > 0 ? 'var(--danger-badge-border)' : 'var(--border-glass)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+                    <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: posPendingBooksCount > 0 ? 'rgba(239,68,68,0.14)' : 'var(--primary-muted)' }}>
+                      <App3DIcon name="books" size={20} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: posPendingBooksCount > 0 ? 'var(--danger)' : 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                        {posPendingBooksCount > 0 && <span className="book-alert-dot" />}
+                        <span>Pending Student Books</span>
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                        Full-fees-paid students awaiting course books
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: posPendingBooksCount > 0 ? 'var(--danger)' : 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+                      {posPendingBooksCount}
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--primary)' }}>Issue &rarr;</div>
+                  </div>
+                </div>
+
+                {/* Tile 2: Lab Hardware Out for Service */}
+                <div
+                  onClick={() => (onNavigatePos ? onNavigatePos('services', false) : navigateTo('pos'))}
+                  style={{
+                    padding: '13px 14px',
+                    borderRadius: '12px',
+                    background: 'var(--bg-main)',
+                    border: `1px solid ${posOverdueServicesCount > 0 ? 'var(--danger-badge-border)' : 'var(--border-glass)'}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+                    <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--warning-badge-bg)' }}>
+                      <App3DIcon name="gear" size={20} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <span>Lab Hardware Out for Service</span>
+                        {posOverdueServicesCount > 0 && (
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              borderRadius: '9999px',
+                              fontSize: '10.5px',
+                              fontWeight: 800,
+                              background: 'var(--danger)',
+                              color: '#ffffff',
+                            }}
+                          >
+                            Overdue: {posOverdueServicesCount}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                        Active CPUs, monitors, UPS &amp; peripherals with vendors
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: '20px', fontWeight: 800, color: posOverdueServicesCount > 0 ? 'var(--danger)' : 'var(--warning)', fontVariantNumeric: 'tabular-nums' }}>
+                      {posActiveServicesCount}
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--primary)' }}>Track &rarr;</div>
+                  </div>
+                </div>
+
+                {/* Tile 3: This Month's POS & Service Spend */}
+                <div
+                  onClick={() => (onNavigatePos ? onNavigatePos('purchase', false) : navigateTo('pos'))}
+                  style={{
+                    padding: '13px 14px',
+                    borderRadius: '12px',
+                    background: 'var(--bg-main)',
+                    border: '1px solid var(--border-glass)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0 }}>
+                    <span className="royal-icon-badge royal-icon-badge-sm" style={{ background: 'var(--primary-muted)' }}>
+                      <App3DIcon name="upload" size={20} />
+                    </span>
+                    <div style={{ minWidth: 0 }}>
+                      <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                        This Month&apos;s POS &amp; Service Spend
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                        Combined stock purchases &amp; lab hardware repairs
+                      </div>
+                    </div>
+                  </div>
+                  <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+                      {formatCurrency(posMonthlySpend)}
+                    </div>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--primary)' }}>Purchase &rarr;</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

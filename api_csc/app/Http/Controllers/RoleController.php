@@ -64,7 +64,7 @@ class RoleController extends Controller
         }
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $role = Role::findOrFail($id);
 
@@ -116,7 +116,7 @@ class RoleController extends Controller
         }
     }
 
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $role = Role::findOrFail($id);
         

@@ -11,7 +11,7 @@ class PackageStudentController extends Controller
      * Display a listing of students enrolled in the specified package.
      * Crucially, we eager load their 'batches' so the frontend can check for time collisions.
      */
-    public function index($packageId)
+    public function index(int|string $packageId)
     {
         $package = Package::findOrFail($packageId);
         

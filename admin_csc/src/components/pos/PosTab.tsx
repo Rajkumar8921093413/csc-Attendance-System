@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { RotateCcw, Plus, Trash2, ChevronDown, ChevronRight, CheckCircle2, Save } from 'lucide-react';
+import { createPortal } from 'react-dom';
+import { RotateCcw, Plus, Trash2, ChevronDown, ChevronRight, CheckCircle2, Save, Phone, Printer, Sparkles } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import App3DIcon from '../App3DIcon';
 import AppLoader from '../AppLoader';
@@ -13,6 +14,8 @@ import StockAdjustModal from './StockAdjustModal';
 import IssueBookModal from './IssueBookModal';
 import ServiceModal from './ServiceModal';
 import ServiceTimelineModal from './ServiceTimelineModal';
+import PosReorderPrint from './PosReorderPrint';
+import { normalizeIndianWhatsAppPhone } from '../../utils/whatsappDirect';
 import {
   POS_CATEGORIES,
   SERVICE_ASSET_CATEGORIES,
@@ -36,7 +39,7 @@ import {
   type EligibleBookStudent,
   type PosServiceRecord,
 } from '../../services/posService';
-import type { User, PackageItem, CourseItem } from '../../types';
+import type { User, PackageItem, CourseItem, InstituteProfile } from '../../types';
 
 export type PosSubTab = 'catalog' | 'purchase' | 'book_issues' | 'services' | 'movements';
 
@@ -45,6 +48,7 @@ interface PosTabProps {
   packages: PackageItem[];
   courses: CourseItem[];
   triggerToast: (message: string, type?: 'success' | 'info' | 'warning') => void;
+  instituteProfile?: InstituteProfile;
   initialSubTab?: PosSubTab;
   initialLowStockOnly?: boolean;
   navNonce?: number;
@@ -75,6 +79,7 @@ const PosTab: React.FC<PosTabProps> = ({
   packages,
   courses,
   triggerToast,
+  instituteProfile,
   initialSubTab,
   initialLowStockOnly,
   navNonce = 0,
@@ -93,6 +98,8 @@ const PosTab: React.FC<PosTabProps> = ({
   const [itemSearch, setItemSearch] = useState('');
   const [itemCategory, setItemCategory] = useState('All');
   const [lowStockOnly, setLowStockOnly] = useState<boolean>(Boolean(initialLowStockOnly));
+  const [stockHealthFilter, setStockHealthFilter] = useState<'all' | 'healthy' | 'low' | 'out'>('all');
+  const [isPrintingReorder, setIsPrintingReorder] = useState(false);
   const lastNavNonceRef = useRef<number>(navNonce);
   const [isItemModalOpen, setIsItemModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<PosItem | null>(null);
@@ -537,6 +544,83 @@ const PosTab: React.FC<PosTabProps> = ({
   const lowStockCount = summary?.low_stock_count ?? 0;
   const totalMonthSpend = (summary?.monthly_purchase_spend ?? 0) + (summary?.monthly_service_spend ?? 0);
 
+  const healthCounts = allActiveItems.reduce(
+    (acc, item) => {
+      if (item.current_stock <= 0) {
+        acc.out += 1;
+      } else if (item.current_stock <= item.low_stock_threshold) {
+        acc.low += 1;
+      } else {
+        acc.healthy += 1;
+      }
+      return acc;
+    },
+    { healthy: 0, low: 0, out: 0 }
+  );
+  const totalActiveHealth = Math.max(1, healthCounts.healthy + healthCounts.low + healthCounts.out);
+
+  const allLowStockItems = allActiveItems
+    .filter((i) => i.current_stock <= i.low_stock_threshold)
+    .sort((a, b) => a.current_stock - b.current_stock);
+
+  const displayedCatalogItems = items.filter((item) => {
+    if (stockHealthFilter === 'healthy') return item.current_stock > item.low_stock_threshold;
+    if (stockHealthFilter === 'low') return item.current_stock > 0 && item.current_stock <= item.low_stock_threshold;
+    if (stockHealthFilter === 'out') return item.current_stock <= 0;
+    return true;
+  });
+
+  const handleAutoFillLowStockToPurchase = () => {
+    const sourceList =
+      allLowStockItems.length > 0
+        ? allLowStockItems
+        : items.filter((i) => i.current_stock <= i.low_stock_threshold);
+
+    if (sourceList.length === 0) {
+      triggerToast('All inventory items are currently well-stocked.', 'info');
+      return;
+    }
+
+    let keyCursor = nextRowKey;
+    const prefilled: PurchaseDraftRow[] = sourceList.map((item) => {
+      const suggestedQty = Math.max(10, Number(item.low_stock_threshold || 0) * 2 - Number(item.current_stock || 0));
+      const row: PurchaseDraftRow = {
+        rowKey: keyCursor++,
+        pos_item_id: String(item.id),
+        quantity: String(suggestedQty),
+        unit_cost: String(Number(item.default_unit_cost || 0)),
+      };
+      return row;
+    });
+
+    setDraftRows(prefilled);
+    setNextRowKey(keyCursor);
+    setSubTab('purchase');
+    triggerToast(
+      `Loaded ${prefilled.length} low-stock items into Quick Purchase — review quantities and press Ctrl+Enter to save.`,
+      'success'
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      document.body.classList.remove('printing-portal-mode');
+    };
+  }, []);
+
+  const handlePrintReorderSheet = () => {
+    setIsPrintingReorder(true);
+    document.body.classList.add('printing-portal-mode');
+    const cleanup = () => {
+      document.body.classList.remove('printing-portal-mode');
+      setIsPrintingReorder(false);
+    };
+    window.addEventListener('afterprint', cleanup, { once: true });
+    setTimeout(() => {
+      window.print();
+    }, 160);
+  };
+
   return (
     <div className="page-transition" style={{ paddingBottom: '28px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {/* Compact Single-Row Page Header */}
@@ -759,6 +843,104 @@ const PosTab: React.FC<PosTabProps> = ({
       {/* =================================================================== */}
       {subTab === 'catalog' && (
         <div className="glass-panel pos-table-panel">
+          {/* Slim Visual Stock Health Bar */}
+          <div
+            style={{
+              minHeight: '34px',
+              padding: '7px 14px',
+              background: 'var(--bg-main)',
+              borderBottom: '1px solid var(--border-glass)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              flexWrap: 'wrap',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flex: '1 1 220px', minWidth: '180px' }}>
+              <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.4px', whiteSpace: 'nowrap' }}>
+                Stock Health
+              </span>
+              <div
+                style={{
+                  flex: 1,
+                  height: '8px',
+                  borderRadius: '999px',
+                  background: 'var(--border-glass)',
+                  overflow: 'hidden',
+                  display: 'flex',
+                  minWidth: '100px',
+                }}
+              >
+                {healthCounts.healthy > 0 && (
+                  <div
+                    style={{
+                      width: `${(healthCounts.healthy / totalActiveHealth) * 100}%`,
+                      background: 'var(--success)',
+                      transition: 'width 0.25s ease',
+                    }}
+                    title={`Healthy: ${healthCounts.healthy}`}
+                  />
+                )}
+                {healthCounts.low > 0 && (
+                  <div
+                    style={{
+                      width: `${(healthCounts.low / totalActiveHealth) * 100}%`,
+                      background: 'var(--warning)',
+                      transition: 'width 0.25s ease',
+                    }}
+                    title={`Low Stock: ${healthCounts.low}`}
+                  />
+                )}
+                {healthCounts.out > 0 && (
+                  <div
+                    style={{
+                      width: `${(healthCounts.out / totalActiveHealth) * 100}%`,
+                      background: 'var(--danger)',
+                      transition: 'width 0.25s ease',
+                    }}
+                    title={`Out of Stock: ${healthCounts.out}`}
+                  />
+                )}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+              {[
+                { key: 'healthy' as const, label: `Healthy: ${healthCounts.healthy}`, dot: 'var(--success)', bg: 'var(--success-badge-bg)' },
+                { key: 'low' as const, label: `Low: ${healthCounts.low}`, dot: 'var(--warning)', bg: 'var(--warning-badge-bg)' },
+                { key: 'out' as const, label: `Out: ${healthCounts.out}`, dot: 'var(--danger)', bg: 'var(--danger-badge-bg)' },
+              ].map((pill) => {
+                const isSelected = stockHealthFilter === pill.key;
+                return (
+                  <button
+                    key={pill.key}
+                    type="button"
+                    className={`quick-pill${isSelected ? ' active' : ''}`}
+                    onClick={() => {
+                      const next = isSelected ? 'all' : pill.key;
+                      setStockHealthFilter(next);
+                      if (next === 'healthy') setLowStockOnly(false);
+                    }}
+                    style={{
+                      padding: '2px 9px',
+                      fontSize: '11px',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '5px',
+                      background: isSelected ? pill.bg : undefined,
+                      borderColor: isSelected ? pill.dot : undefined,
+                      color: isSelected ? pill.dot : undefined,
+                    }}
+                  >
+                    <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: pill.dot }} />
+                    <span>{pill.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <div className="pos-sticky-toolbar">
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center', justifyContent: 'space-between' }}>
               <div style={{ position: 'relative', flex: '1 1 260px', minWidth: '210px' }}>
@@ -774,9 +956,37 @@ const PosTab: React.FC<PosTabProps> = ({
               </div>
 
               <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                {(lowStockCount > 0 || allLowStockItems.length > 0) && (
+                  <>
+                    {checkPermission('add') && (
+                      <button
+                        type="button"
+                        className="btn-primary glass-btn-sm"
+                        onClick={handleAutoFillLowStockToPurchase}
+                        title="Pre-fill all low stock items into Quick Purchase bill"
+                      >
+                        <Sparkles size={13} />
+                        <span>Auto-Fill Low Stock to Purchase ({allLowStockItems.length || lowStockCount})</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="glass-btn glass-btn-sm"
+                      onClick={handlePrintReorderSheet}
+                      title="Print A4 Head Office Reorder Sheet"
+                    >
+                      <Printer size={13} />
+                      <span>Print Reorder Sheet</span>
+                    </button>
+                  </>
+                )}
+
                 <button
                   type="button"
-                  onClick={() => setLowStockOnly((v) => !v)}
+                  onClick={() => {
+                    setLowStockOnly((v) => !v);
+                    setStockHealthFilter('all');
+                  }}
                   className={`quick-pill pos-chip ${lowStockOnly ? 'active' : ''}`}
                   style={{
                     borderColor: lowStockOnly || lowStockCount > 0 ? 'var(--danger-badge-border)' : undefined,
@@ -789,8 +999,8 @@ const PosTab: React.FC<PosTabProps> = ({
                   Low Stock Only (&lt;= 10){lowStockCount > 0 ? ` (${lowStockCount})` : ''}
                 </button>
 
-                <button type="button" className="btn-secondary" onClick={handleExportCatalog} style={{ padding: '6px 12px', fontSize: '12.5px' }}>
-                  <App3DIcon name="table-1" size={15} /> Export Excel
+                <button type="button" className="glass-btn glass-btn-sm" onClick={handleExportCatalog}>
+                  <App3DIcon name="table-1" size={14} /> Export Excel
                 </button>
               </div>
             </div>
@@ -830,20 +1040,30 @@ const PosTab: React.FC<PosTabProps> = ({
               <tbody>
                 {itemsLoading ? (
                   <TableSkeleton rows={7} columns={9} />
-                ) : items.length === 0 ? (
+                ) : displayedCatalogItems.length === 0 ? (
                   <tr>
                     <td colSpan={9} style={{ padding: 0 }}>
                       <EmptyState
                         icon="layers"
-                        title={lowStockOnly ? 'Zero Low Stock Alerts' : 'No Inventory Items Found'}
+                        title={lowStockOnly || stockHealthFilter !== 'all' ? 'No Matching Stock Items' : 'No Inventory Items Found'}
                         description={
                           lowStockOnly
                             ? 'All active inventory items are above their low stock threshold.'
+                            : stockHealthFilter !== 'all'
+                            ? 'No inventory items match the selected health filter.'
                             : 'Add books, calendars, diaries, or stationery items to start tracking stock.'
                         }
-                        actionLabel={checkPermission('add') && !lowStockOnly ? 'Add First Item' : undefined}
+                        actionLabel={
+                          stockHealthFilter !== 'all'
+                            ? 'Show All Items'
+                            : checkPermission('add') && !lowStockOnly
+                            ? 'Add First Item'
+                            : undefined
+                        }
                         onAction={
-                          checkPermission('add') && !lowStockOnly
+                          stockHealthFilter !== 'all'
+                            ? () => setStockHealthFilter('all')
+                            : checkPermission('add') && !lowStockOnly
                             ? () => {
                                 setEditingItem(null);
                                 setIsItemModalOpen(true);
@@ -854,7 +1074,7 @@ const PosTab: React.FC<PosTabProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  items.map((item) => {
+                  displayedCatalogItems.map((item) => {
                     const isLow = item.current_stock <= item.low_stock_threshold;
                     const isOut = item.current_stock <= 0;
                     return (
@@ -1171,8 +1391,8 @@ const PosTab: React.FC<PosTabProps> = ({
 
           <div style={{ padding: '9px 16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--border-glass)', background: 'var(--bg-card)' }}>
             <span style={{ fontSize: '12px', color: 'var(--text-secondary)', fontWeight: 500 }}>
-              Showing <strong style={{ color: 'var(--text-primary)' }}>{items.length}</strong> inventory item(s)
-              {lowStockOnly ? ' (filtered by Low Stock)' : ''}
+              Showing <strong style={{ color: 'var(--text-primary)' }}>{displayedCatalogItems.length}</strong> inventory item(s)
+              {lowStockOnly ? ' (filtered by Low Stock)' : stockHealthFilter !== 'all' ? ` (filter: ${stockHealthFilter})` : ''}
             </span>
           </div>
         </div>
@@ -1313,12 +1533,29 @@ const PosTab: React.FC<PosTabProps> = ({
               </table>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '14px' }}>
+            <div
+              style={{
+                position: 'sticky',
+                bottom: 0,
+                zIndex: 15,
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '14px',
+                background: 'var(--bg-card)',
+                borderTop: '1px solid var(--border-glass)',
+                padding: '12px 22px',
+                margin: '4px -22px -22px -22px',
+                borderRadius: '0 0 14px 14px',
+                boxShadow: '0 -6px 18px -6px rgba(0, 0, 0, 0.14)',
+              }}
+            >
               <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button type="button" className="btn-secondary" onClick={addDraftRow}>
-                  <Plus size={15} /> Add Row
+                <button type="button" className="glass-btn glass-btn-sm" onClick={addDraftRow}>
+                  <Plus size={14} /> Add Row
                 </button>
-                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: 'var(--text-primary)', cursor: 'pointer' }}>
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', fontSize: '12.5px', color: 'var(--text-primary)', cursor: 'pointer' }}>
                   <input
                     type="checkbox"
                     checked={syncPurchaseToExpense}
@@ -1331,8 +1568,10 @@ const PosTab: React.FC<PosTabProps> = ({
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
                 <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Total: {draftTotalQty} Units</div>
-                  <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', fontWeight: 600 }}>
+                    {draftRows.length} Row{draftRows.length === 1 ? '' : 's'} &bull; {draftTotalQty} Units
+                  </div>
+                  <div style={{ fontSize: '19px', fontWeight: 800, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
                     {formatCurrency(draftTotalAmount)}
                   </div>
                 </div>
@@ -1789,6 +2028,22 @@ const PosTab: React.FC<PosTabProps> = ({
                 ) : (
                   services.map((srv) => {
                     const badge = getServiceBadge(srv.status);
+                    const isActiveTicket = srv.status === 'Sent Out' || srv.status === 'In Progress';
+                    const expectedStr = srv.expected_return_date ? srv.expected_return_date.split('T')[0] : '';
+                    const todayLocal = new Date();
+                    const todayYmd = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, '0')}-${String(todayLocal.getDate()).padStart(2, '0')}`;
+                    let overdueDays = 0;
+                    if (isActiveTicket && expectedStr && expectedStr < todayYmd) {
+                      const msDiff = new Date(`${todayYmd}T00:00:00`).getTime() - new Date(`${expectedStr}T00:00:00`).getTime();
+                      overdueDays = Math.max(1, Math.round(msDiff / (1000 * 60 * 60 * 24)));
+                    }
+                    const waPhone = normalizeIndianWhatsAppPhone(srv.vendor_phone);
+                    const waFollowUrl = waPhone
+                      ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
+                          `Hello ${srv.vendor_name || 'Team'}, following up on service ticket ${srv.service_code} for ${srv.asset_name}${srv.asset_tag ? ` (${srv.asset_tag})` : ''}. Expected return date was ${expectedStr || 'N/A'}. Please share a status update.`
+                        )}`
+                      : null;
+
                     return (
                       <tr
                         key={srv.id}
@@ -1805,12 +2060,57 @@ const PosTab: React.FC<PosTabProps> = ({
                         <td style={{ maxWidth: '240px', fontSize: '12.5px', color: 'var(--text-secondary)' }}>{srv.issue_description}</td>
                         <td>
                           <div style={{ fontWeight: 600 }}>{srv.vendor_name}</div>
-                          {srv.vendor_phone && <div style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>{srv.vendor_phone}</div>}
+                          {srv.vendor_phone && (
+                            <div
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginTop: '3px', flexWrap: 'wrap' }}
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <span style={{ fontSize: '11px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
+                                {srv.vendor_phone}
+                              </span>
+                              <a
+                                href={`tel:${srv.vendor_phone}`}
+                                className="glass-btn glass-btn-sm"
+                                title={`Call ${srv.vendor_name}`}
+                                style={{ height: '24px', padding: '0 6px', borderRadius: '6px' }}
+                              >
+                                <Phone size={11} />
+                              </a>
+                              {waFollowUrl && (
+                                <a
+                                  href={waFollowUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="btn-success glass-btn-sm"
+                                  title={`WhatsApp ${srv.vendor_name}`}
+                                  style={{ height: '24px', padding: '0 6px', borderRadius: '6px' }}
+                                >
+                                  <App3DIcon name="whatsapp" size={12} />
+                                </a>
+                              )}
+                            </div>
+                          )}
                         </td>
                         <td style={{ fontSize: '12px', whiteSpace: 'nowrap' }}>
                           <div>Out: {srv.sent_out_date?.split('T')[0]}</div>
-                          <div style={{ color: 'var(--text-muted)' }}>
-                            {srv.returned_date ? `In: ${srv.returned_date.split('T')[0]}` : `Due: ${srv.expected_return_date?.split('T')[0] || '—'}`}
+                          <div style={{ color: overdueDays > 0 ? 'var(--danger)' : 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px', flexWrap: 'wrap' }}>
+                            <span>
+                              {srv.returned_date ? `In: ${srv.returned_date.split('T')[0]}` : `Due: ${expectedStr || '—'}`}
+                            </span>
+                            {overdueDays > 0 && (
+                              <span
+                                style={{
+                                  fontSize: '10.5px',
+                                  fontWeight: 800,
+                                  padding: '1px 7px',
+                                  borderRadius: '9999px',
+                                  background: 'var(--danger)',
+                                  color: '#ffffff',
+                                }}
+                              >
+                                Overdue ({overdueDays}d)
+                              </span>
+                            )}
                           </div>
                         </td>
                         <td style={{ textAlign: 'right', fontWeight: 700, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
@@ -2100,6 +2400,12 @@ const PosTab: React.FC<PosTabProps> = ({
           if (!isDeletingService) setDeleteServiceTarget(null);
         }}
       />
+
+      {isPrintingReorder &&
+        createPortal(
+          <PosReorderPrint items={allLowStockItems} instituteProfile={instituteProfile} />,
+          document.body
+        )}
     </div>
   );
 };

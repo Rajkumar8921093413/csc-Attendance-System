@@ -83,7 +83,7 @@ class BatchController extends Controller
     /**
      * Display the specified batch.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $batch = Batch::with(['course', 'trainer', 'students'])->findOrFail($id);
         return response()->json($batch);
@@ -92,7 +92,7 @@ class BatchController extends Controller
     /**
      * Update the specified batch in storage.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $batch = Batch::findOrFail($id);
 
@@ -135,7 +135,7 @@ class BatchController extends Controller
     /**
      * Remove the specified batch from storage.
      */
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $batch = Batch::findOrFail($id);
         $batch->delete();
@@ -146,7 +146,7 @@ class BatchController extends Controller
     /**
      * Helper to check if a trainer is already booked for another batch in the same date/time range.
      */
-    private function checkTrainerOverlap($trainerId, $startDate, $endDate, $startTime, $endTime, $ignoreBatchId = null)
+    private function checkTrainerOverlap(int|string $trainerId, string $startDate, ?string $endDate, string $startTime, string $endTime, int|string|null $ignoreBatchId = null)
     {
         $query = Batch::where('trainer_id', $trainerId)
             ->where(function($q) use ($startDate, $endDate) {
@@ -173,7 +173,7 @@ class BatchController extends Controller
     /**
      * Get students enrolled in a specific course
      */
-    public function getStudentsByCourse($courseId)
+    public function getStudentsByCourse(int|string $courseId)
     {
         // Find all packages that contain this course
         $packageIds = \App\Models\Package::whereHas('courses', function($q) use ($courseId) {

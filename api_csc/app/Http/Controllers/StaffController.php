@@ -98,7 +98,7 @@ class StaffController extends Controller
     /**
      * Display the specified staff member.
      */
-    public function show($id)
+    public function show(int|string $id)
     {
         $staff = Staff::with([
             'user.role',
@@ -116,7 +116,7 @@ class StaffController extends Controller
     /**
      * Update the specified staff member in database.
      */
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $staff = Staff::findOrFail($id);
         
@@ -185,7 +185,7 @@ class StaffController extends Controller
     /**
      * Admin forcefully changes staff username and password.
      */
-    public function updateStaffCredentials(Request $request, $id)
+    public function updateStaffCredentials(Request $request, int|string $id)
     {
         $staff = Staff::findOrFail($id);
 

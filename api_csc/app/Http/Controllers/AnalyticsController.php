@@ -138,7 +138,7 @@ class AnalyticsController extends Controller
         ]);
     }
 
-    private function getSmartTrends($filter) {
+    private function getSmartTrends(string $filter) {
         $data = [];
         
         if ($filter === 'year') {
@@ -840,6 +840,98 @@ class AnalyticsController extends Controller
             $defaultersCount = 0;
         }
 
+        // Additive POS, Course Books & Hardware Service Pulse (100% guarded)
+        $posPulse = [
+            'total_items' => 0,
+            'total_stock_units' => 0,
+            'low_stock_count' => 0,
+            'out_of_stock_count' => 0,
+            'urgent_low_stock_items' => [],
+            'pending_book_issues_count' => 0,
+            'active_services_count' => 0,
+            'overdue_services_count' => 0,
+            'monthly_pos_spend' => 0,
+        ];
+
+        try {
+            $todayDateStr = $now->toDateString();
+            $monthStartDateStr = $now->copy()->startOfMonth()->toDateString();
+
+            if (Schema::hasTable('pos_items')) {
+                $posPulse['total_items'] = (int) DB::table('pos_items')
+                    ->where('status', 'Active')
+                    ->count();
+                $posPulse['total_stock_units'] = (int) DB::table('pos_items')
+                    ->where('status', 'Active')
+                    ->sum('current_stock');
+                $posPulse['low_stock_count'] = (int) DB::table('pos_items')
+                    ->where('status', 'Active')
+                    ->whereColumn('current_stock', '<=', 'low_stock_threshold')
+                    ->count();
+                $posPulse['out_of_stock_count'] = (int) DB::table('pos_items')
+                    ->where('status', 'Active')
+                    ->where('current_stock', '<=', 0)
+                    ->count();
+                $posPulse['urgent_low_stock_items'] = DB::table('pos_items')
+                    ->where('status', 'Active')
+                    ->whereColumn('current_stock', '<=', 'low_stock_threshold')
+                    ->orderBy('current_stock', 'asc')
+                    ->orderBy('name', 'asc')
+                    ->limit(4)
+                    ->get([
+                        'id',
+                        'item_code',
+                        'name',
+                        'category',
+                        'current_stock',
+                        'low_stock_threshold',
+                        'unit',
+                        'default_unit_cost',
+                        'default_supplier',
+                    ])
+                    ->values()
+                    ->toArray();
+            }
+
+            if (Schema::hasTable('students') && Schema::hasColumn('students', 'book_status') && Schema::hasTable('fees')) {
+                $posPulse['pending_book_issues_count'] = (int) Student::where(function ($q) {
+                    $q->whereNull('book_status')
+                      ->orWhereIn('book_status', ['Not Issued', 'Partial']);
+                })
+                    ->whereHas('fees', function ($fq) {
+                        $fq->whereIn('payment_status', ['Paid', 'Completed'])
+                           ->orWhere('pending_amount', '<=', 0);
+                    })
+                    ->count();
+            }
+
+            $monthlyPurchaseSpend = 0.0;
+            if (Schema::hasTable('pos_purchases')) {
+                $monthlyPurchaseSpend = (float) DB::table('pos_purchases')
+                    ->whereDate('purchase_date', '>=', $monthStartDateStr)
+                    ->sum('total_amount');
+            }
+
+            $monthlyServiceSpend = 0.0;
+            if (Schema::hasTable('pos_service_records')) {
+                $posPulse['active_services_count'] = (int) DB::table('pos_service_records')
+                    ->whereIn('status', ['Sent Out', 'In Progress'])
+                    ->count();
+                $posPulse['overdue_services_count'] = (int) DB::table('pos_service_records')
+                    ->whereIn('status', ['Sent Out', 'In Progress'])
+                    ->whereNotNull('expected_return_date')
+                    ->whereDate('expected_return_date', '<', $todayDateStr)
+                    ->count();
+                $monthlyServiceSpend = (float) DB::table('pos_service_records')
+                    ->whereDate('sent_out_date', '>=', $monthStartDateStr)
+                    ->sum('service_cost');
+            }
+
+            $posPulse['monthly_pos_spend'] = round($monthlyPurchaseSpend + $monthlyServiceSpend, 2);
+        } catch (\Throwable $e) {
+            // Keep safe defaults so overview dashboard never fails
+        }
+
         return response()->json([
             'overall' => [
                 'revenue' => $overallRevenueQuery,
@@ -899,6 +991,7 @@ class AnalyticsController extends Controller
                 'upcoming_followups' => $upcomingFollowups,
                 'defaulters_count' => $defaultersCount,
             ],
+            'pos_pulse' => $posPulse,
         ]);
     }
 

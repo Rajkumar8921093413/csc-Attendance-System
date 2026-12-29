@@ -983,6 +983,13 @@ function App() {
                   instituteProfile={instituteProfile}
                   setActiveTab={setActiveTab}
                   currentUser={currentUser}
+                  onNavigatePos={(subTab, lowStockOnly = false, prefillItem) => {
+                    setPrefillRestockItem(prefillItem || null);
+                    setPosInitialSubTab(subTab);
+                    setPosInitialLowStockOnly(lowStockOnly);
+                    setPosNavNonce((n) => n + 1);
+                    setActiveTab('pos');
+                  }}
                 />
               )}
               {activeTab === 'monitor' && (
@@ -1183,6 +1190,7 @@ function App() {
                   packages={packages}
                   courses={courses}
                   triggerToast={triggerToast}
+                  instituteProfile={instituteProfile}
                   initialSubTab={posInitialSubTab}
                   initialLowStockOnly={posInitialLowStockOnly}
                   navNonce={posNavNonce}

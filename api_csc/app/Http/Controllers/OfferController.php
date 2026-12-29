@@ -37,7 +37,7 @@ class OfferController extends Controller
         return response()->json($offer, 201);
     }
 
-    public function update(Request $request, $id)
+    public function update(Request $request, int|string $id)
     {
         $offer = Offer::findOrFail($id);
 
@@ -58,7 +58,7 @@ class OfferController extends Controller
         return response()->json($offer);
     }
 
-    public function destroy($id)
+    public function destroy(int|string $id)
     {
         $offer = Offer::findOrFail($id);
         $offer->delete();
