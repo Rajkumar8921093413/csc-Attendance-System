@@ -1383,6 +1383,10 @@ select.filter-input option {
   align-items: start;
 }
 
+.responsive-span-2 {
+  grid-column: span 2;
+}
+
 .responsive-grid-1-2 {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
@@ -2194,11 +2198,6 @@ select.filter-input option {
 }
 
 @media (max-width: 768px) {
-  .sticky-header-table th.sticky-action-col,
-  .sticky-header-table td.sticky-action-col {
-    position: static !important;
-    box-shadow: none !important;
-  }
   .sticky-table-card {
     height: calc(100dvh - 64px - 20px);
     max-height: calc(100dvh - 64px - 16px);
@@ -2207,6 +2206,7 @@ select.filter-input option {
   .responsive-grid-2 { grid-template-columns: 1fr; }
   .responsive-grid-3 { grid-template-columns: 1fr; }
   .responsive-grid-4 { grid-template-columns: 1fr; }
+  .responsive-span-2 { grid-column: span 1; }
   .responsive-lead-sibling-row { grid-template-columns: 1fr 1fr; }
   .responsive-merit-row { grid-template-columns: 1fr 1fr; }
   .responsive-schedule-row { grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -2220,6 +2220,14 @@ select.filter-input option {
 
 @media (max-width: 640px) {
   .overview-grid-4 { grid-template-columns: 1fr; gap: 14px; }
+  .modern-modal-shell {
+    max-width: 96vw !important;
+    max-height: 92dvh;
+    border-radius: 14px;
+  }
+  .sticky-page-action-bar {
+    padding: 12px 14px;
+  }
 }
 
 /* ==========================================================================
@@ -2410,7 +2418,43 @@ select.filter-input option {
   }
 
   /* Isolate print portal so ONLY the active invoice / statement prints */
+  @page {
+    size: A4 landscape;
+    margin: 5mm;
+  }
+
+  @page taxInvoicePortrait {
+    size: A4 portrait;
+    margin: 8mm;
+  }
+
+  html,
+  body,
+  .app-container,
+  main {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  #root {
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  body.printing-portal-mode > #root,
   body.printing-portal-mode > *:not(.print-only),
+  body:has(> .print-only) > #root,
   body:has(> .print-only) > *:not(.print-only) {
     display: none !important;
   }
@@ -2426,31 +2470,6 @@ select.filter-input option {
     padding: 0 !important;
     background: #ffffff !important;
     color: #111111 !important;
-  }
-
-  @page {
-    size: A4 landscape;
-    margin: 5mm;
-  }
-
-  @page taxInvoicePortrait {
-    size: A4 portrait;
-    margin: 8mm;
-  }
-
-  html,
-  body,
-  #root,
-  .app-container,
-  main {
-    height: auto !important;
-    overflow: visible !important;
-    background: #ffffff !important;
-    color: #000000 !important;
-    position: static !important;
-    display: block !important;
-    width: 100% !important;
-    max-width: 100% !important;
   }
 
   .glass-panel {

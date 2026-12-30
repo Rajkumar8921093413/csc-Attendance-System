@@ -35,11 +35,9 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
     payment_date: editPayment ? editPayment.payment_date.split('T')[0] : new Date().toISOString().split('T')[0],
     payment_mode: editPayment ? editPayment.payment_mode : 'Cash',
     reference_no: editPayment ? (editPayment.reference_no || '') : '',
-    receipt_no: editPayment ? (editPayment.receipt_no || '') : '',
     manual_bill_no: editPayment ? (editPayment.manual_bill_no || '') : '',
     bill_notes: editPayment ? (editPayment.bill_notes || '') : '',
   });
-  const [autoReceiptNo, setAutoReceiptNo] = useState<boolean>(!editPayment?.receipt_no);
   const [requiredBooks, setRequiredBooks] = useState<PosRequiredBookItem[]>([]);
   const [fallbackBooks, setFallbackBooks] = useState<PosItem[]>([]);
   const [checkedBookIds, setCheckedBookIds] = useState<number[]>([]);
@@ -122,17 +120,12 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
         throw new Error(`Amount must be between 1 and ${maxAllowed}`);
       }
 
-      const receiptPayload = autoReceiptNo
-        ? undefined
-        : formData.receipt_no.trim() || undefined;
-
       if (editPayment) {
         await feeService.updatePayment(editPayment.id, {
           amount: Number(formData.amount),
           payment_date: formData.payment_date,
           payment_mode: formData.payment_mode,
           reference_no: formData.reference_no,
-          receipt_no: receiptPayload,
           manual_bill_no: formData.manual_bill_no.trim() || undefined,
           bill_notes: formData.bill_notes.trim() || undefined,
         });
@@ -152,7 +145,6 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
           payment_date: formData.payment_date,
           payment_mode: formData.payment_mode,
           reference_no: formData.reference_no,
-          receipt_no: receiptPayload,
           manual_bill_no: formData.manual_bill_no.trim() || undefined,
           bill_notes: formData.bill_notes.trim() || undefined,
           issue_book_item_ids: selectedBookIds.length > 0 ? selectedBookIds : undefined,
@@ -176,9 +168,27 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               <DollarSign size={20} />
             </div>
             <div style={{ minWidth: 0 }}>
-              <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
-                {editPayment ? 'Edit Payment' : 'Collect Payment'}
-              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                <h2 style={{ fontSize: '18px', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                  {editPayment ? 'Edit Payment' : 'Collect Payment'}
+                </h2>
+                {editPayment?.receipt_no && (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      fontFamily: 'monospace',
+                      padding: '2px 8px',
+                      borderRadius: '9999px',
+                      background: 'var(--bg-main)',
+                      border: '1px solid var(--border-glass)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    Ref: {editPayment.receipt_no}
+                  </span>
+                )}
+              </div>
               <p style={{ margin: '2px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
                 <strong style={{ color: 'var(--primary)' }}>{studentName}</strong> &bull; Pending:{' '}
                 <strong style={{ color: 'var(--danger)' }}>₹{pendingAmount.toLocaleString('en-IN')}</strong>
@@ -257,11 +267,26 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
               })()}
             </div>
 
-            <div className="form-group">
-              <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Calendar size={14} /> Payment Date <span className="required-star">*</span>
-              </label>
-              <input type="date" name="payment_date" className="glass-input" required value={formData.payment_date} onChange={handleChange} />
+            <div className="responsive-grid-2" style={{ gap: '12px' }}>
+              <div className="form-group">
+                <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <Calendar size={14} /> Payment Date <span className="required-star">*</span>
+                </label>
+                <input type="date" name="payment_date" className="glass-input" required value={formData.payment_date} onChange={handleChange} />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">HO Bill Number</label>
+                <input
+                  type="text"
+                  name="manual_bill_no"
+                  className="glass-input"
+                  placeholder="e.g. H3005"
+                  value={formData.manual_bill_no}
+                  onChange={handleChange}
+                  maxLength={100}
+                />
+              </div>
             </div>
 
             <div className="form-group">
@@ -284,63 +309,9 @@ const PaymentModal: React.FC<PaymentModalProps> = ({
 
             <div className="form-group">
               <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Receipt size={14} /> Reference No (Optional)
+                <Receipt size={14} /> Reference No
               </label>
               <input type="text" name="reference_no" className="glass-input" placeholder="Transaction ID, Cheque No, etc." value={formData.reference_no} onChange={handleChange} />
-            </div>
-
-            <div className="responsive-grid-2" style={{ gap: '12px' }}>
-              <div className="form-group">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                  <label className="form-label" style={{ margin: 0 }}>Payment Receipt Code</label>
-                  <button
-                    type="button"
-                    className={`quick-pill${autoReceiptNo ? ' active' : ''}`}
-                    style={{ padding: '2px 8px', fontSize: '10.5px' }}
-                    onClick={() => setAutoReceiptNo((v) => !v)}
-                  >
-                    {autoReceiptNo ? 'Auto: CSC-YYYY-XXXX' : 'Manual Code'}
-                  </button>
-                </div>
-                {autoReceiptNo ? (
-                  <div
-                    style={{
-                      padding: '9px 12px',
-                      borderRadius: '8px',
-                      background: 'var(--bg-main)',
-                      border: '1px dashed var(--border-glass)',
-                      fontSize: '12px',
-                      color: 'var(--text-secondary)',
-                      fontFamily: 'monospace',
-                    }}
-                  >
-                    Auto-generated ({`CSC-${new Date().getFullYear()}-XXXX`})
-                  </div>
-                ) : (
-                  <input
-                    type="text"
-                    name="receipt_no"
-                    className="glass-input"
-                    placeholder={`e.g. CSC-${new Date().getFullYear()}-0042`}
-                    value={formData.receipt_no}
-                    onChange={handleChange}
-                    maxLength={60}
-                  />
-                )}
-              </div>
-
-              <div className="form-group">
-                <label className="form-label">Manual / HO Bill No (Optional)</label>
-                <input
-                  type="text"
-                  name="manual_bill_no"
-                  className="glass-input"
-                  placeholder="e.g. HO-BK-1042"
-                  value={formData.manual_bill_no}
-                  onChange={handleChange}
-                  maxLength={100}
-                />
-              </div>
             </div>
 
             <div className="form-group">

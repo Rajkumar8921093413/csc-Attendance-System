@@ -11,7 +11,7 @@ class FeeController extends Controller
      */
     public function index(Request $request)
     {
-        $query = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package', 'student.batches'])->orderBy('created_at', 'desc');
+        $query = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package', 'student.batches', 'payments'])->orderBy('created_at', 'desc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -29,7 +29,7 @@ class FeeController extends Controller
 
     public function show(string $id)
     {
-        $fee = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package'])->findOrFail($id);
+        $fee = \App\Models\Fee::with(['student.bookIssues.item', 'student.fees', 'package', 'payments'])->findOrFail($id);
         if ($fee->student) {
             PosController::attachBookSummariesToStudents([$fee->student]);
         }

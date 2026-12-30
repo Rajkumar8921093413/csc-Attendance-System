@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, Camera } from 'lucide-react';
+import { ArrowLeft, Save, Upload, Plus, Trash2, User, BookOpen, MapPin, Users, FileText, DollarSign, Camera, Calculator, Copy, Check, X } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import StudentPhotoModal from './StudentPhotoModal';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
@@ -82,6 +82,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
     payment_mode: 'Cash',
     payment_date: new Date().toISOString().split('T')[0],
     reference_no: '',
+    manual_bill_no: '',
     manual_discount: '',
     merit_mark: '',
     status_reason: '',
@@ -89,6 +90,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
     lead_id: '',
     direct_enquiry_id: ''
   });
+
+  // Frontend-only HO Offer Target Net Fee Calculator (never sent in FormData)
+  const [hoTargetFee, setHoTargetFee] = useState('');
+  const [copiedCalcDiscount, setCopiedCalcDiscount] = useState(false);
 
   const [offers, setOffers] = useState<Offer[]>([]);
   const [packages, setPackages] = useState<any[]>([]);
@@ -344,7 +349,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
   const selectedPackage = packages.find(p => p.id.toString() === formData.package_id);
   const selectedOffer = offers.find(o => o.id.toString() === formData.offer_id);
   
-  const baseAmount = selectedPackage ? selectedPackage.final_amount : 0;
+  const baseAmount = Number(selectedPackage ? selectedPackage.final_amount : 0) || 0;
   const manualDiscount = Number(formData.manual_discount) || 0;
   let offerDiscount = 0;
   
@@ -363,8 +368,44 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
       offerDiscount = baseAmount * (Number(selectedOffer.discount_percentage || 0) / 100);
     }
   }
+  const effectiveBaseAfterOffer = Math.max(0, baseAmount - offerDiscount);
   const totalDiscount = manualDiscount + offerDiscount;
-  const netPayable = baseAmount - totalDiscount;
+  const netPayable = Math.max(0, baseAmount - totalDiscount);
+  const initialPaidNum = Math.max(0, Number(formData.initial_payment_amount) || 0);
+  const pendingDueNum = Math.max(0, netPayable - initialPaidNum);
+
+  // Sync HO Target Fee -> Manual Discount automatically if package/offer changes while target fee is entered
+  useEffect(() => {
+    if (hoTargetFee.trim() === '') return;
+    const targetVal = Number(hoTargetFee);
+    if (Number.isNaN(targetVal) || targetVal < 0 || targetVal > effectiveBaseAfterOffer) return;
+    const autoDiscount = Math.max(0, Number((effectiveBaseAfterOffer - targetVal).toFixed(2)));
+    const nextStr = String(autoDiscount);
+    setFormData((prev) => (prev.manual_discount === nextStr ? prev : { ...prev, manual_discount: nextStr }));
+  }, [hoTargetFee, effectiveBaseAfterOffer]);
+
+  const handleHoTargetFeeChange = (raw: string) => {
+    setHoTargetFee(raw);
+    if (raw.trim() === '') return;
+    const targetVal = Number(raw);
+    if (!Number.isNaN(targetVal) && targetVal >= 0 && targetVal <= effectiveBaseAfterOffer) {
+      const autoDiscount = Math.max(0, Number((effectiveBaseAfterOffer - targetVal).toFixed(2)));
+      setFormData((prev) => ({ ...prev, manual_discount: String(autoDiscount) }));
+    }
+  };
+
+  const handleClearHoCalculator = () => {
+    setHoTargetFee('');
+    setFormData((prev) => ({ ...prev, manual_discount: '' }));
+  };
+
+  const handleCopyAutoDiscount = () => {
+    const val = String(manualDiscount);
+    navigator.clipboard?.writeText(val).then(() => {
+      setCopiedCalcDiscount(true);
+      window.setTimeout(() => setCopiedCalcDiscount(false), 1500);
+    });
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -462,11 +503,11 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
     <div className="fade-in" style={{ paddingBottom: '40px', maxWidth: '1000px', margin: '0 auto' }}>
       
       {/* Header */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '24px' }}>
-        <button className="btn-secondary" onClick={onBack} style={{ padding: '8px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '14px', flexWrap: 'wrap' }}>
+        <button type="button" className="btn-secondary" onClick={onBack} style={{ padding: '8px' }}>
           <ArrowLeft size={20} />
         </button>
-        <div>
+        <div style={{ flex: 1, minWidth: '220px' }}>
           <h2 className="page-title" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
             <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
               <App3DIcon name="conference-call" size={28} />
@@ -482,8 +523,55 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           <p className="page-subtitle">
             {initialLeadData || initialDirectEnquiryData
               ? 'Review pre-filled candidate details and assign package / batch to finalize admission.'
-              : 'Register a new student and enroll them in a batch.'}
+              : 'Fast admission registration — use Tab to navigate and Ctrl+Enter to save.'}
           </p>
+        </div>
+      </div>
+
+      {/* Live Quick Entry Summary Bar */}
+      <div
+        className="glass-panel"
+        style={{
+          padding: '10px 16px',
+          marginBottom: '16px',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
+          gap: '10px',
+          alignItems: 'center',
+          borderColor: 'var(--primary-glow)',
+        }}
+      >
+        <div>
+          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Selected Package
+          </div>
+          <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {selectedPackage?.package_name || 'None selected'}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Net Payable
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
+            {formData.package_id ? `₹${netPayable.toLocaleString('en-IN')}` : '—'}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Initial Paid
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            {formData.package_id ? `₹${initialPaidNum.toLocaleString('en-IN')}` : '—'}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase' }}>
+            Pending Due
+          </div>
+          <div style={{ fontSize: '15px', fontWeight: 800, color: pendingDueNum > 0 ? 'var(--warning)' : 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+            {formData.package_id ? `₹${pendingDueNum.toLocaleString('en-IN')}` : '—'}
+          </div>
         </div>
       </div>
 
@@ -532,13 +620,13 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
       )}
 
       <form ref={formRef} onSubmit={handleSubmit}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           
           {/* Personal Details Card */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
-              <User size={20} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Personal Details</h3>
+          <div className="glass-panel" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', color: 'var(--primary)' }}>
+              <User size={18} />
+              <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Personal Details</h3>
             </div>
             
             <div className="responsive-grid-2">
@@ -677,10 +765,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           </div>
 
           {/* Education & Category */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
-              <BookOpen size={20} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Category & Education</h3>
+          <div className="glass-panel" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', color: 'var(--primary)' }}>
+              <BookOpen size={18} />
+              <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Category & Education</h3>
             </div>
             
             <div className="form-group" style={{ marginBottom: '16px' }}>
@@ -723,10 +811,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           </div>
 
           {/* Academic / Enrollment Selection */}
-          <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
-              <FileText size={20} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Enrollment Configuration</h3>
+          <div className="glass-panel" style={{ padding: '18px 20px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', color: 'var(--primary)' }}>
+              <FileText size={18} />
+              <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Enrollment Configuration</h3>
             </div>
             
             <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
@@ -819,20 +907,123 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
 
           {/* Initial Payment Details (Dynamic) */}
           {formData.package_id && (
-            <div className="glass-panel" style={{ padding: '24px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--success)' }}>
-                <DollarSign size={20} />
-                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Initial Payment Details</h3>
+            <div className="glass-panel" style={{ padding: '18px 20px', border: '1px solid rgba(16, 185, 129, 0.3)', background: 'linear-gradient(145deg, rgba(16, 185, 129, 0.05) 0%, rgba(0,0,0,0) 100%)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', color: 'var(--success)' }}>
+                <DollarSign size={18} />
+                <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Fee Calculator &amp; Initial Payment</h3>
+              </div>
+
+              {/* Frontend-Only HO Offer Fee Quick Calculator */}
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: '11px',
+                  marginBottom: '16px',
+                  background: 'var(--primary-muted)',
+                  border: '1px solid var(--primary-glow)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '7px', fontSize: '13px', fontWeight: 800, color: 'var(--primary)' }}>
+                    <Calculator size={15} />
+                    <span>HO Offer Fee Quick Calculator</span>
+                  </div>
+                  <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                    Enter HO offered net fee to auto-fill Manual Discount
+                  </span>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+                  <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                    <label style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-primary)', display: 'block', marginBottom: '4px' }}>
+                      HO Offered / Target Fee (₹)
+                    </label>
+                    <input
+                      type="number"
+                      className="glass-input"
+                      placeholder="e.g. 7000"
+                      min={0}
+                      max={effectiveBaseAfterOffer}
+                      value={hoTargetFee}
+                      onChange={(e) => handleHoTargetFeeChange(e.target.value)}
+                    />
+                  </div>
+
+                  <div
+                    style={{
+                      flex: '2 1 260px',
+                      minWidth: 0,
+                      padding: '8px 12px',
+                      borderRadius: '9px',
+                      background: 'var(--bg-card)',
+                      border: '1px solid var(--border-glass)',
+                      fontSize: '12px',
+                      color: 'var(--text-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: '8px',
+                    }}
+                  >
+                    <span style={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                      Base <strong>₹{effectiveBaseAfterOffer.toLocaleString('en-IN')}</strong> &minus; Auto Discount{' '}
+                      <strong style={{ color: 'var(--primary)' }}>₹{manualDiscount.toLocaleString('en-IN')}</strong> = Net Payable{' '}
+                      <strong style={{ color: 'var(--success)' }}>₹{netPayable.toLocaleString('en-IN')}</strong>
+                    </span>
+                    <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                      <button
+                        type="button"
+                        className="glass-btn glass-btn-sm"
+                        onClick={handleCopyAutoDiscount}
+                        title="Copy computed discount"
+                      >
+                        {copiedCalcDiscount ? <Check size={12} style={{ color: 'var(--success)' }} /> : <Copy size={12} />}
+                        <span>{copiedCalcDiscount ? 'Copied' : 'Copy Discount'}</span>
+                      </button>
+                      {(hoTargetFee !== '' || formData.manual_discount !== '') && (
+                        <button
+                          type="button"
+                          className="glass-btn glass-btn-sm"
+                          onClick={handleClearHoCalculator}
+                          title="Clear target fee and manual discount"
+                        >
+                          <X size={12} />
+                          <span>Clear</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                {hoTargetFee.trim() !== '' && Number(hoTargetFee) > effectiveBaseAfterOffer && (
+                  <div style={{ fontSize: '11.5px', color: 'var(--danger)', fontWeight: 600 }}>
+                    Target fee cannot exceed effective base amount (₹{effectiveBaseAfterOffer.toLocaleString('en-IN')}).
+                  </div>
+                )}
               </div>
 
               {/* Discount Configuration */}
-              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '20px' }}>
-                <div className="form-group" style={{ flex: 1 }}>
+              <div className="responsive-grid-2" style={{ marginBottom: '16px' }}>
+                <div className="form-group">
                   <label>Manual Discount (₹)</label>
-                  <input type="number" className="glass-input" name="manual_discount" value={formData.manual_discount} onChange={handleChange} placeholder="0" min="0" />
+                  <input
+                    type="number"
+                    className="glass-input"
+                    name="manual_discount"
+                    value={formData.manual_discount}
+                    onChange={(e) => {
+                      setHoTargetFee('');
+                      handleChange(e);
+                    }}
+                    placeholder="0"
+                    min="0"
+                  />
                 </div>
                 {selectedOffer && !selectedOffer.is_merit_based && (
-                  <div className="form-group" style={{ flex: 1 }}>
+                  <div className="form-group">
                     <label>Discount Offer</label>
                     <div style={{ padding: '10px 16px', background: 'rgba(16, 185, 129, 0.1)', color: 'var(--success)', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)', fontWeight: '600' }}>
                       Auto-applied: {selectedOffer.discount_percentage}% OFF
@@ -840,7 +1031,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                   </div>
                 )}
                 {selectedOffer && selectedOffer.is_merit_based && (
-                  <div className="form-group" style={{ flex: 1 }}>
+                  <div className="form-group">
                     <label>Student Merit Mark / Score</label>
                     <input type="number" className="glass-input" style={{ borderColor: 'var(--accent-purple)' }} name="merit_mark" value={formData.merit_mark} onChange={handleChange} placeholder="e.g. 85" min="0" max="100" />
                     <span style={{ fontSize: '11px', color: 'var(--accent-purple)', marginTop: '4px', display: 'block' }}>Discount will calculate automatically based on brackets.</span>
@@ -849,26 +1040,30 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
               </div>
 
               {/* Mini Receipt Ledger */}
-              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', marginBottom: '24px', paddingBottom: '20px', borderBottom: '1px dashed var(--border-glass)' }}>
-                <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Base Fee</div>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount}</div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: '12px', marginBottom: '16px', paddingBottom: '14px', borderBottom: '1px dashed var(--border-glass)' }}>
+                <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '10px 14px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Base Fee</div>
+                  <div style={{ fontSize: '17px', fontWeight: '700', color: 'var(--text-primary)' }}>₹{baseAmount.toLocaleString('en-IN')}</div>
                 </div>
-                <div style={{ flex: 1, background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '12px 16px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Discount Applied</div>
-                  <div style={{ fontSize: '18px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount}</div>
+                <div style={{ background: 'var(--bg-main)', border: '1px solid var(--border-glass)', padding: '10px 14px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Discount Applied</div>
+                  <div style={{ fontSize: '17px', fontWeight: '700', color: 'var(--success)' }}>-₹{totalDiscount.toLocaleString('en-IN')}</div>
                 </div>
-                <div style={{ flex: 1, background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '12px 16px', borderRadius: '8px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--success)', fontWeight: '600' }}>Net Payable</div>
-                  <div style={{ fontSize: '22px', fontWeight: '800', color: 'var(--success)' }}>₹{netPayable}</div>
+                <div style={{ background: 'rgba(16, 185, 129, 0.1)', border: '1px solid rgba(16, 185, 129, 0.2)', padding: '10px 14px', borderRadius: '8px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--success)', fontWeight: '600' }}>Net Payable</div>
+                  <div style={{ fontSize: '20px', fontWeight: '800', color: 'var(--success)' }}>₹{netPayable.toLocaleString('en-IN')}</div>
                 </div>
               </div>
 
               {/* Payment Entry Form */}
-              <div className="responsive-grid-4">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: '12px' }}>
                 <div className="form-group">
                   <label>Initial Payment (₹)</label>
                   <input type="number" className="glass-input" style={{ borderColor: 'rgba(16, 185, 129, 0.4)' }} name="initial_payment_amount" value={formData.initial_payment_amount} onChange={handleChange} placeholder="0" min="0" max={netPayable} />
+                </div>
+                <div className="form-group">
+                  <label>HO Bill Number</label>
+                  <input type="text" className="glass-input" name="manual_bill_no" value={formData.manual_bill_no} onChange={handleChange} placeholder="e.g. H3005" maxLength={100} />
                 </div>
                 <div className="form-group">
                   <label>Payment Date</label>
@@ -884,7 +1079,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                   </select>
                 </div>
                 <div className="form-group">
-                  <label>Reference No. (Optional)</label>
+                  <label>Reference No.</label>
                   <input type="text" className="glass-input" name="reference_no" value={formData.reference_no} onChange={handleChange} placeholder="Transaction ID" />
                 </div>
               </div>
@@ -916,10 +1111,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           )}
 
           {/* Parents & Address */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '20px', color: 'var(--primary)' }}>
-              <Users size={20} />
-              <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Parents & Guardian Details</h3>
+          <div className="glass-panel" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '14px', color: 'var(--primary)' }}>
+              <Users size={18} />
+              <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Parents & Guardian Details</h3>
             </div>
             
             <div className="responsive-grid-2">
@@ -959,11 +1154,11 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           </div>
 
           {/* Document Uploads */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div className="glass-panel" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
-                <Upload size={20} />
-                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Documents & Certificates</h3>
+                <Upload size={18} />
+                <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Documents & Certificates</h3>
               </div>
               
               <label className="btn-secondary" style={{ cursor: 'pointer', padding: '6px 12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
@@ -977,14 +1172,14 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {documentFiles.map((doc, idx) => (
-                  <div key={idx} style={{ display: 'flex', gap: '12px', alignItems: 'center', background: 'var(--bg-main)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
-                    <div className="form-group" style={{ margin: 0, flex: 1 }}>
+                  <div key={idx} style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap', background: 'var(--bg-main)', padding: '10px 12px', borderRadius: '8px', border: '1px solid var(--border-glass)' }}>
+                    <div className="form-group" style={{ margin: 0, flex: '1 1 180px', minWidth: 0 }}>
                       <input type="text" className="glass-input" value={doc.name} onChange={(e) => updateDocumentName(idx, e.target.value)} placeholder="Document Name (e.g. Aadhaar Card)" />
                     </div>
-                    <div style={{ color: 'var(--text-secondary)', fontSize: '13px', width: '200px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ color: 'var(--text-secondary)', fontSize: '12.5px', flex: '1 1 140px', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {doc.file.name}
                     </div>
-                    <button type="button" onClick={() => removeDocument(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px' }}>
+                    <button type="button" onClick={() => removeDocument(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '6px' }}>
                       <Trash2 size={18} />
                     </button>
                   </div>
@@ -994,11 +1189,11 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
           </div>
 
           {/* Siblings */}
-          <div className="glass-panel" style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+          <div className="glass-panel" style={{ padding: '18px 20px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--primary)' }}>
-                <Users size={20} />
-                <h3 style={{ fontSize: '18px', fontWeight: '600', margin: 0 }}>Siblings Details</h3>
+                <Users size={18} />
+                <h3 style={{ fontSize: '16.5px', fontWeight: '700', margin: 0 }}>Siblings Details</h3>
               </div>
               <button type="button" className="btn-secondary" onClick={addSibling} style={{ padding: '6px 12px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Plus size={16} /> Add Sibling
@@ -1008,10 +1203,10 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
             {siblings.length === 0 ? (
               <p style={{ color: 'var(--text-muted)', fontSize: '14px', fontStyle: 'italic' }}>No sibling records added.</p>
             ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
                 {siblings.map((sib, idx) => (
-                  <div key={idx} style={{ background: 'var(--bg-main)', padding: '16px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '12px' }}>
+                  <div key={idx} style={{ background: 'var(--bg-main)', padding: '14px', borderRadius: '8px', border: '1px dashed var(--border-glass)' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '10px' }}>
                       <h4 style={{ margin: 0, fontSize: '14px', color: 'var(--text-secondary)' }}>Sibling #{idx + 1}</h4>
                       <button type="button" onClick={() => removeSibling(idx)} style={{ background: 'none', border: 'none', color: '#ef4444', cursor: 'pointer', padding: 0 }}>
                         <Trash2 size={16} />
@@ -1025,7 +1220,7 @@ const StudentAddEditPage: React.FC<StudentAddEditPageProps> = ({
                         <option value="College">College</option>
                         <option value="Employee">Employee</option>
                       </select>
-                      <input type="text" className="glass-input" placeholder="School/College/Company" value={sib.school_company} onChange={(e) => updateSibling(idx, 'school_company', e.target.value)} style={{ gridColumn: 'span 2' }} />
+                      <input type="text" className="glass-input responsive-span-2" placeholder="School/College/Company" value={sib.school_company} onChange={(e) => updateSibling(idx, 'school_company', e.target.value)} />
                       <input type="text" className="glass-input" placeholder="Standard/Department" value={sib.standard} onChange={(e) => updateSibling(idx, 'standard', e.target.value)} />
                     </div>
                   </div>

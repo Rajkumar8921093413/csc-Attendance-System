@@ -52,7 +52,7 @@ class PaymentController extends Controller
             if ($manualReceipt !== '') {
                 $paymentData['receipt_no'] = $manualReceipt;
             } else {
-                $paymentData['receipt_no'] = $this->generateUniqueReceiptNo();
+                $paymentData['receipt_no'] = \App\Models\Payment::generateUniqueReceiptNo();
             }
 
             $paymentData['manual_bill_no'] = isset($paymentData['manual_bill_no']) && trim((string) $paymentData['manual_bill_no']) !== ''
@@ -147,7 +147,7 @@ class PaymentController extends Controller
 
             if (array_key_exists('receipt_no', $validated)) {
                 $trimmedReceipt = trim((string) ($validated['receipt_no'] ?? ''));
-                $validated['receipt_no'] = $trimmedReceipt !== '' ? $trimmedReceipt : ($payment->receipt_no ?: $this->generateUniqueReceiptNo());
+                $validated['receipt_no'] = $trimmedReceipt !== '' ? $trimmedReceipt : ($payment->receipt_no ?: \App\Models\Payment::generateUniqueReceiptNo());
             }
             if (array_key_exists('manual_bill_no', $validated)) {
                 $trimmedManual = trim((string) ($validated['manual_bill_no'] ?? ''));
@@ -165,34 +165,6 @@ class PaymentController extends Controller
         });
 
         return response()->json($payment, 200);
-    }
-
-    /**
-     * Generate a unique sequential receipt number such as CSC-2026-0001.
-     */
-    private function generateUniqueReceiptNo(): string
-    {
-        $year = date('Y');
-        $prefix = "CSC-{$year}-";
-
-        $latest = \App\Models\Payment::where('receipt_no', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('receipt_no');
-
-        $nextSeq = 1;
-        if ($latest && preg_match('/^CSC-\d{4}-(\d+)$/', $latest, $m)) {
-            $nextSeq = ((int) $m[1]) + 1;
-        } else {
-            $nextSeq = \App\Models\Payment::whereYear('created_at', $year)->count() + 1;
-        }
-
-        do {
-            $candidate = $prefix . str_pad((string) $nextSeq, 4, '0', STR_PAD_LEFT);
-            $exists = \App\Models\Payment::where('receipt_no', $candidate)->exists();
-            $nextSeq++;
-        } while ($exists);
-
-        return $candidate;
     }
 
     /**

@@ -12,6 +12,15 @@ import type { StudentBookSummary } from '../services/posService';
 import { useInfiniteScroll } from '../hooks/useInfiniteScroll';
 import { useStickyTableScroll } from '../hooks/useStickyTableScroll';
 
+interface FeePaymentItem {
+  id: number;
+  receipt_no?: string | null;
+  manual_bill_no?: string | null;
+  payment_date?: string | null;
+  amount?: string | number;
+  payment_mode?: string;
+}
+
 interface FeeRecord {
   id: number;
   package_id?: number | null;
@@ -31,6 +40,7 @@ interface FeeRecord {
     package_name: string;
     gst_percentage?: number;
   };
+  payments?: FeePaymentItem[];
   total_amount: string;
   discount: string;
   final_amount: string;
@@ -108,6 +118,7 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
     if (filters.year && feeDate.getFullYear().toString() !== filters.year) return false;
     if (filters.month !== undefined && filters.month !== '' && feeDate.getMonth().toString() !== filters.month) return false;
     
+    if (filters.receipt && !String((fee.payments || []).map((p) => `${p.manual_bill_no || ''} ${p.receipt_no || ''}`).join(' ')).toLowerCase().includes(filters.receipt.toLowerCase())) return false;
     if (filters.enrollment_no && !String(fee.student?.enrollment_no || '').toLowerCase().includes(filters.enrollment_no.toLowerCase())) return false;
     if (filters.common_ent_no && !String(fee.student?.common_ent_no || '').toLowerCase().includes(filters.common_ent_no.toLowerCase())) return false;
     if (filters.total_amount && !String(fee.total_amount || '').includes(filters.total_amount)) return false;
@@ -269,7 +280,7 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
           <table className="glass-table sticky-header-table" style={{ minWidth: '940px' }}>
           <thead>
             <tr className="sticky-col-header-row">
-              <th>Date</th>
+              <th>HO Bill No / Receipt</th>
               <th>Enrollment No</th>
               <th>Common Ent No</th>
               <th>Base Amount</th>
@@ -282,7 +293,9 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
             </tr>
             {/* Filter Row */}
             <tr className="sticky-col-filter-row">
-              <th style={{ padding: '8px 20px' }}></th>
+              <th style={{ padding: '8px 20px' }}>
+                <input type="text" placeholder="HO Bill / Ref..." className="filter-input" value={filters.receipt || ''} onChange={(e) => handleFilterChange('receipt', e.target.value)} />
+              </th>
               <th style={{ padding: '8px 20px' }}>
                 <input type="text" placeholder="Filter..." className="filter-input" value={filters.enrollment_no || ''} onChange={(e) => handleFilterChange('enrollment_no', e.target.value)} />
               </th>
@@ -336,7 +349,47 @@ const FeesTab: React.FC<FeesTabProps> = ({ triggerToast, onLowStockChanged }) =>
             ) : (
               filteredFees.map(fee => (
                 <tr key={fee.id} style={{ borderBottom: '1px solid var(--border-glass)', transition: 'background 0.2s ease' }} className="hover-row">
-                  <td style={{ padding: '16px 20px', color: 'var(--text-secondary)' }}>{new Date(fee.created_at).toLocaleDateString()}</td>
+                  <td style={{ padding: '14px 20px', color: 'var(--text-secondary)' }}>
+                    {(() => {
+                      const payments = Array.isArray(fee.payments) ? [...fee.payments] : [];
+                      payments.sort((a, b) => (b.id || 0) - (a.id || 0));
+                      const latest = payments[0];
+                      const extraCount = payments.length > 1 ? payments.length - 1 : 0;
+                      return (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          {latest ? (
+                            <>
+                              <span
+                                style={{
+                                  display: 'inline-block',
+                                  width: 'fit-content',
+                                  padding: '2px 8px',
+                                  borderRadius: '9999px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                  fontFamily: 'monospace',
+                                  background: latest.manual_bill_no ? 'var(--primary-muted)' : 'var(--bg-main)',
+                                  border: `1px solid ${latest.manual_bill_no ? 'var(--primary-glow)' : 'var(--border-glass)'}`,
+                                  color: latest.manual_bill_no ? 'var(--primary)' : 'var(--text-muted)',
+                                }}
+                              >
+                                HO Bill: {latest.manual_bill_no || '—'}
+                                {extraCount > 0 ? ` (+${extraCount})` : ''}
+                              </span>
+                              <span style={{ fontSize: '11px', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                                {latest.receipt_no || `REC-${String(latest.id).padStart(6, '0')}`}
+                              </span>
+                            </>
+                          ) : (
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>No Receipt</span>
+                          )}
+                          <span style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                            {new Date(fee.created_at).toLocaleDateString()}
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td style={{ padding: '16px 20px' }}>
                     <span style={{ fontWeight: '600', color: 'var(--text-primary)' }}>{fee.student?.enrollment_no || 'N/A'}</span>
                   </td>

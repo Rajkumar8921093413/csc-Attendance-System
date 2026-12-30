@@ -210,6 +210,13 @@ class StudentController extends Controller
             'direct_enquiry_id' => 'nullable|integer|exists:direct_enquiries,id',
             'send_whatsapp' => 'nullable|boolean',
             'send_whatsapp_parent' => 'nullable|boolean',
+            'manual_discount' => 'nullable|numeric|min:0',
+            'merit_mark' => 'nullable|numeric',
+            'initial_payment_amount' => 'nullable|numeric|min:0',
+            'payment_date' => 'nullable|date',
+            'payment_mode' => 'nullable|string|max:50',
+            'reference_no' => 'nullable|string|max:255',
+            'manual_bill_no' => 'nullable|string|max:100',
         ]);
 
         try {
@@ -274,7 +281,21 @@ class StudentController extends Controller
             ]);
             
             // Remove non-student-table fields before Student::create()
-            unset($studentData['full_name'], $studentData['batch_ids'], $studentData['lead_id'], $studentData['direct_enquiry_id'], $studentData['send_whatsapp'], $studentData['send_whatsapp_parent']);
+            unset(
+                $studentData['full_name'],
+                $studentData['batch_ids'],
+                $studentData['lead_id'],
+                $studentData['direct_enquiry_id'],
+                $studentData['send_whatsapp'],
+                $studentData['send_whatsapp_parent'],
+                $studentData['manual_discount'],
+                $studentData['merit_mark'],
+                $studentData['initial_payment_amount'],
+                $studentData['payment_date'],
+                $studentData['payment_mode'],
+                $studentData['reference_no'],
+                $studentData['manual_bill_no']
+            );
             
             $student = Student::create($studentData);
 
@@ -323,14 +344,23 @@ class StudentController extends Controller
                     ]);
 
                     // Process Initial Payment
-                    $initialPaymentAmount = $request->input('initial_payment_amount', 0);
+                    $initialPaymentAmount = (float) $request->input('initial_payment_amount', 0);
                     if ($initialPaymentAmount > 0) {
+                        $manualBillNo = $request->filled('manual_bill_no')
+                            ? trim((string) $request->input('manual_bill_no'))
+                            : null;
+                        $referenceNo = $request->filled('reference_no')
+                            ? trim((string) $request->input('reference_no'))
+                            : null;
+
                         \App\Models\Payment::create([
                             'fee_id' => $fee->id,
+                            'receipt_no' => \App\Models\Payment::generateUniqueReceiptNo(),
                             'amount' => $initialPaymentAmount,
                             'payment_date' => $request->input('payment_date', now()->toDateString()),
                             'payment_mode' => $request->input('payment_mode', 'Cash'),
-                            'reference_no' => $request->input('reference_no', null),
+                            'reference_no' => $referenceNo,
+                            'manual_bill_no' => $manualBillNo !== '' ? $manualBillNo : null,
                         ]);
 
                         $fee->paid_amount = $initialPaymentAmount;
@@ -650,14 +680,23 @@ class StudentController extends Controller
                     ]);
 
                     // Process Initial Payment
-                    $initialPaymentAmount = $request->input('initial_payment_amount', 0);
+                    $initialPaymentAmount = (float) $request->input('initial_payment_amount', 0);
                     if ($initialPaymentAmount > 0) {
+                        $manualBillNo = $request->filled('manual_bill_no')
+                            ? trim((string) $request->input('manual_bill_no'))
+                            : null;
+                        $referenceNo = $request->filled('reference_no')
+                            ? trim((string) $request->input('reference_no'))
+                            : null;
+
                         \App\Models\Payment::create([
                             'fee_id' => $fee->id,
+                            'receipt_no' => \App\Models\Payment::generateUniqueReceiptNo(),
                             'amount' => $initialPaymentAmount,
                             'payment_date' => $request->input('payment_date', now()->toDateString()),
                             'payment_mode' => $request->input('payment_mode', 'Cash'),
-                            'reference_no' => $request->input('reference_no', null),
+                            'reference_no' => $referenceNo,
+                            'manual_bill_no' => $manualBillNo !== '' ? $manualBillNo : null,
                         ]);
 
                         $fee->paid_amount = $initialPaymentAmount;

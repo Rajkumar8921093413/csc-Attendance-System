@@ -1717,7 +1717,7 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                     <table className="glass-table" style={{ fontSize: '13px', minWidth: '640px' }}>
                       <thead>
                         <tr>
-                          <th>Receipt No</th>
+                          <th>HO Bill No / Receipt</th>
                           <th>Payment Date</th>
                           <th>Mode</th>
                           <th>Reference</th>
@@ -1736,14 +1736,41 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
                           payments.map((p: any) => (
                             <tr key={p.id}>
                               <td>
-                                <div style={{ fontFamily: 'monospace', fontWeight: 700, color: 'var(--primary)' }}>
+                                {p.manual_bill_no ? (
+                                  <span
+                                    style={{
+                                      display: 'inline-block',
+                                      padding: '2px 8px',
+                                      borderRadius: '9999px',
+                                      fontSize: '11.5px',
+                                      fontWeight: 700,
+                                      fontFamily: 'monospace',
+                                      background: 'var(--primary-muted)',
+                                      border: '1px solid var(--primary-glow)',
+                                      color: 'var(--primary)',
+                                    }}
+                                  >
+                                    HO Bill: {p.manual_bill_no}
+                                  </span>
+                                ) : (
+                                  <span
+                                    style={{
+                                      display: 'inline-block',
+                                      padding: '2px 8px',
+                                      borderRadius: '9999px',
+                                      fontSize: '11px',
+                                      fontWeight: 600,
+                                      background: 'var(--bg-main)',
+                                      border: '1px solid var(--border-glass)',
+                                      color: 'var(--text-muted)',
+                                    }}
+                                  >
+                                    HO Bill: —
+                                  </span>
+                                )}
+                                <div style={{ fontFamily: 'monospace', fontSize: '11px', color: 'var(--text-muted)', marginTop: '3px' }}>
                                   {p.receipt_no || `REC-${String(p.id).padStart(6, '0')}`}
                                 </div>
-                                {p.manual_bill_no && (
-                                  <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: '2px' }}>
-                                    HO Bill: {p.manual_bill_no}
-                                  </div>
-                                )}
                               </td>
                               <td>{p.payment_date ? new Date(p.payment_date).toLocaleDateString('en-IN') : '—'}</td>
                               <td>{p.payment_mode || 'Cash'}</td>

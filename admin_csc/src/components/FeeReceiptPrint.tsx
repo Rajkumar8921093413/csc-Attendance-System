@@ -105,9 +105,17 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
   const instGstin = instituteSettings?.gstin || '33ABCDE1234F1Z5';
   const instLogo = instituteSettings?.logoUrl || '/csc-logo.png';
 
-  const paymentsList: any[] = Array.isArray(feeData.payments) ? feeData.payments : [];
+  const isSinglePayment = Boolean(paymentData);
+  const rawPayments: any[] = Array.isArray(feeData.payments) ? feeData.payments : [];
+  const sortedPayments = [...rawPayments].sort((a, b) => {
+    const da = a?.payment_date ? new Date(a.payment_date).getTime() : 0;
+    const db = b?.payment_date ? new Date(b.payment_date).getTime() : 0;
+    if (da !== db) return da - db;
+    return Number(a?.id || 0) - Number(b?.id || 0);
+  });
+
   const currentPayment =
-    paymentData || (paymentsList.length > 0 ? paymentsList[paymentsList.length - 1] : null);
+    paymentData || (sortedPayments.length > 0 ? sortedPayments[sortedPayments.length - 1] : null);
 
   const studentFullName =
     studentData.name ||
@@ -120,17 +128,47 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
   const packageName =
     feeData.package?.package_name || studentData.package?.package_name || 'Course Package Fee';
 
-  const receiptNo =
+  const systemReceiptRef =
     currentPayment?.receipt_no ||
     (currentPayment
       ? `REC-${String(currentPayment.id).padStart(6, '0')}`
       : `FEE-${String(feeData.id).padStart(6, '0')}`);
 
-  const manualBillNo = currentPayment?.manual_bill_no || '—';
+  const uniqueHoBills = Array.from(
+    new Set(
+      sortedPayments
+        .map((p) => (p?.manual_bill_no ? String(p.manual_bill_no).trim() : ''))
+        .filter(Boolean)
+    )
+  );
+
+  const hoBillHeader = isSinglePayment
+    ? (currentPayment?.manual_bill_no ? String(currentPayment.manual_bill_no).trim() : '—')
+    : uniqueHoBills.length === 0
+    ? '—'
+    : uniqueHoBills.length <= 4
+    ? uniqueHoBills.join(', ')
+    : `${uniqueHoBills.slice(0, 3).join(', ')} (+${uniqueHoBills.length - 3} more)`;
+
   const receiptDate = formatInvoiceDate(currentPayment?.payment_date || feeData.created_at);
-  const paymentMode = currentPayment?.payment_mode || '—';
-  const refNo = currentPayment?.reference_no || '—';
-  const billNotes = currentPayment?.bill_notes || '';
+  const paymentModeSummary = isSinglePayment
+    ? currentPayment?.payment_mode || '—'
+    : Array.from(new Set(sortedPayments.map((p) => p?.payment_mode).filter(Boolean))).join(', ') || '—';
+  const refNoSummary = isSinglePayment
+    ? currentPayment?.reference_no || '—'
+    : Array.from(new Set(sortedPayments.map((p) => p?.reference_no).filter(Boolean))).join(', ') || '—';
+
+  const combinedNotes = isSinglePayment
+    ? String(currentPayment?.bill_notes || '').trim()
+    : sortedPayments
+        .map((p, idx) => {
+          const note = String(p?.bill_notes || '').trim();
+          if (!note) return '';
+          const tag = p?.manual_bill_no ? `HO ${p.manual_bill_no}` : `#${idx + 1}`;
+          return `${tag}: ${note}`;
+        })
+        .filter(Boolean)
+        .join(' | ');
 
   const totalCourseFee = Number(feeData.total_amount || 0);
   const totalDiscount =
@@ -143,21 +181,63 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
   const totalPaid = Number(feeData.paid_amount || 0);
   const pendingBalance = Number(feeData.pending_amount ?? Math.max(0, netPayable - totalPaid));
 
-  const receiptAmount = paymentData ? Number(paymentData.amount || 0) : totalPaid;
-  const { baseFee: taxableAmt, cgst, sgst } = calculateCustomGST(receiptAmount);
+  const invoiceRows = isSinglePayment
+    ? [paymentData]
+    : sortedPayments;
+
+  const computedRows = invoiceRows.map((p, idx) => {
+    const amt = Number(p?.amount || 0);
+    const { baseFee, cgst, sgst } = calculateCustomGST(amt);
+    const sysRef = p?.receipt_no || (p?.id ? `REC-${String(p.id).padStart(6, '0')}` : `FEE-${feeData.id}`);
+    return {
+      key: p?.id ?? idx,
+      slNo: idx + 1,
+      hoBillNo: p?.manual_bill_no ? String(p.manual_bill_no).trim() : '—',
+      sysRef,
+      paymentDate: formatInvoiceDate(p?.payment_date || feeData.created_at),
+      description: isSinglePayment
+        ? `${packageName} — Tuition Fee (${p?.payment_mode || 'Cash'}${p?.reference_no ? ` • Ref: ${p.reference_no}` : ''})`
+        : `Installment #${idx + 1} — ${packageName} (${p?.payment_mode || 'Cash'}${p?.reference_no ? ` • Ref: ${p.reference_no}` : ''})`,
+      taxable: baseFee,
+      cgst,
+      sgst,
+      amount: amt,
+    };
+  });
+
+  const receiptAmount =
+    computedRows.length > 0
+      ? computedRows.reduce((sum, r) => sum + r.amount, 0)
+      : isSinglePayment
+      ? Number(paymentData?.amount || 0)
+      : totalPaid;
+
+  const fallbackGst = calculateCustomGST(receiptAmount);
+  const totalTaxable =
+    computedRows.length > 0
+      ? computedRows.reduce((sum, r) => sum + r.taxable, 0)
+      : fallbackGst.baseFee;
+  const totalCgst =
+    computedRows.length > 0
+      ? computedRows.reduce((sum, r) => sum + r.cgst, 0)
+      : fallbackGst.cgst;
+  const totalSgst =
+    computedRows.length > 0
+      ? computedRows.reduce((sum, r) => sum + r.sgst, 0)
+      : fallbackGst.sgst;
 
   return (
     <div
       className="tax-invoice-sheet"
       style={{
-        padding: '14px 18px',
+        padding: '10px 14px',
         fontFamily: "'Inter', 'Segoe UI', Arial, sans-serif",
         color: '#111111',
         backgroundColor: '#ffffff',
         maxWidth: '794px',
         margin: '0 auto',
-        fontSize: '11px',
-        lineHeight: 1.4,
+        fontSize: '10.5px',
+        lineHeight: 1.35,
         boxSizing: 'border-box',
       }}
     >
@@ -167,19 +247,19 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
-          gap: '16px',
+          gap: '14px',
           borderBottom: '2px solid #111111',
-          paddingBottom: '12px',
-          marginBottom: '12px',
+          paddingBottom: '9px',
+          marginBottom: '9px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px', flex: 1 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', flex: 1 }}>
           <img
             src={instLogo}
             alt={instName}
             style={{
-              width: '54px',
-              height: '54px',
+              width: '48px',
+              height: '48px',
               objectFit: 'contain',
               border: '1px solid #d1d5db',
               borderRadius: '6px',
@@ -189,15 +269,15 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
             }}
           />
           <div>
-            <div style={{ fontSize: '17px', fontWeight: 800, color: '#111111', letterSpacing: '-0.02em' }}>
+            <div style={{ fontSize: '16px', fontWeight: 800, color: '#111111', letterSpacing: '-0.02em' }}>
               {instName}
             </div>
-            <div style={{ fontSize: '11px', color: '#374151', marginTop: '2px' }}>{instAddress}</div>
-            <div style={{ fontSize: '11px', color: '#374151' }}>
+            <div style={{ fontSize: '10.5px', color: '#374151', marginTop: '1px' }}>{instAddress}</div>
+            <div style={{ fontSize: '10.5px', color: '#374151' }}>
               Phone: <strong>{instPhone}</strong> | Email: {instEmail}
             </div>
             {instGstin && (
-              <div style={{ fontSize: '11px', color: '#111111', marginTop: '2px' }}>
+              <div style={{ fontSize: '10.5px', color: '#111111', marginTop: '1px' }}>
                 GSTIN: <strong>{instGstin}</strong>
               </div>
             )}
@@ -207,7 +287,7 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
         <div style={{ textAlign: 'right', flexShrink: 0 }}>
           <div
             style={{
-              fontSize: '16px',
+              fontSize: '15px',
               fontWeight: 900,
               color: '#111111',
               letterSpacing: '0.03em',
@@ -216,61 +296,63 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
           >
             TAX INVOICE / FEE RECEIPT
           </div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#111111', marginTop: '2px' }}>
+          <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#111111', marginTop: '1px' }}>
             (Original for Recipient)
           </div>
           <div
             style={{
-              marginTop: '6px',
+              marginTop: '4px',
               display: 'inline-block',
               padding: '2px 8px',
               border: '1px solid #111111',
-              fontSize: '10.5px',
+              fontSize: '10px',
               fontWeight: 700,
               textTransform: 'uppercase',
             }}
           >
-            {paymentData ? 'Installment Receipt' : 'Full Fee Statement'}
+            {isSinglePayment ? 'Installment Receipt' : `Full Fee Statement (${sortedPayments.length})`}
           </div>
         </div>
       </div>
 
-      {/* 2x3 INVOICE METADATA GRID */}
+      {/* 2x3 INVOICE METADATA GRID — HO BILL NO PROMINENTLY BOXED */}
       <div
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(3, 1fr)',
           border: '1px solid #111111',
-          marginBottom: '12px',
+          marginBottom: '9px',
         }}
       >
         {[
-          { label: 'Invoice / Receipt No', value: receiptNo, bold: true },
-          { label: 'Manual / HO Bill No', value: manualBillNo, bold: manualBillNo !== '—' },
-          { label: 'Receipt Date', value: receiptDate },
-          { label: 'Payment Mode', value: paymentMode },
-          { label: 'Transaction / Ref No', value: refNo },
+          { label: 'HO Bill No', value: hoBillHeader, bold: true, highlight: true },
+          { label: 'System Receipt Ref', value: systemReceiptRef, bold: true },
+          { label: isSinglePayment ? 'Receipt Date' : 'Statement Date', value: receiptDate },
+          { label: 'Payment Mode', value: paymentModeSummary },
+          { label: 'Transaction / Ref No', value: refNoSummary },
           { label: 'Student Enrollment No', value: enrollmentNo, bold: true },
         ].map((cell, idx) => (
           <div
             key={cell.label}
             style={{
-              padding: '6px 10px',
+              padding: '5px 8px',
               borderRight: idx % 3 !== 2 ? '1px solid #111111' : 'none',
               borderBottom: idx < 3 ? '1px solid #111111' : 'none',
-              background: idx < 3 ? '#f9fafb' : '#ffffff',
+              background: cell.highlight ? '#fef3c7' : idx < 3 ? '#f9fafb' : '#ffffff',
+              boxShadow: cell.highlight ? 'inset 0 0 0 1.5px #111111' : 'none',
             }}
           >
-            <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#4b5563', textTransform: 'uppercase' }}>
+            <div style={{ fontSize: '9px', fontWeight: 800, color: '#374151', textTransform: 'uppercase' }}>
               {cell.label}
             </div>
             <div
               style={{
-                fontSize: '11.5px',
-                fontWeight: cell.bold ? 800 : 600,
+                fontSize: cell.highlight ? '12.5px' : '11px',
+                fontWeight: cell.highlight ? 900 : cell.bold ? 800 : 600,
                 color: '#111111',
                 fontFamily: cell.bold ? 'monospace' : 'inherit',
                 marginTop: '1px',
+                wordBreak: 'break-word',
               }}
             >
               {cell.value}
@@ -284,150 +366,175 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: '1fr 1fr',
-          gap: '12px',
-          marginBottom: '12px',
+          gap: '10px',
+          marginBottom: '9px',
         }}
       >
-        <div style={{ border: '1px solid #111111', padding: '9px 11px' }}>
+        <div style={{ border: '1px solid #111111', padding: '7px 10px' }}>
           <div
             style={{
-              fontSize: '10px',
+              fontSize: '9.5px',
               fontWeight: 800,
               textTransform: 'uppercase',
               color: '#111111',
               borderBottom: '1px solid #d1d5db',
-              paddingBottom: '4px',
-              marginBottom: '6px',
+              paddingBottom: '3px',
+              marginBottom: '4px',
             }}
           >
             Billed By (Institute)
           </div>
-          <div style={{ fontWeight: 800, fontSize: '12px', color: '#111111' }}>{instName}</div>
-          <div style={{ fontSize: '11px', color: '#374151', marginTop: '2px' }}>{instAddress}</div>
-          <div style={{ fontSize: '11px', color: '#111111', marginTop: '3px' }}>
-            <strong>State / UT Code:</strong> Tamil Nadu (33)
+          <div style={{ fontWeight: 800, fontSize: '11.5px', color: '#111111' }}>{instName}</div>
+          <div style={{ fontSize: '10.5px', color: '#374151', marginTop: '1px' }}>{instAddress}</div>
+          <div style={{ fontSize: '10.5px', color: '#111111', marginTop: '2px' }}>
+            <strong>State / UT Code:</strong> Tamil Nadu (33) &nbsp;|&nbsp; <strong>SAC:</strong> 999293
           </div>
           {instGstin && (
-            <div style={{ fontSize: '11px', color: '#111111' }}>
+            <div style={{ fontSize: '10.5px', color: '#111111' }}>
               <strong>GSTIN:</strong> {instGstin}
             </div>
           )}
-          <div style={{ fontSize: '11px', color: '#374151' }}>
+          <div style={{ fontSize: '10.5px', color: '#374151' }}>
             <strong>Contact:</strong> {instPhone} | {instEmail}
           </div>
         </div>
 
-        <div style={{ border: '1px solid #111111', padding: '9px 11px' }}>
+        <div style={{ border: '1px solid #111111', padding: '7px 10px' }}>
           <div
             style={{
-              fontSize: '10px',
+              fontSize: '9.5px',
               fontWeight: 800,
               textTransform: 'uppercase',
               color: '#111111',
               borderBottom: '1px solid #d1d5db',
-              paddingBottom: '4px',
-              marginBottom: '6px',
+              paddingBottom: '3px',
+              marginBottom: '4px',
             }}
           >
             Billed To (Student)
           </div>
-          <div style={{ fontWeight: 800, fontSize: '12px', color: '#111111' }}>{studentFullName}</div>
-          <div style={{ fontSize: '11px', color: '#111111', marginTop: '2px' }}>
-            <strong>Student Code:</strong> {studentData.student_code || '—'} &nbsp;|&nbsp;{' '}
-            <strong>Enroll:</strong> {enrollmentNo}
+          <div style={{ fontWeight: 800, fontSize: '11.5px', color: '#111111' }}>{studentFullName}</div>
+          <div style={{ fontSize: '10.5px', color: '#111111', marginTop: '1px' }}>
+            <strong>Enroll No:</strong> {enrollmentNo}
+            {studentData.common_ent_no ? (
+              <>
+                {' '}
+                &nbsp;|&nbsp; <strong>Common Ent:</strong> {studentData.common_ent_no}
+              </>
+            ) : null}
           </div>
-          {studentData.common_ent_no && (
-            <div style={{ fontSize: '11px', color: '#111111' }}>
-              <strong>Common Ent No:</strong> {studentData.common_ent_no}
-            </div>
-          )}
-          <div style={{ fontSize: '11px', color: '#111111' }}>
-            <strong>Mobile:</strong> {studentMobile} &nbsp;|&nbsp; <strong>Email:</strong> {studentEmail}
+          <div style={{ fontSize: '10.5px', color: '#111111' }}>
+            <strong>Mobile:</strong> {studentMobile}
+            {studentEmail !== '—' ? (
+              <>
+                {' '}
+                &nbsp;|&nbsp; <strong>Email:</strong> {studentEmail}
+              </>
+            ) : null}
           </div>
-          <div style={{ fontSize: '11px', color: '#374151' }}>
+          <div style={{ fontSize: '10.5px', color: '#374151' }}>
             <strong>Address:</strong> {studentAddress}
           </div>
-          <div style={{ fontSize: '11px', color: '#111111', marginTop: '2px' }}>
+          <div style={{ fontSize: '10.5px', color: '#111111', marginTop: '1px' }}>
             <strong>Package:</strong> {packageName}
           </div>
         </div>
       </div>
 
-      {/* AMAZON-STYLE ITEMIZED TAX BREAKDOWN TABLE */}
+      {/* ITEMIZED MULTI-INSTALLMENT / TAX BREAKDOWN TABLE */}
       <table
         style={{
           width: '100%',
           borderCollapse: 'collapse',
           border: '1px solid #111111',
-          marginBottom: '10px',
+          marginBottom: '8px',
+          fontSize: '10px',
         }}
       >
         <thead>
           <tr style={{ backgroundColor: '#f3f4f6' }}>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'center', width: '44px' }}>
+            <th style={{ border: '1px solid #111111', padding: '5px 5px', textAlign: 'center', width: '36px' }}>
               Sl.No
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 9px', textAlign: 'left' }}>
-              Description
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'left', width: '102px' }}>
+              HO Bill No
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'center', width: '78px' }}>
-              SAC Code
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'center', width: '78px' }}>
+              Payment Date
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right', width: '102px' }}>
+            <th style={{ border: '1px solid #111111', padding: '5px 7px', textAlign: 'left' }}>
+              Description &amp; Mode
+            </th>
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right', width: '82px' }}>
               Taxable Amt (₹)
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right', width: '82px' }}>
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right', width: '68px' }}>
               CGST (9%)
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right', width: '82px' }}>
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right', width: '68px' }}>
               SGST (9%)
             </th>
-            <th style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right', width: '104px' }}>
-              Total Amt (₹)
+            <th style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right', width: '86px' }}>
+              Amount Paid (₹)
             </th>
           </tr>
         </thead>
         <tbody>
-          <tr>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'center' }}>1</td>
-            <td style={{ border: '1px solid #111111', padding: '8px 9px', textAlign: 'left' }}>
-              <div style={{ fontWeight: 700, color: '#111111' }}>{packageName}</div>
-              <div style={{ fontSize: '10.5px', color: '#4b5563', marginTop: '2px' }}>
-                {paymentData
-                  ? `Course Tuition Fee Payment (${paymentMode}${refNo !== '—' ? ` • Ref: ${refNo}` : ''})`
-                  : `Consolidated Tuition Fee Receipt (${paymentsList.length} installment${paymentsList.length === 1 ? '' : 's'})`}
-              </div>
-            </td>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'center', fontFamily: 'monospace' }}>
-              999293
-            </td>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'right' }}>
-              {taxableAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </td>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'right' }}>
-              {cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </td>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'right' }}>
-              {sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </td>
-            <td style={{ border: '1px solid #111111', padding: '8px', textAlign: 'right', fontWeight: 700 }}>
-              {receiptAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </td>
-          </tr>
+          {computedRows.length === 0 ? (
+            <tr>
+              <td colSpan={8} style={{ border: '1px solid #111111', padding: '10px', textAlign: 'center', color: '#4b5563' }}>
+                No payment installments recorded yet for this ledger.
+              </td>
+            </tr>
+          ) : (
+            computedRows.map((row) => (
+              <tr key={row.key}>
+                <td style={{ border: '1px solid #111111', padding: '5px 5px', textAlign: 'center' }}>
+                  {row.slNo}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'left' }}>
+                  <div style={{ fontWeight: 800, fontFamily: 'monospace', fontSize: '10.5px', color: '#111111' }}>
+                    {row.hoBillNo}
+                  </div>
+                  <div style={{ fontSize: '8.5px', fontFamily: 'monospace', color: '#4b5563' }}>
+                    {row.sysRef}
+                  </div>
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'center', whiteSpace: 'nowrap' }}>
+                  {row.paymentDate}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 7px', textAlign: 'left' }}>
+                  {row.description}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right' }}>
+                  {row.taxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right' }}>
+                  {row.cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right' }}>
+                  {row.sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+                <td style={{ border: '1px solid #111111', padding: '5px 6px', textAlign: 'right', fontWeight: 700 }}>
+                  {row.amount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </td>
+              </tr>
+            ))
+          )}
           <tr style={{ backgroundColor: '#f3f4f6', fontWeight: 800 }}>
-            <td colSpan={3} style={{ border: '1px solid #111111', padding: '7px 9px', textAlign: 'right' }}>
+            <td colSpan={4} style={{ border: '1px solid #111111', padding: '6px 8px', textAlign: 'right' }}>
               TOTAL
             </td>
-            <td style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right' }}>
-              ₹{taxableAmt.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <td style={{ border: '1px solid #111111', padding: '6px 6px', textAlign: 'right' }}>
+              ₹{totalTaxable.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </td>
-            <td style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right' }}>
-              ₹{cgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <td style={{ border: '1px solid #111111', padding: '6px 6px', textAlign: 'right' }}>
+              ₹{totalCgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </td>
-            <td style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right' }}>
-              ₹{sgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            <td style={{ border: '1px solid #111111', padding: '6px 6px', textAlign: 'right' }}>
+              ₹{totalSgst.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </td>
-            <td style={{ border: '1px solid #111111', padding: '7px 8px', textAlign: 'right', fontSize: '12.5px' }}>
+            <td style={{ border: '1px solid #111111', padding: '6px 6px', textAlign: 'right', fontSize: '11.5px' }}>
               ₹{receiptAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </td>
           </tr>
@@ -438,15 +545,15 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
       <div
         style={{
           border: '1px solid #111111',
-          padding: '7px 10px',
-          marginBottom: '12px',
+          padding: '5px 9px',
+          marginBottom: '9px',
           backgroundColor: '#fafafa',
         }}
       >
-        <span style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: '#4b5563' }}>
+        <span style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: '#4b5563' }}>
           Amount in Words:{' '}
         </span>
-        <strong style={{ fontSize: '11.5px', color: '#111111' }}>{numberToIndianWords(receiptAmount)}</strong>
+        <strong style={{ fontSize: '11px', color: '#111111' }}>{numberToIndianWords(receiptAmount)}</strong>
       </div>
 
       {/* NOTES (LEFT) + FEE LEDGER SUMMARY (RIGHT) */}
@@ -454,59 +561,59 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: '1.15fr 0.85fr',
-          gap: '12px',
-          marginBottom: '18px',
+          gap: '10px',
+          marginBottom: '12px',
         }}
       >
-        <div style={{ border: '1px solid #111111', padding: '9px 11px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+        <div style={{ border: '1px solid #111111', padding: '7px 10px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
           <div>
-            <div style={{ fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', color: '#111111', marginBottom: '4px' }}>
+            <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', color: '#111111', marginBottom: '3px' }}>
               Bill Notes &amp; Declaration
             </div>
-            {billNotes ? (
-              <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: '#111111', fontWeight: 600 }}>
-                {billNotes}
+            {combinedNotes ? (
+              <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', color: '#111111', fontWeight: 600 }}>
+                {combinedNotes}
               </p>
             ) : (
-              <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: '#4b5563' }}>
+              <p style={{ margin: '0 0 4px 0', fontSize: '10.5px', color: '#4b5563' }}>
                 Received with thanks towards CSC Computer Education course tuition fee.
               </p>
             )}
           </div>
-          <div style={{ fontSize: '10px', color: '#4b5563', borderTop: '1px dashed #d1d5db', paddingTop: '5px' }}>
+          <div style={{ fontSize: '9.5px', color: '#4b5563', borderTop: '1px dashed #d1d5db', paddingTop: '4px' }}>
             Note: Fees once paid are non-refundable and non-transferable. Subject to local jurisdiction.
           </div>
         </div>
 
-        <div style={{ border: '1px solid #111111', padding: '9px 11px' }}>
+        <div style={{ border: '1px solid #111111', padding: '7px 10px' }}>
           <div
             style={{
-              fontSize: '10px',
+              fontSize: '9.5px',
               fontWeight: 800,
               textTransform: 'uppercase',
               color: '#111111',
               borderBottom: '1px solid #d1d5db',
-              paddingBottom: '4px',
-              marginBottom: '6px',
+              paddingBottom: '3px',
+              marginBottom: '4px',
             }}
           >
             Fee Ledger Summary
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
             <span>Course Net Payable:</span>
             <strong>₹{netPayable.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
           </div>
           {totalDiscount > 0 && (
-            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px', color: '#374151' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px', color: '#374151' }}>
               <span>Discount Applied:</span>
               <span>-₹{totalDiscount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</span>
             </div>
           )}
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '3px' }}>
-            <span>Paid in This Receipt:</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '2px' }}>
+            <span>Paid in This {isSinglePayment ? 'Receipt' : 'Statement'}:</span>
             <strong>₹{receiptAmount.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '5px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
             <span>Total Paid Till Date:</span>
             <strong>₹{totalPaid.toLocaleString('en-IN', { minimumFractionDigits: 2 })}</strong>
           </div>
@@ -515,11 +622,10 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
               display: 'flex',
               justifyContent: 'space-between',
               borderTop: '1.5px solid #111111',
-              paddingTop: '5px',
-              fontSize: '12px',
+              fontSize: '11.5px',
               fontWeight: 900,
               background: '#f3f4f6',
-              padding: '5px 6px',
+              padding: '4px 6px',
             }}
           >
             <span>Balance Due:</span>
@@ -535,18 +641,18 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
           justifyContent: 'space-between',
           alignItems: 'flex-end',
           gap: '24px',
-          marginTop: '24px',
-          paddingTop: '6px',
+          marginTop: '16px',
+          paddingTop: '4px',
         }}
       >
         <div style={{ width: '38%', textAlign: 'center' }}>
-          <div style={{ borderTop: '1px solid #111111', paddingTop: '5px', fontSize: '11px', fontWeight: 700 }}>
+          <div style={{ borderTop: '1px solid #111111', paddingTop: '4px', fontSize: '10.5px', fontWeight: 700 }}>
             Student / Guardian Signature
           </div>
         </div>
         <div style={{ width: '42%', textAlign: 'center' }}>
-          <div style={{ fontSize: '10.5px', fontWeight: 700, marginBottom: '22px' }}>For {instName}</div>
-          <div style={{ borderTop: '1px solid #111111', paddingTop: '5px', fontSize: '11px', fontWeight: 700 }}>
+          <div style={{ fontSize: '10px', fontWeight: 700, marginBottom: '18px' }}>For {instName}</div>
+          <div style={{ borderTop: '1px solid #111111', paddingTop: '4px', fontSize: '10.5px', fontWeight: 700 }}>
             Authorized Signatory
           </div>
         </div>
@@ -554,11 +660,11 @@ const FeeReceiptPrint: React.FC<FeeReceiptPrintProps> = ({
 
       <div
         style={{
-          marginTop: '16px',
-          paddingTop: '8px',
+          marginTop: '10px',
+          paddingTop: '6px',
           borderTop: '1px solid #d1d5db',
           textAlign: 'center',
-          fontSize: '10px',
+          fontSize: '9.5px',
           color: '#6b7280',
         }}
       >

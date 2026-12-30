@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import * as XLSX from 'xlsx';
-import { RotateCcw } from 'lucide-react';
+import { RotateCcw, Copy, Check } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
 import TableSkeleton from './TableSkeleton';
@@ -35,9 +35,8 @@ type KpiFilterKey = 'all' | 'active' | 'full_paid' | 'books_pending' | 'cert_iss
 
 interface ColumnFilters {
   student: string;
-  category: string;
-  institute: string;
-  detail: string;
+  enrollNo: string;
+  commonEntNo: string;
   mobile: string;
   pkg: string;
   fees: string;
@@ -48,9 +47,8 @@ interface ColumnFilters {
 
 const INITIAL_COL_FILTERS: ColumnFilters = {
   student: '',
-  category: '',
-  institute: '',
-  detail: '',
+  enrollNo: '',
+  commonEntNo: '',
   mobile: '',
   pkg: '',
   fees: '',
@@ -99,6 +97,16 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
   // Delete confirmation dialog state
   const [deleteTarget, setDeleteTarget] = useState<Student | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [copiedIdKey, setCopiedIdKey] = useState<string | null>(null);
+
+  const handleCopyCell = (e: React.MouseEvent, key: string, text: string) => {
+    e.stopPropagation();
+    if (!text) return;
+    navigator.clipboard?.writeText(text).then(() => {
+      setCopiedIdKey(key);
+      window.setTimeout(() => setCopiedIdKey(null), 1300);
+    });
+  };
 
   const notify = (msg: string, type: 'success' | 'info' | 'warning' = 'info') => {
     if (triggerToast) {
@@ -165,20 +173,18 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
 
       if (colFilters.student.trim()) {
         const q = colFilters.student.trim().toLowerCase();
-        const hay = `${stu.name} ${stu.code} ${stu.enrollment_no || ''} ${stu.common_ent_no || ''}`.toLowerCase();
+        const hay = `${stu.name} ${stu.type} ${stu.code}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
-      if (colFilters.category && stu.type !== colFilters.category) return false;
-
-      if (colFilters.institute.trim()) {
-        const q = colFilters.institute.trim().toLowerCase();
-        if (!(stu.schoolCollegeCompany || '').toLowerCase().includes(q)) return false;
+      if (colFilters.enrollNo.trim()) {
+        const q = colFilters.enrollNo.trim().toLowerCase();
+        if (!(stu.enrollment_no || '').toLowerCase().includes(q)) return false;
       }
 
-      if (colFilters.detail.trim()) {
-        const q = colFilters.detail.trim().toLowerCase();
-        if (!(stu.detail || '').toLowerCase().includes(q)) return false;
+      if (colFilters.commonEntNo.trim()) {
+        const q = colFilters.commonEntNo.trim().toLowerCase();
+        if (!(stu.common_ent_no || '').toLowerCase().includes(q)) return false;
       }
 
       if (colFilters.mobile.trim()) {
@@ -326,46 +332,58 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
     }
     if (status === 'Partial') {
       return (
-        <span
-          title={stu.pending_amount ? `Pending: ₹${Number(stu.pending_amount).toLocaleString('en-IN')}` : undefined}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '4px 9px',
-            borderRadius: '9999px',
-            fontSize: '11.5px',
-            fontWeight: 700,
-            color: 'var(--warning)',
-            background: 'var(--warning-badge-bg)',
-            border: '1px solid var(--warning-badge-border)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          Partial
-        </span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '3px 9px',
+              borderRadius: '9999px',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              color: 'var(--warning)',
+              background: 'var(--warning-badge-bg)',
+              border: '1px solid var(--warning-badge-border)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Partial
+          </span>
+          {Number(stu.pending_amount || 0) > 0 && (
+            <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' }}>
+              Due: ₹{Number(stu.pending_amount).toLocaleString('en-IN')}
+            </span>
+          )}
+        </div>
       );
     }
     if (status === 'Pending') {
       return (
-        <span
-          title={stu.pending_amount ? `Pending: ₹${Number(stu.pending_amount).toLocaleString('en-IN')}` : undefined}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '5px',
-            padding: '4px 9px',
-            borderRadius: '9999px',
-            fontSize: '11.5px',
-            fontWeight: 700,
-            color: 'var(--danger)',
-            background: 'var(--danger-badge-bg)',
-            border: '1px solid var(--danger-badge-border)',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          Pending
-        </span>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+          <span
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '5px',
+              padding: '3px 9px',
+              borderRadius: '9999px',
+              fontSize: '11.5px',
+              fontWeight: 700,
+              color: 'var(--danger)',
+              background: 'var(--danger-badge-bg)',
+              border: '1px solid var(--danger-badge-border)',
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Pending
+          </span>
+          {Number(stu.pending_amount || 0) > 0 && (
+            <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--danger)', whiteSpace: 'nowrap' }}>
+              Due: ₹{Number(stu.pending_amount).toLocaleString('en-IN')}
+            </span>
+          )}
+        </div>
       );
     }
     return <span style={{ color: 'var(--text-muted)', fontSize: '12px' }}>—</span>;
@@ -798,20 +816,19 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           ref={tableScrollRef}
           className={`sticky-table-scroll${isTableScrolled ? ' is-scrolled' : ''}`}
         >
-          <table className="glass-table sticky-header-table" style={{ fontSize: '13px', minWidth: '1120px' }}>
+          <table className="glass-table sticky-header-table" style={{ fontSize: '13px', minWidth: '1020px' }}>
             <thead>
               <tr className="sticky-col-header-row">
-                <th>Student &amp; Code</th>
-                <th>Category</th>
-                <th>Institute / Company</th>
-                <th>Sub Details</th>
-                <th>Contact</th>
+                <th>Student</th>
+                <th>Enroll No</th>
+                <th>Common Ent No</th>
+                <th>Mobile</th>
                 <th>Enrolled Package</th>
                 <th>Fees</th>
                 <th>Books</th>
                 <th>Status</th>
                 <th>Certificate</th>
-                <th className="sticky-action-col" style={{ textAlign: 'center', width: '78px' }}>
+                <th className="sticky-action-col" style={{ textAlign: 'center', width: '76px' }}>
                   Actions
                 </th>
               </tr>
@@ -822,32 +839,19 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     <input
                       type="text"
                       className="filter-input"
-                      placeholder="Name / Code..."
+                      placeholder="Name / Category..."
                       value={colFilters.student}
                       onChange={(e) => setColFilters((f) => ({ ...f, student: e.target.value }))}
                       style={{ width: '100%', padding: '5px 8px', fontSize: '11.5px' }}
                     />
                   </th>
                   <th style={{ padding: '6px 10px' }}>
-                    <select
-                      className="filter-input"
-                      value={colFilters.category}
-                      onChange={(e) => setColFilters((f) => ({ ...f, category: e.target.value }))}
-                      style={{ width: '100%', padding: '5px 6px', fontSize: '11.5px' }}
-                    >
-                      <option value="">All</option>
-                      <option value="School">School</option>
-                      <option value="College">College</option>
-                      <option value="Employee">Employee</option>
-                    </select>
-                  </th>
-                  <th style={{ padding: '6px 10px' }}>
                     <input
                       type="text"
                       className="filter-input"
-                      placeholder="School / College..."
-                      value={colFilters.institute}
-                      onChange={(e) => setColFilters((f) => ({ ...f, institute: e.target.value }))}
+                      placeholder="Enroll No..."
+                      value={colFilters.enrollNo}
+                      onChange={(e) => setColFilters((f) => ({ ...f, enrollNo: e.target.value }))}
                       style={{ width: '100%', padding: '5px 8px', fontSize: '11.5px' }}
                     />
                   </th>
@@ -855,9 +859,9 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                     <input
                       type="text"
                       className="filter-input"
-                      placeholder="Std / Dept..."
-                      value={colFilters.detail}
-                      onChange={(e) => setColFilters((f) => ({ ...f, detail: e.target.value }))}
+                      placeholder="Common Ent No..."
+                      value={colFilters.commonEntNo}
+                      onChange={(e) => setColFilters((f) => ({ ...f, commonEntNo: e.target.value }))}
                       style={{ width: '100%', padding: '5px 8px', fontSize: '11.5px' }}
                     />
                   </th>
@@ -943,10 +947,10 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
 
             <tbody>
               {studentsLoading && students.length === 0 ? (
-                <TableSkeleton rows={8} columns={11} />
+                <TableSkeleton rows={8} columns={10} />
               ) : filteredStudents.length === 0 ? (
                 <tr>
-                  <td colSpan={11} style={{ padding: 0, border: 'none' }}>
+                  <td colSpan={10} style={{ padding: 0, border: 'none' }}>
                     <EmptyState
                       icon="conference-call"
                       title={hasAnyFilter ? 'No Matching Students' : 'No Students Enrolled'}
@@ -1015,102 +1019,131 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                       style={{ cursor: 'pointer' }}
                     >
                       <td style={{ padding: '12px 14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
                           <span
                             style={{
-                              fontSize: '11px',
-                              fontWeight: 700,
-                              color: 'var(--text-muted)',
-                              minWidth: '24px',
+                              width: '32px',
+                              height: '32px',
+                              borderRadius: '10px',
+                              background: 'var(--primary-muted)',
+                              color: 'var(--primary)',
+                              fontWeight: 800,
+                              fontSize: '12px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                              border: '1px solid var(--primary-glow)',
                             }}
+                            title={`#${index + 1}`}
                           >
-                            #{index + 1}
+                            {(stu.name || 'S')
+                              .trim()
+                              .split(/\s+/)
+                              .slice(0, 2)
+                              .map((p) => p[0] || '')
+                              .join('')
+                              .toUpperCase() || 'S'}
                           </span>
                           <div style={{ minWidth: 0 }}>
                             <div style={{ fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
                               {stu.name}
                             </div>
-                            <div style={{ display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '4px' }}>
-                              <span
-                                style={{
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  color: 'var(--primary)',
-                                  background: 'var(--primary-muted)',
-                                  padding: '1px 6px',
-                                  borderRadius: '4px',
-                                  whiteSpace: 'nowrap',
-                                }}
-                              >
-                                {stu.code}
-                              </span>
-                              {stu.enrollment_no && (
-                                <span
-                                  style={{
-                                    fontSize: '11px',
-                                    fontWeight: 600,
-                                    color: 'var(--accent-cyan)',
-                                    background: 'rgba(6, 182, 212, 0.1)',
-                                    padding: '1px 6px',
-                                    borderRadius: '4px',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  {stu.enrollment_no}
-                                </span>
-                              )}
-                              {stu.common_ent_no && (
-                                <span
-                                  style={{
-                                    fontSize: '11px',
-                                    fontWeight: 600,
-                                    color: 'var(--warning)',
-                                    background: 'var(--warning-badge-bg)',
-                                    padding: '1px 6px',
-                                    borderRadius: '4px',
-                                    whiteSpace: 'nowrap',
-                                  }}
-                                >
-                                  {stu.common_ent_no}
-                                </span>
-                              )}
-                            </div>
+                            <span
+                              style={{
+                                display: 'inline-block',
+                                marginTop: '3px',
+                                padding: '2px 7px',
+                                borderRadius: '9999px',
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                whiteSpace: 'nowrap',
+                                backgroundColor:
+                                  stu.type === 'School'
+                                    ? 'rgba(236,72,153,0.12)'
+                                    : stu.type === 'College'
+                                    ? 'rgba(6,182,212,0.12)'
+                                    : 'rgba(16,185,129,0.12)',
+                                color:
+                                  stu.type === 'School'
+                                    ? 'var(--secondary)'
+                                    : stu.type === 'College'
+                                    ? 'var(--accent-cyan)'
+                                    : 'var(--success)',
+                              }}
+                            >
+                              {stu.type}
+                            </span>
                           </div>
                         </div>
                       </td>
 
                       <td style={{ padding: '12px 14px' }}>
-                        <span
-                          style={{
-                            padding: '3px 9px',
-                            borderRadius: '9999px',
-                            fontSize: '11.5px',
-                            fontWeight: 700,
-                            whiteSpace: 'nowrap',
-                            backgroundColor:
-                              stu.type === 'School'
-                                ? 'rgba(236,72,153,0.12)'
-                                : stu.type === 'College'
-                                ? 'rgba(6,182,212,0.12)'
-                                : 'rgba(16,185,129,0.12)',
-                            color:
-                              stu.type === 'School'
-                                ? 'var(--secondary)'
-                                : stu.type === 'College'
-                                ? 'var(--accent-cyan)'
-                                : 'var(--success)',
-                          }}
-                        >
-                          {stu.type}
-                        </span>
+                        {stu.enrollment_no ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyCell(e, `enr-${stu.id}`, stu.enrollment_no!)}
+                            title="Copy Enroll No"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              fontFamily: 'monospace',
+                              color: 'var(--accent-cyan)',
+                              background: 'rgba(6, 182, 212, 0.1)',
+                              border: '1px solid rgba(6, 182, 212, 0.25)',
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <span>{stu.enrollment_no}</span>
+                            {copiedIdKey === `enr-${stu.id}` ? (
+                              <Check size={11} style={{ color: 'var(--success)' }} />
+                            ) : (
+                              <Copy size={11} style={{ opacity: 0.7 }} />
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
                       </td>
 
-                      <td style={{ padding: '12px 14px', color: 'var(--text-secondary)', maxWidth: '210px' }}>
-                        {stu.schoolCollegeCompany || '—'}
-                      </td>
-
-                      <td style={{ padding: '12px 14px', color: 'var(--text-muted)' }}>
-                        {stu.detail || '—'}
+                      <td style={{ padding: '12px 14px' }}>
+                        {stu.common_ent_no ? (
+                          <button
+                            type="button"
+                            onClick={(e) => handleCopyCell(e, `cen-${stu.id}`, stu.common_ent_no!)}
+                            title="Copy Common Ent No"
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              fontFamily: 'monospace',
+                              color: 'var(--primary)',
+                              background: 'var(--primary-muted)',
+                              border: '1px solid var(--primary-glow)',
+                              padding: '3px 8px',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              whiteSpace: 'nowrap',
+                            }}
+                          >
+                            <span>{stu.common_ent_no}</span>
+                            {copiedIdKey === `cen-${stu.id}` ? (
+                              <Check size={11} style={{ color: 'var(--success)' }} />
+                            ) : (
+                              <Copy size={11} style={{ opacity: 0.7 }} />
+                            )}
+                          </button>
+                        ) : (
+                          <span style={{ color: 'var(--text-muted)' }}>—</span>
+                        )}
                       </td>
 
                       <td style={{ padding: '12px 14px', color: 'var(--text-secondary)', whiteSpace: 'nowrap', fontWeight: 600 }}>
