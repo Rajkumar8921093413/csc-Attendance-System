@@ -39,6 +39,10 @@ import {
   returnBookIssue,
   type StudentBooksResponse,
 } from '../services/posService';
+import {
+  batchPlannerService,
+  type StudentCourseProgressItem,
+} from '../services/batchPlannerService';
 import { buildBirthdayWhatsAppUrl, isBirthdayToday } from '../utils/whatsappDirect';
 import { sendBirthdayWhatsApp } from '../services/whatsappService';
 import type { InstituteProfile } from '../types';
@@ -94,6 +98,8 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
   // Book issuance & checklist
   const [bookChecklist, setBookChecklist] = useState<StudentBooksResponse | null>(null);
   const [booksLoading, setBooksLoading] = useState(false);
+  const [courseProgressItems, setCourseProgressItems] = useState<StudentCourseProgressItem[]>([]);
+  const [courseProgressLoading, setCourseProgressLoading] = useState(false);
   const [isIssueBookModalOpen, setIsIssueBookModalOpen] = useState(false);
   const [returnBookTarget, setReturnBookTarget] = useState<{
     issueId: number;
@@ -157,10 +163,23 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
     }
   }, [studentId, triggerToast]);
 
+  const fetchCourseProgress = useCallback(async () => {
+    try {
+      setCourseProgressLoading(true);
+      const res = await batchPlannerService.getStudentCourseProgress(studentId);
+      setCourseProgressItems(res.courses || []);
+    } catch {
+      setCourseProgressItems([]);
+    } finally {
+      setCourseProgressLoading(false);
+    }
+  }, [studentId]);
+
   useEffect(() => {
     fetchStudentDetails();
     fetchBookChecklist();
-  }, [fetchStudentDetails, fetchBookChecklist]);
+    fetchCourseProgress();
+  }, [fetchStudentDetails, fetchBookChecklist, fetchCourseProgress]);
 
   useEffect(() => {
     return () => {
@@ -1336,6 +1355,114 @@ const StudentProfilePage: React.FC<StudentProfilePageProps> = ({
 
       {activeTab === 'academics' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+          {/* Package Course Progress Checklist Card */}
+          <div className="glass-panel" style={{ padding: '20px' }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '12px',
+                flexWrap: 'wrap',
+                marginBottom: '14px',
+              }}
+            >
+              <div>
+                <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <App3DIcon name="graduation-cap" size={20} />
+                  <span>Package Course Progress</span>
+                </h3>
+                <p style={{ margin: '3px 0 0', fontSize: '12.5px', color: 'var(--text-secondary)' }}>
+                  Completion checklist for courses inside {studentData.package?.package_name || 'enrolled package'}.
+                </p>
+              </div>
+              {courseProgressItems.length > 0 && (
+                <span className="pos-code-pill">
+                  {courseProgressItems.filter((c) => c.status === 'completed').length} / {courseProgressItems.length} Completed
+                </span>
+              )}
+            </div>
+
+            {courseProgressLoading ? (
+              <AppLoader variant="inline" label="Loading course progress..." />
+            ) : courseProgressItems.length === 0 ? (
+              <EmptyState
+                icon="books"
+                title="No Package Courses Found"
+                description="Assign a package with courses to track per-course completion progress."
+              />
+            ) : (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: '10px' }}>
+                {courseProgressItems.map((item) => {
+                  const isDone = item.status === 'completed';
+                  const isBatch = item.status === 'in_progress';
+                  return (
+                    <div
+                      key={item.course_id}
+                      style={{
+                        padding: '12px 14px',
+                        borderRadius: '11px',
+                        background: 'var(--bg-main)',
+                        border: `1px solid ${
+                          isDone
+                            ? 'var(--success-badge-border)'
+                            : isBatch
+                            ? 'var(--primary-glow)'
+                            : 'var(--border-glass)'
+                        }`,
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                          {item.course_name}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                          {isDone
+                            ? `Completed${item.completed_at ? ` on ${new Date(item.completed_at).toLocaleDateString('en-IN')}` : ''}${item.completed_by_staff_name ? ` • ${item.completed_by_staff_name}` : ''}`
+                            : item.batch_name
+                            ? `${item.batch_name}${item.trainer_name ? ` • ${item.trainer_name}` : ''}`
+                            : 'Awaiting batch scheduling'}
+                        </div>
+                      </div>
+                      <span
+                        style={{
+                          padding: '4px 9px',
+                          borderRadius: '9999px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          flexShrink: 0,
+                          background: isDone
+                            ? 'var(--success-badge-bg)'
+                            : isBatch
+                            ? 'var(--primary-muted)'
+                            : 'var(--bg-card)',
+                          color: isDone
+                            ? 'var(--success)'
+                            : isBatch
+                            ? 'var(--primary)'
+                            : 'var(--text-muted)',
+                          border: `1px solid ${
+                            isDone
+                              ? 'var(--success-badge-border)'
+                              : isBatch
+                              ? 'var(--primary-glow)'
+                              : 'var(--border-glass)'
+                          }`,
+                        }}
+                      >
+                        {isDone ? 'Completed ✓' : isBatch ? 'In Batch' : 'Pending'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
           {/* Interactive Course Books Checklist Card */}
           <div className="glass-panel" style={{ padding: '20px' }}>
             <div

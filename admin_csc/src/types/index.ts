@@ -83,6 +83,11 @@ export interface StaffMember {
   emergency_contact: string;
   address: string;
   status: 'Active' | 'Inactive';
+  courses?: Array<{
+    id: number | string;
+    course_name?: string;
+    name?: string;
+  }>;
   batches?: any[];
   attendance?: any[];
   permissions?: Record<string, boolean>;

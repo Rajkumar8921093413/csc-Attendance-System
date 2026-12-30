@@ -819,7 +819,7 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
           <table className="glass-table sticky-header-table" style={{ fontSize: '13px', minWidth: '1020px' }}>
             <thead>
               <tr className="sticky-col-header-row">
-                <th>Student</th>
+                <th style={{ minWidth: '210px', width: 'max-content', whiteSpace: 'nowrap' }}>Student</th>
                 <th>Enroll No</th>
                 <th>Common Ent No</th>
                 <th>Mobile</th>
@@ -1018,8 +1018,8 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                       onClick={() => onStudentClick && onStudentClick(stu.id)}
                       style={{ cursor: 'pointer' }}
                     >
-                      <td style={{ padding: '12px 14px' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
+                      <td style={{ padding: '12px 14px', width: 'max-content', minWidth: '210px', whiteSpace: 'nowrap' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', whiteSpace: 'nowrap' }}>
                           <span
                             style={{
                               width: '32px',
@@ -1045,9 +1045,9 @@ const StudentsTab: React.FC<StudentsTabProps> = ({
                               .join('')
                               .toUpperCase() || 'S'}
                           </span>
-                          <div style={{ minWidth: 0 }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
-                              {stu.name}
+                          <div style={{ whiteSpace: 'nowrap' }}>
+                            <div style={{ fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3, whiteSpace: 'nowrap' }}>
+                              {(stu.name || '').replace(/\s+/g, ' ').trim()}
                             </div>
                             <span
                               style={{

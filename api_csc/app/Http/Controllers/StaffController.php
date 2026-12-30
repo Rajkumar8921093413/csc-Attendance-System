@@ -15,7 +15,9 @@ class StaffController extends Controller
      */
     public function list(Request $request)
     {
-        $query = Staff::with('user.role')->select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status', 'user_id')->where('status', 'active');
+        $query = Staff::with(['user.role', 'courses:id,course_name'])
+            ->select('id', 'name', 'staff_code', 'shift_time_from', 'shift_time_to', 'status', 'user_id')
+            ->whereRaw("LOWER(COALESCE(status, 'active')) = 'active'");
         if ($request->has('search')) {
             $query->where('name', 'like', '%' . $request->input('search') . '%');
         }
@@ -25,7 +27,7 @@ class StaffController extends Controller
 
     public function index(Request $request)
     {
-        $query = Staff::with('user.role')->orderBy('id', 'asc');
+        $query = Staff::with(['user.role', 'courses:id,course_name'])->orderBy('id', 'asc');
         
         if ($request->has('search')) {
             $search = $request->input('search');
@@ -59,6 +61,8 @@ class StaffController extends Controller
             'shift_time_from' => 'required|date_format:H:i',
             'shift_time_to' => 'required|date_format:H:i',
             'role_id' => 'required|exists:roles,id',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'integer|exists:courses,id',
         ]);
 
         try {
@@ -78,7 +82,9 @@ class StaffController extends Controller
             $nextId = $latestStaff ? ($latestStaff->id + 1) : 1;
             $staffCode = 'CSC-STF-' . str_pad($nextId, 3, '0', STR_PAD_LEFT);
 
-            unset($validated['role_id']);
+            $hasCourses = $request->has('course_ids');
+            $courseIds = $validated['course_ids'] ?? [];
+            unset($validated['role_id'], $validated['course_ids']);
 
             $staff = Staff::create(array_merge($validated, [
                 'user_id' => $user->id,
@@ -86,9 +92,13 @@ class StaffController extends Controller
                 'status' => 'active',
             ]));
 
+            if ($hasCourses) {
+                $staff->courses()->sync($courseIds);
+            }
+
             DB::commit();
 
-            return response()->json($staff->load('user.role'), 201);
+            return response()->json($staff->load(['user.role', 'courses:id,course_name']), 201);
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error creating staff', 'error' => $e->getMessage()], 500);
@@ -102,8 +112,9 @@ class StaffController extends Controller
     {
         $staff = Staff::with([
             'user.role',
+            'courses:id,course_name',
             'batches' => function ($query) {
-                $query->with('package')->orderBy('id', 'desc');
+                $query->with('course')->orderBy('id', 'desc');
             },
             'attendance' => function ($query) {
                 $query->orderBy('attendance_date', 'desc')->take(30);
@@ -139,15 +150,23 @@ class StaffController extends Controller
             'shift_time_from' => 'sometimes|required|date_format:H:i',
             'shift_time_to' => 'sometimes|required|date_format:H:i',
             'role_id' => 'sometimes|required|exists:roles,id',
+            'course_ids' => 'nullable|array',
+            'course_ids.*' => 'integer|exists:courses,id',
         ]);
 
         try {
             DB::beginTransaction();
 
             $role_id = $validated['role_id'] ?? null;
-            unset($validated['role_id']);
+            $hasCourses = $request->has('course_ids');
+            $courseIds = $validated['course_ids'] ?? [];
+            unset($validated['role_id'], $validated['course_ids']);
 
             $staff->update($validated);
+
+            if ($hasCourses) {
+                $staff->courses()->sync($courseIds);
+            }
 
             if ($staff->user_id) {
                 $user = User::find($staff->user_id);
@@ -175,7 +194,7 @@ class StaffController extends Controller
 
             DB::commit();
 
-            return response()->json($staff->load('user.role'));
+            return response()->json($staff->load(['user.role', 'courses:id,course_name']));
         } catch (\Exception $e) {
             DB::rollBack();
             return response()->json(['message' => 'Error updating staff', 'error' => $e->getMessage()], 500);

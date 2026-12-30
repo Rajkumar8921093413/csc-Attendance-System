@@ -214,6 +214,31 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                 <Briefcase size={14} style={{ color: 'var(--secondary)' }} />
                 <span style={{ color: 'var(--text-secondary)' }}>{selectedStaff.department}</span>
               </div>
+              {Array.isArray(selectedStaff.courses) && selectedStaff.courses.length > 0 && (
+                <div style={{ paddingTop: '6px' }}>
+                  <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '6px' }}>
+                    Eligible Courses ({selectedStaff.courses.length})
+                  </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                    {selectedStaff.courses.map((c) => (
+                      <span
+                        key={c.id}
+                        style={{
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          background: 'var(--primary-muted)',
+                          border: '1px solid var(--primary-glow)',
+                          color: 'var(--primary)',
+                        }}
+                      >
+                        {c.course_name || c.name}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -493,8 +518,33 @@ const StaffTab: React.FC<StaffTabProps> = ({ staff, staffLoading, hasMoreStaff, 
                   {getInitials(stf.name)}
                 </div>
                 <div>
-                  <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-primary)' }}>{stf.name}</h3>
+                  <h3 style={{ fontSize: '15px', fontWeight: '700', color: 'var(--text-primary)', margin: 0 }}>{stf.name}</h3>
                   <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{stf.designation}</span>
+                  {Array.isArray(stf.courses) && stf.courses.length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '6px' }}>
+                      {stf.courses.slice(0, 4).map((c) => (
+                        <span
+                          key={c.id}
+                          style={{
+                            padding: '1px 7px',
+                            borderRadius: '9999px',
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            background: 'var(--primary-muted)',
+                            border: '1px solid var(--primary-glow)',
+                            color: 'var(--primary)',
+                          }}
+                        >
+                          {c.course_name || c.name}
+                        </span>
+                      ))}
+                      {stf.courses.length > 4 && (
+                        <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--text-muted)' }}>
+                          +{stf.courses.length - 4}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
               </div>
 

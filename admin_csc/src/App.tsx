@@ -29,6 +29,8 @@ import PackageModal from './components/PackageModal';
 import BatchesTab from './components/BatchesTab';
 import BatchAddEditPage from './components/BatchAddEditPage';
 import BatchViewPage from './components/BatchViewPage';
+import BatchPlannerTab from './components/BatchPlannerTab';
+import StaffBatchesTab from './components/StaffBatchesTab';
 import TimetableTab from './components/TimetableTab';
 import OffersTab from './components/OffersTab';
 import FeesTab from './components/FeesTab';
@@ -820,6 +822,7 @@ function App() {
     shift_time_from?: string;
     shift_time_to?: string;
     role_id: number;
+    course_ids?: number[];
   }) => {
     if (editingStaff) {
       try {
@@ -935,18 +938,17 @@ function App() {
 
   return (
     <div className="app-container">
-      {/* Floating AI Chat Widget */}
-      <ChatWidget
-        theme={theme}
-        geminiAiActive={geminiAiActive}
-        lowStockCount={lowStockItems.length}
-        todayBirthdaysCount={todayBirthdays.length}
-      />
-
       <ToastNotification toast={toast} />
 
       {isLoggedIn ? (
         <>
+          {/* Floating AI Chat Widget (strictly visible after login) */}
+          <ChatWidget
+            theme={theme}
+            geminiAiActive={geminiAiActive}
+            lowStockCount={lowStockItems.length}
+            todayBirthdaysCount={todayBirthdays.length}
+          />
           {isSidebarOpen && (
             <div
               className="sidebar-backdrop"
@@ -1164,6 +1166,21 @@ function App() {
                   currentUser={currentUser}
                   packageStats={packageStats}
                   onSearch={handlePackageSearch}
+                />
+              )}
+
+              {activeTab === 'batch_planner' && (
+                <BatchPlannerTab
+                  currentUser={currentUser}
+                  triggerToast={triggerToast}
+                  onNavigateTab={setActiveTab}
+                />
+              )}
+
+              {activeTab === 'staff_batches' && (
+                <StaffBatchesTab
+                  currentUser={currentUser}
+                  triggerToast={triggerToast}
                 />
               )}
 

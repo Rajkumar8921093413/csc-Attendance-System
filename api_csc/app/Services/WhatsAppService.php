@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Batch;
 use App\Models\DirectEnquiry;
 use App\Models\Setting;
 use App\Models\Student;
@@ -450,6 +451,72 @@ class WhatsAppService
             'message_id' => null,
             'error' => $reason,
         ];
+    }
+
+    /**
+     * Send automated or manual Batch Assignment WhatsApp notice via csc_utility_update.
+     */
+    public function sendBatchAssignmentNotice(Student $student, Batch $batch, ?int $sentBy = null): array
+    {
+        try {
+            $batch->loadMissing(['course', 'trainer']);
+
+            $rawPhone = (string) ($student->mobile ?: $student->father_mobile ?: $student->guardian_mobile ?: '');
+            $fullName = trim($student->first_name . ' ' . $student->last_name) ?: 'Student';
+            $enrollRef = trim((string) ($student->enrollment_no ?: $student->student_code ?: ('STU-' . $student->id)));
+            $courseName = trim((string) ($batch->course?->course_name ?: $batch->batch_name ?: 'Course'));
+            $trainerName = trim((string) ($batch->trainer?->name ?: 'CSC Faculty'));
+            $roomText = trim((string) ($batch->room_name ?: ''));
+            $startDateFormatted = $batch->start_date
+                ? Carbon::parse($batch->start_date)->format('d M Y')
+                : now()->format('d M Y');
+
+            $fmtTime = static function (?string $t): string {
+                if (!$t) return '';
+                try {
+                    return Carbon::parse($t)->format('h.i A');
+                } catch (\Throwable) {
+                    return str_replace(':', '.', substr(trim($t), 0, 5));
+                }
+            };
+
+            $tStart = $fmtTime($batch->start_time);
+            $tEnd = $fmtTime($batch->end_time);
+            $timeSlot = ($tStart && $tEnd) ? "{$tStart} to {$tEnd}" : ($tStart ?: 'Scheduled Shift');
+
+            $stripMetaUnsafe = static fn (string $v): string => str_replace(['|', '!', ':'], ['', '', ''], $v);
+
+            $bodyMessage = "Your {$stripMetaUnsafe($courseName)} batch starts on {$startDateFormatted}, timing {$timeSlot}, trainer {$stripMetaUnsafe($trainerName)}"
+                . ($roomText !== '' ? ", room {$stripMetaUnsafe($roomText)}." : '.');
+
+            $bodyParams = [
+                $this->sanitizeParam($stripMetaUnsafe($fullName)),
+                'Batch Schedule Update',
+                $this->sanitizeParam($bodyMessage),
+                $this->sanitizeParam($stripMetaUnsafe("Enroll No {$enrollRef}, {$batch->batch_name}")),
+            ];
+
+            return $this->sendTemplate(
+                to: $rawPhone,
+                templateName: 'csc_utility_update',
+                bodyParams: $bodyParams,
+                category: 'UTILITY',
+                module: 'batch_assignment',
+                referenceId: $student->id,
+                referenceCode: "{$batch->id}:{$enrollRef}",
+                recipientName: $fullName,
+                sentBy: $sentBy
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Batch assignment WhatsApp exception: ' . $e->getMessage());
+            return [
+                'success' => false,
+                'status' => 'failed',
+                'phone' => (string) ($student->mobile ?? ''),
+                'message_id' => null,
+                'error' => $e->getMessage(),
+            ];
+        }
     }
 
     /**

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\BatchController;
+use App\Http\Controllers\BatchPlannerController;
 use App\Http\Controllers\CourseController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffAttendanceController;
@@ -65,6 +66,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/{id}/photo', [StudentController::class, 'updatePhoto'])->middleware('check.permission:students,edit');
         Route::post('/{id}/documents', [StudentController::class, 'uploadDocument'])->middleware('check.permission:students,edit');
         Route::delete('/{id}/documents/{docId}', [StudentController::class, 'deleteDocument'])->middleware('check.permission:students,edit');
+        Route::get('/{id}/course-progress', [BatchPlannerController::class, 'studentCourseProgress'])->middleware('check.permission:students,view');
         Route::get('/{id}', [StudentController::class, 'show'])->middleware('check.permission:students,view');
         Route::put('/{id}', [StudentController::class, 'update'])->middleware('check.permission:students,edit');
         Route::delete('/{id}', [StudentController::class, 'destroy'])->middleware('check.permission:students,delete');
@@ -137,6 +139,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/batches/{batch}', [BatchController::class, 'update'])->middleware('check.permission:batches,edit');
     Route::patch('/batches/{batch}', [BatchController::class, 'update'])->middleware('check.permission:batches,edit');
     Route::delete('/batches/{batch}', [BatchController::class, 'destroy'])->middleware('check.permission:batches,delete');
+
+    // Batch Planner Studio & Staff Batches Checklist
+    Route::prefix('batch-planner')->group(function () {
+        Route::get('/bootstrap', [BatchPlannerController::class, 'bootstrap'])->middleware('check.permission:batches,view');
+        Route::post('/publish', [BatchPlannerController::class, 'publish'])->middleware('check.permission:batches,add');
+        Route::post('/toggle-completion', [BatchPlannerController::class, 'toggleCompletion'])->middleware('check.permission:batches,edit');
+        Route::post('/send-whatsapp', [BatchPlannerController::class, 'sendWhatsapp'])->middleware('check.permission:batches,edit');
+    });
 
     // Offers
     Route::apiResource('offers', OfferController::class)->middleware('check.permission:offers,view');

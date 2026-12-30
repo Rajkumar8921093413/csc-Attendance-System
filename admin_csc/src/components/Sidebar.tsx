@@ -31,7 +31,7 @@ interface FloatingTooltipState {
   left: number;
 }
 
-type PopoverGroupKey = 'staff' | 'programs' | 'batches' | 'pos';
+type PopoverGroupKey = 'staff' | 'programs' | 'pos';
 
 interface SubmenuPopoverState {
   key: PopoverGroupKey;
@@ -53,17 +53,10 @@ const Sidebar: React.FC<SidebarProps> = ({
   instituteProfile,
 }) => {
   const isProgramsTab = activeTab === 'courses' || activeTab === 'packages' || activeTab === 'offers';
-  const isBatchesTab =
-    activeTab === 'batches' ||
-    activeTab === 'batch_add' ||
-    activeTab === 'batch_edit' ||
-    activeTab === 'batch_view' ||
-    activeTab === 'timetable';
   const isStaffTab = activeTab === 'staff' || activeTab === 'staff_attendance';
 
   const [isStaffMenuOpen, setIsStaffMenuOpen] = useState(isStaffTab);
   const [isProgramsMenuOpen, setIsProgramsMenuOpen] = useState(isProgramsTab);
-  const [isBatchesMenuOpen, setIsBatchesMenuOpen] = useState(isBatchesTab);
   const [isPosMenuOpen, setIsPosMenuOpen] = useState(activeTab === 'pos');
 
   const [floatingTooltip, setFloatingTooltip] = useState<FloatingTooltipState | null>(null);
@@ -72,7 +65,6 @@ const Sidebar: React.FC<SidebarProps> = ({
   const popoverRef = useRef<HTMLDivElement | null>(null);
   const staffTriggerRef = useRef<HTMLDivElement | null>(null);
   const programsTriggerRef = useRef<HTMLDivElement | null>(null);
-  const batchesTriggerRef = useRef<HTMLDivElement | null>(null);
   const posTriggerRef = useRef<HTMLDivElement | null>(null);
 
   const hasPermission = (moduleName: string) => {
@@ -181,9 +173,8 @@ const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     if (activeTab === 'pos') setIsPosMenuOpen(true);
     if (isProgramsTab) setIsProgramsMenuOpen(true);
-    if (isBatchesTab) setIsBatchesMenuOpen(true);
     if (isStaffTab) setIsStaffMenuOpen(true);
-  }, [activeTab, isProgramsTab, isBatchesTab, isStaffTab]);
+  }, [activeTab, isProgramsTab, isStaffTab]);
 
   useEffect(() => {
     if (isOpen) {
@@ -195,7 +186,7 @@ const Sidebar: React.FC<SidebarProps> = ({
   useEffect(() => {
     if (!openPopover) return;
 
-    const triggerRefs = [staffTriggerRef, programsTriggerRef, batchesTriggerRef, posTriggerRef];
+    const triggerRefs = [staffTriggerRef, programsTriggerRef, posTriggerRef];
     const handleOutside = (event: MouseEvent) => {
       const target = event.target as Node;
       const inPopover = popoverRef.current && popoverRef.current.contains(target);
@@ -594,73 +585,49 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {(hasPermission('batches') || hasPermission('timetable')) && (
-          <div className={`sidebar-dropdown-group ${isOpen && isBatchesMenuOpen ? 'is-open' : ''}`}>
+          <>
             <div
-              ref={batchesTriggerRef}
-              className={`menu-item sidebar-dropdown-trigger ${isBatchesTab && !(isOpen && isBatchesMenuOpen) ? 'active' : ''}`}
-              onClick={(e) => toggleGroup(e, 'batches', setIsBatchesMenuOpen, 140)}
-              onMouseEnter={(e) => showFloatingTooltip(e, 'Batches & Timetable', undefined, 'batches')}
-              onFocus={(e) => showFloatingTooltip(e, 'Batches & Timetable', undefined, 'batches')}
+              className={`menu-item ${activeTab === 'batch_planner' || activeTab === 'batches' || activeTab === 'batch_add' || activeTab === 'batch_edit' || activeTab === 'batch_view' || activeTab === 'timetable' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('batch_planner')}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'Batch Planner')}
+              onFocus={(e) => showFloatingTooltip(e, 'Batch Planner')}
               onMouseLeave={hideFloatingTooltip}
               onBlur={hideFloatingTooltip}
               tabIndex={0}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault();
-                  toggleGroup(e as any, 'batches', setIsBatchesMenuOpen, 140);
+                  handleSelectTab('batch_planner');
                 }
               }}
-              style={{ justifyContent: 'space-between' }}
             >
               <div className="menu-item-left">
-                <App3DIcon name="school" size={22} className="menu-item-icon" />
-                <span>Batches &amp; Timetable</span>
+                <App3DIcon name="calendar" size={22} className="menu-item-icon" />
+                <span>Batch Planner</span>
               </div>
-              {isOpen && <ChevronDown size={16} className="sidebar-dropdown-chevron" />}
             </div>
 
-            {isOpen && isBatchesMenuOpen && (
-              <div className="sidebar-submenu">
-                {hasPermission('batches') && (
-                  <div
-                    className={`sidebar-submenu-item ${activeTab === 'batches' || activeTab === 'batch_add' || activeTab === 'batch_edit' || activeTab === 'batch_view' ? 'active' : ''}`}
-                    onClick={() => handleSelectTab('batches')}
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectTab('batches');
-                      }
-                    }}
-                  >
-                    <div className="menu-item-left">
-                      <App3DIcon name="school" size={18} className="menu-item-icon" />
-                      <span>Batches Setup</span>
-                    </div>
-                  </div>
-                )}
-
-                {hasPermission('timetable') && (
-                  <div
-                    className={`sidebar-submenu-item ${activeTab === 'timetable' ? 'active' : ''}`}
-                    onClick={() => handleSelectTab('timetable')}
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectTab('timetable');
-                      }
-                    }}
-                  >
-                    <div className="menu-item-left">
-                      <App3DIcon name="calendar" size={18} className="menu-item-icon" />
-                      <span>Timetable Schedules</span>
-                    </div>
-                  </div>
-                )}
+            <div
+              className={`menu-item ${activeTab === 'staff_batches' ? 'active' : ''}`}
+              onClick={() => handleSelectTab('staff_batches')}
+              onMouseEnter={(e) => showFloatingTooltip(e, 'Staff Batches')}
+              onFocus={(e) => showFloatingTooltip(e, 'Staff Batches')}
+              onMouseLeave={hideFloatingTooltip}
+              onBlur={hideFloatingTooltip}
+              tabIndex={0}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  handleSelectTab('staff_batches');
+                }
+              }}
+            >
+              <div className="menu-item-left">
+                <App3DIcon name="manager" size={22} className="menu-item-icon" />
+                <span>Staff Batches</span>
               </div>
-            )}
-          </div>
+            </div>
+          </>
         )}
 
         {/* 4. Finance & Inventory */}
@@ -953,32 +920,6 @@ const Sidebar: React.FC<SidebarProps> = ({
                   >
                     <App3DIcon name="discount" size={18} />
                     <span>Offers</span>
-                  </button>
-                )}
-              </>
-            )}
-
-            {openPopover.key === 'batches' && (
-              <>
-                <div className="sidebar-floating-submenu-title">Batches &amp; Timetable</div>
-                {hasPermission('batches') && (
-                  <button
-                    type="button"
-                    className={`sidebar-floating-submenu-item ${activeTab === 'batches' || activeTab === 'batch_add' || activeTab === 'batch_edit' || activeTab === 'batch_view' ? 'active' : ''}`}
-                    onClick={() => handleSelectTab('batches')}
-                  >
-                    <App3DIcon name="school" size={18} />
-                    <span>Batches Setup</span>
-                  </button>
-                )}
-                {hasPermission('timetable') && (
-                  <button
-                    type="button"
-                    className={`sidebar-floating-submenu-item ${activeTab === 'timetable' ? 'active' : ''}`}
-                    onClick={() => handleSelectTab('timetable')}
-                  >
-                    <App3DIcon name="calendar" size={18} />
-                    <span>Timetable Schedules</span>
                   </button>
                 )}
               </>

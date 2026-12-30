@@ -63,4 +63,12 @@ class Staff extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    /**
+     * Courses this staff member is eligible to teach.
+     */
+    public function courses()
+    {
+        return $this->belongsToMany(Course::class, 'staff_courses')->withTimestamps();
+    }
 }

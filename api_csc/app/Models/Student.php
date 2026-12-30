@@ -151,4 +151,12 @@ class Student extends Model
     {
         return $this->hasMany(PosBookIssue::class, 'student_id')->orderByDesc('id');
     }
+
+    /**
+     * Per-course completion progress for this student.
+     */
+    public function courseProgress()
+    {
+        return $this->hasMany(StudentCourseProgress::class);
+    }
 }

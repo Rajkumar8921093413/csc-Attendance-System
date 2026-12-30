@@ -49,4 +49,12 @@ class Course extends Model
     {
         return $this->belongsToMany(PosItem::class, 'pos_item_course')->withTimestamps();
     }
+
+    /**
+     * Staff members eligible to teach this course.
+     */
+    public function trainers()
+    {
+        return $this->belongsToMany(Staff::class, 'staff_courses')->withTimestamps();
+    }
 }

@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { X, Plus, Save, UserCheck } from 'lucide-react';
+import { X, Plus, Save, UserCheck, BookOpen, Search, Check } from 'lucide-react';
 import type { StaffMember } from '../types';
+import { courseService } from '../services/courseService';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
@@ -25,6 +26,7 @@ interface StaffModalProps {
     shift_time_from?: string;
     shift_time_to?: string;
     role_id: number;
+    course_ids?: number[];
   }) => Promise<void>;
   triggerToast: (message: string, type?: 'success' | 'info') => void;
 }
@@ -57,6 +59,9 @@ const StaffModal: React.FC<StaffModalProps> = ({
   const [shiftTimeTo, setShiftTimeTo] = useState('');
   const [roleId, setRoleId] = useState<number>(0);
   const [roles, setRoles] = useState<any[]>([]);
+  const [allCourses, setAllCourses] = useState<{ id: string; name: string }[]>([]);
+  const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
+  const [courseSearch, setCourseSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const formRef = useRef<HTMLFormElement | null>(null);
@@ -97,6 +102,16 @@ const StaffModal: React.FC<StaffModalProps> = ({
   }, []);
 
   useEffect(() => {
+    if (!show) return;
+    courseService
+      .getCoursesList()
+      .then((list) => setAllCourses(list))
+      .catch(() => {
+        // silent fallback
+      });
+  }, [show]);
+
+  useEffect(() => {
     if (show && editingStaff) {
       setName(editingStaff.name);
       setEmail(editingStaff.email);
@@ -115,6 +130,12 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setShiftTimeFrom(editingStaff.shift_time_from ? editingStaff.shift_time_from.substring(0, 5) : '');
       setShiftTimeTo(editingStaff.shift_time_to ? editingStaff.shift_time_to.substring(0, 5) : '');
       setRoleId(editingStaff.user?.role_id || 0);
+      setSelectedCourseIds(
+        Array.isArray(editingStaff.courses)
+          ? editingStaff.courses.map((c) => Number(c.id)).filter((id) => id > 0)
+          : []
+      );
+      setCourseSearch('');
     } else if (show && !editingStaff) {
       setName('');
       setEmail('');
@@ -133,10 +154,22 @@ const StaffModal: React.FC<StaffModalProps> = ({
       setShiftTimeFrom('09:00');
       setShiftTimeTo('18:00');
       setRoleId(0);
+      setSelectedCourseIds([]);
+      setCourseSearch('');
     }
   }, [show, editingStaff]);
 
   if (!show) return null;
+
+  const toggleCourseEligibility = (courseId: number) => {
+    setSelectedCourseIds((prev) =>
+      prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
+    );
+  };
+
+  const visibleCourses = allCourses.filter((c) =>
+    !courseSearch.trim() ? true : c.name.toLowerCase().includes(courseSearch.trim().toLowerCase())
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -176,7 +209,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
         address: address.trim(),
         shift_time_from: shiftTimeFrom,
         shift_time_to: shiftTimeTo,
-        role_id: roleId
+        role_id: roleId,
+        course_ids: selectedCourseIds,
       });
     } finally {
       setIsSubmitting(false);
@@ -313,6 +347,62 @@ const StaffModal: React.FC<StaffModalProps> = ({
                   onChange={(e) => setDesignation(e.target.value)}
                   required
                 />
+              </div>
+            </div>
+
+            {/* Eligible Courses Multi-Select Chips */}
+            <div
+              className="login-form-group"
+              style={{
+                padding: '12px 14px',
+                borderRadius: '10px',
+                background: 'var(--bg-main)',
+                border: '1px solid var(--border-glass)',
+              }}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+                <label className="login-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <BookOpen size={14} style={{ color: 'var(--primary)' }} />
+                  <span>Eligible Courses (Can Teach)</span>
+                </label>
+                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary)' }}>
+                  {selectedCourseIds.length} selected
+                </span>
+              </div>
+
+              <div style={{ position: 'relative', marginBottom: '10px' }}>
+                <Search size={13} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  className="glass-input"
+                  placeholder="Search courses (e.g. Java, Python, Tally)..."
+                  value={courseSearch}
+                  onChange={(e) => setCourseSearch(e.target.value)}
+                  style={{ paddingLeft: '30px', height: '34px', fontSize: '12.5px' }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
+                {visibleCourses.length === 0 ? (
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No matching courses found.</span>
+                ) : (
+                  visibleCourses.map((course) => {
+                    const cId = Number(course.id);
+                    const isSelected = selectedCourseIds.includes(cId);
+                    return (
+                      <button
+                        key={course.id}
+                        type="button"
+                        onClick={() => toggleCourseEligibility(cId)}
+                        className={`quick-pill${isSelected ? ' active' : ''}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                      >
+                        {isSelected && <Check size={12} />}
+                        <span>{course.name}</span>
+                      </button>
+                    );
+                  })
+                )}
               </div>
             </div>
 

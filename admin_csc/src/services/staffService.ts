@@ -44,12 +44,13 @@ export const staffService = {
         status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
         shift_time_from: item.shift_time_from || '',
         shift_time_to: item.shift_time_to || '',
+        courses: Array.isArray(item.courses) ? item.courses : [],
         user: item.user
       }))
     };
   },
 
-  async getStaffList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string }[]> {
+  async getStaffList(search: string = '', signal?: AbortSignal): Promise<{ id: string, name: string, code: string, status: string, shift_time_from: string, shift_time_to: string, courses?: any[] }[]> {
     const url = new URL(`${API_URL}/staff/list`, window.location.origin);
     if (search) url.searchParams.append('search', search);
     const response = await apiFetch(url.toString(), { 
@@ -67,7 +68,8 @@ export const staffService = {
       code: item.staff_code,
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: item.shift_time_from || '',
-      shift_time_to: item.shift_time_to || ''
+      shift_time_to: item.shift_time_to || '',
+      courses: Array.isArray(item.courses) ? item.courses : [],
     }));
   },
 
@@ -99,6 +101,7 @@ export const staffService = {
       status: item.status === 'active' || item.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: item.shift_time_from || '',
       shift_time_to: item.shift_time_to || '',
+      courses: Array.isArray(item.courses) ? item.courses : [],
       batches: Array.isArray(item.batches) ? item.batches : [],
       attendance: Array.isArray(item.attendance) ? item.attendance : [],
       user: item.user
@@ -125,6 +128,7 @@ export const staffService = {
     shift_time_from?: string;
     shift_time_to?: string;
     role_id: number;
+    course_ids?: number[];
   }): Promise<StaffMember> {
     const response = await apiFetch(`${API_URL}/staff`, {
       method: 'POST',
@@ -156,6 +160,7 @@ export const staffService = {
       status: createdItem.status === 'active' || createdItem.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: createdItem.shift_time_from || '',
       shift_time_to: createdItem.shift_time_to || '',
+      courses: Array.isArray(createdItem.courses) ? createdItem.courses : [],
       user: createdItem.user
     };
   },
@@ -196,6 +201,7 @@ export const staffService = {
       status: updatedItem.status === 'active' || updatedItem.status === 'Active' ? 'Active' : 'Inactive',
       shift_time_from: updatedItem.shift_time_from || '',
       shift_time_to: updatedItem.shift_time_to || '',
+      courses: Array.isArray(updatedItem.courses) ? updatedItem.courses : [],
       user: updatedItem.user
     };
   },

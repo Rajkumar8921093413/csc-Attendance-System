@@ -2396,6 +2396,67 @@ select.filter-input option {
   }
 }
 
+/* ==========================================================================
+   BATCH PLANNER STUDIO (DRAG-AND-DROP & CONFLICT GUARD)
+   ========================================================================== */
+.planner-split-layout {
+  display: grid;
+  grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.planner-pool-panel {
+  padding: 14px;
+  position: sticky;
+  top: 76px;
+}
+
+.planner-board-panel {
+  min-width: 0;
+}
+
+.planner-trainer-board {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 310px), 1fr));
+  gap: 14px;
+  align-items: start;
+}
+
+.planner-column {
+  padding: 14px;
+  min-width: 0;
+}
+
+.planner-drop-active {
+  box-shadow: 0 0 0 2px var(--primary-glow);
+  transform: translateY(-1px);
+}
+
+@keyframes plannerConflictBlink {
+  0%, 100% {
+    box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.85);
+    border-color: var(--danger);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgba(239, 68, 68, 0.35);
+    background: var(--danger-badge-bg);
+  }
+}
+
+.planner-conflict-blink {
+  animation: plannerConflictBlink 0.55s ease-in-out 4;
+}
+
+@media (max-width: 960px) {
+  .planner-split-layout {
+    grid-template-columns: 1fr;
+  }
+  .planner-pool-panel {
+    position: static;
+  }
+}
+
 /* Print Styles */
 .print-only {
   display: none;
