@@ -338,14 +338,17 @@
   box-shadow: none;
   overflow: visible;
   padding: 0;
+  outline: none;
   animation: aiMascotFloat 3.6s ease-in-out infinite;
 }
 
+.ai-mascot-fab.is-panda-pet:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
 .ai-mascot-fab.is-panda-pet .ai-mascot-halo {
-  border-radius: 50%;
-  inset: 14px 10px 6px 10px;
-  border: 1.5px solid var(--primary);
-  opacity: 0.25;
+  display: none;
 }
 
 .ai-mascot-fab.is-panda-pet.active:hover {
@@ -354,8 +357,22 @@
 }
 
 .ai-mascot-fab.is-panda-pet .ai-mascot-status-dot {
-  top: 4px;
-  right: 4px;
+  top: 6px;
+  right: 6px;
+}
+
+.ai-panda-fallback-badge {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary), var(--accent-cyan));
+  color: var(--btn-primary-text);
+  font-size: 16px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 20px -4px var(--primary-glow);
 }
 
 .ai-panda-pet-stage {

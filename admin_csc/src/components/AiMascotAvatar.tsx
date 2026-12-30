@@ -1,4 +1,7 @@
 import React, { useEffect, useState } from 'react';
+import PANDA_STATIC_SRC from '../assets/mascot/csc-panda.png';
+import PANDA_IDLE_WEBP from '../assets/mascot/panda-idle.webp';
+import PANDA_HOVER_WEBP from '../assets/mascot/panda-hover.webp';
 
 export type MascotReaction =
   | 'idle'
@@ -20,10 +23,6 @@ interface AiMascotAvatarProps {
   lookOffset?: { x: number; y: number };
 }
 
-const PANDA_STATIC_SRC = '/icons/mascot/csc-panda.png';
-const PANDA_IDLE_WEBP = '/icons/mascot/panda-idle.webp';
-const PANDA_HOVER_WEBP = '/icons/mascot/panda-hover.webp';
-
 const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
 const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
@@ -40,6 +39,9 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
     if (typeof window === 'undefined' || !window.matchMedia) return false;
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   });
+  const [idleFailed, setIdleFailed] = useState(false);
+  const [hoverFailed, setHoverFailed] = useState(false);
+  const [staticFailed, setStaticFailed] = useState(false);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return;
@@ -69,27 +71,42 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
         }}
         aria-hidden="true"
       >
-        <img
-          src={PANDA_STATIC_SRC}
-          alt=""
-          draggable={false}
-          style={{
-            width: '100%',
-            height: '100%',
-            objectFit: 'cover',
-            objectPosition: '54% 25%',
-            transform: 'scale(1.45)',
-            filter: isOffline ? 'grayscale(0.75) opacity(0.75)' : undefined,
-            pointerEvents: 'none',
-          }}
-        />
+        {staticFailed ? (
+          <span
+            style={{
+              fontSize: Math.max(10, Math.round(size * 0.34)),
+              fontWeight: 800,
+              color: 'var(--primary)',
+            }}
+          >
+            AI
+          </span>
+        ) : (
+          <img
+            src={PANDA_STATIC_SRC}
+            alt=""
+            draggable={false}
+            onError={() => setStaticFailed(true)}
+            style={{
+              width: '100%',
+              height: '100%',
+              objectFit: 'cover',
+              objectPosition: '54% 25%',
+              transform: 'scale(1.45)',
+              filter: isOffline ? 'grayscale(0.75) opacity(0.75)' : undefined,
+              pointerEvents: 'none',
+            }}
+          />
+        )}
       </span>
     );
   }
 
-  const useStaticFallback = isOffline || !animated || prefersReducedMotion;
+  const canAnimate = animated && !isOffline && !prefersReducedMotion;
+  const useStaticFallback = !canAnimate || idleFailed;
   const showHoverLoop =
     !useStaticFallback &&
+    !hoverFailed &&
     (Boolean(isHovered) || activeReaction === 'flying_kiss' || activeReaction === 'blush_shy');
 
   const dx = useStaticFallback || !lookOffset ? 0 : clamp(lookOffset.x, -1, 1);
@@ -97,7 +114,7 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
 
   return (
     <span
-      className={`ai-panda-pet-stage ${!useStaticFallback ? 'is-animated' : ''} ${
+      className={`ai-panda-pet-stage ${canAnimate ? 'is-animated' : ''} ${
         isOffline ? 'is-offline' : ''
       } ${className}`}
       style={{
@@ -113,15 +130,20 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
       <span className="ai-panda-ground-shadow" />
 
       {useStaticFallback ? (
-        <img
-          src={PANDA_STATIC_SRC}
-          alt=""
-          width={size}
-          height={size}
-          draggable={false}
-          loading="eager"
-          className="ai-panda-webp is-visible"
-        />
+        !staticFailed ? (
+          <img
+            src={PANDA_STATIC_SRC}
+            alt=""
+            width={size}
+            height={size}
+            draggable={false}
+            loading="eager"
+            onError={() => setStaticFailed(true)}
+            className="ai-panda-webp is-visible"
+          />
+        ) : (
+          <span className="ai-panda-fallback-badge">AI</span>
+        )
       ) : (
         <>
           <img
@@ -131,21 +153,25 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
             height={size}
             draggable={false}
             loading="eager"
+            onError={() => setIdleFailed(true)}
             className={`ai-panda-webp ${showHoverLoop ? 'is-hidden' : 'is-visible'}`}
           />
-          <img
-            src={PANDA_HOVER_WEBP}
-            alt=""
-            width={size}
-            height={size}
-            draggable={false}
-            loading="eager"
-            className={`ai-panda-webp ${showHoverLoop ? 'is-visible' : 'is-hidden'}`}
-          />
+          {!hoverFailed && (
+            <img
+              src={PANDA_HOVER_WEBP}
+              alt=""
+              width={size}
+              height={size}
+              draggable={false}
+              loading="eager"
+              onError={() => setHoverFailed(true)}
+              className={`ai-panda-webp ${showHoverLoop ? 'is-visible' : 'is-hidden'}`}
+            />
+          )}
         </>
       )}
 
-      {!useStaticFallback && activeReaction === 'notify_point' && (
+      {canAnimate && activeReaction === 'notify_point' && (
         <span className="ai-panda-overlay ai-panda-badge-notify">!</span>
       )}
     </span>
