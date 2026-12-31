@@ -12,6 +12,7 @@ import {
   Calendar,
   Send,
   Layers,
+  Search,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
@@ -139,6 +140,8 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
   const [selectedTimeFilter, setSelectedTimeFilter] = useState<string>('all');
   const [selectedPackageFilter, setSelectedPackageFilter] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [poolSearchQuery, setPoolSearchQuery] = useState('');
+  const [poolFreeOnly, setPoolFreeOnly] = useState(false);
   const [autoSendWhatsApp, setAutoSendWhatsApp] = useState(true);
 
   // Drag & conflict visual states
@@ -388,26 +391,41 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
 
   const filteredPoolStudents = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
+    const poolQ = poolSearchQuery.trim().toLowerCase();
     return pendingStudents.filter((stu) => {
       if (selectedPackageFilter !== 'all' && String(stu.package_id || '') !== selectedPackageFilter) {
         return false;
       }
+
+      const badges = getStudentCourseBadges(stu);
 
       if (q) {
         const hay = `${studentFullName(stu)} ${stu.enrollment_no || ''} ${stu.common_ent_no || ''} ${stu.package?.package_name || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
 
+      if (poolQ) {
+        const pendingCourseNames = badges
+          .filter((c) => c.status !== 'completed')
+          .map((c) => c.course_name)
+          .join(' ');
+        const poolHay = `${studentFullName(stu)} ${stu.enrollment_no || ''} ${stu.common_ent_no || ''} ${stu.student_code || ''} ${stu.mobile || ''} ${stu.package?.package_name || ''} ${pendingCourseNames}`.toLowerCase();
+        if (!poolHay.includes(poolQ)) return false;
+      }
+
       if (selectedCourseFilter !== 'all') {
         const cid = Number(selectedCourseFilter);
-        const badges = getStudentCourseBadges(stu);
         const matchCourse = badges.find((c) => c.id === cid);
         if (!matchCourse || matchCourse.status === 'completed') return false;
       }
 
+      if (poolFreeOnly && getStudentBusySlot(stu)) {
+        return false;
+      }
+
       return true;
     });
-  }, [pendingStudents, selectedPackageFilter, selectedCourseFilter, searchTerm, plannerBatches]);
+  }, [pendingStudents, selectedPackageFilter, selectedCourseFilter, searchTerm, poolSearchQuery, poolFreeOnly, selectedTimeFilter, plannerBatches]);
 
   // Unique available time slots across existing + preset slots
   const timeFilterOptions = useMemo(() => {
@@ -1150,19 +1168,118 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
       <div className="planner-split-layout">
         {/* LEFT: Pending Students Pool */}
         <div className="glass-panel planner-pool-panel">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', gap: '8px' }}>
-            <div>
-              <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                Pending Students Pool
-              </h3>
-              <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                Active students only &bull; Drag to any slot
+          <div style={{ flexShrink: 0, display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                  Pending Students Pool
+                </h3>
+                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  Active students only &bull; Drag to any slot
+                </span>
+              </div>
+              <span className="pos-code-pill">
+                {poolSearchQuery.trim() || poolFreeOnly
+                  ? `${filteredPoolStudents.length} / ${pendingStudents.length}`
+                  : filteredPoolStudents.length}
               </span>
             </div>
-            <span className="pos-code-pill">{filteredPoolStudents.length}</span>
+
+            {/* Sticky Search Bar inside Pending Pool */}
+            <div style={{ position: 'relative' }}>
+              <Search
+                size={14}
+                style={{
+                  position: 'absolute',
+                  left: '10px',
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  color: 'var(--text-muted)',
+                  pointerEvents: 'none',
+                }}
+              />
+              <input
+                type="text"
+                className="glass-input"
+                placeholder="Search student name, enroll no, course..."
+                value={poolSearchQuery}
+                onChange={(e) => setPoolSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && poolSearchQuery) {
+                    e.stopPropagation();
+                    setPoolSearchQuery('');
+                  }
+                }}
+                style={{
+                  paddingLeft: '30px',
+                  paddingRight: poolSearchQuery ? '28px' : '10px',
+                  height: '34px',
+                  fontSize: '12.5px',
+                }}
+              />
+              {poolSearchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setPoolSearchQuery('')}
+                  aria-label="Clear pool search"
+                  title="Clear pool search"
+                  style={{
+                    position: 'absolute',
+                    right: '7px',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '9999px',
+                    border: 'none',
+                    background: 'var(--bg-card)',
+                    color: 'var(--text-muted)',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            {/* Free Only & Quick Clear Row */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`quick-pill${poolFreeOnly ? ' active' : ''}`}
+                onClick={() => setPoolFreeOnly((prev) => !prev)}
+                style={{ fontSize: '11px', padding: '3px 9px' }}
+              >
+                Free Only
+              </button>
+              {(poolSearchQuery.trim() !== '' || poolFreeOnly) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPoolSearchQuery('');
+                    setPoolFreeOnly(false);
+                  }}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'var(--danger)',
+                    fontSize: '11px',
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    padding: '2px 4px',
+                  }}
+                >
+                  Clear Pool Filter
+                </button>
+              )}
+            </div>
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', overflowY: 'auto', maxHeight: 'calc(100dvh - 300px)', paddingRight: '2px' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minHeight: 0, overflowY: 'auto', paddingRight: '2px' }}>
             {filteredPoolStudents.length === 0 ? (
               <EmptyState
                 icon="conference-call"

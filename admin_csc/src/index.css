@@ -2409,7 +2409,11 @@ select.filter-input option {
 .planner-pool-panel {
   padding: 14px;
   position: sticky;
-  top: 76px;
+  top: 12px;
+  align-self: start;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100dvh - 108px);
 }
 
 .planner-board-panel {
@@ -2454,6 +2458,7 @@ select.filter-input option {
   }
   .planner-pool-panel {
     position: static;
+    max-height: none;
   }
 }
 
