@@ -45,6 +45,8 @@ export const staffService = {
         shift_time_from: item.shift_time_from || '',
         shift_time_to: item.shift_time_to || '',
         courses: Array.isArray(item.courses) ? item.courses : [],
+        active_batches_count: typeof item.active_batches_count === 'number' ? item.active_batches_count : (Array.isArray(item.batches) ? item.batches.length : 0),
+        batches: Array.isArray(item.batches) ? item.batches : [],
         user: item.user
       }))
     };
@@ -237,5 +239,18 @@ export const staffService = {
       throw new Error(data.message || 'Failed to update credentials.');
     }
     return data;
+  },
+
+  /**
+   * Safely delete a staff member when no Active or Upcoming batches are assigned.
+   */
+  async deleteStaff(id: string | number): Promise<{ success: boolean; message: string }> {
+    const response = await apiFetch(`${API_URL}/staff/${id}`, {
+      method: 'DELETE',
+    });
+    if (!response.ok) {
+      throw await handleApiError(response, 'Failed to delete staff member.');
+    }
+    return await response.json();
   }
 };

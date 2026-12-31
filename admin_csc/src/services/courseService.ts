@@ -41,16 +41,22 @@ export const courseService = {
     };
   },
 
-  async getCoursesList(search: string = '', signal?: AbortSignal): Promise<{ id: string; name: string; packages?: { id: number; package_name: string }[] }[]> {
+  async getCoursesList(
+    search: string = '',
+    signal?: AbortSignal,
+    includeInactive: boolean = false
+  ): Promise<{ id: string; name: string; level?: string | null; packages?: { id: number; package_name: string }[] }[]> {
     const url = new URL(`${API_URL}/courses/list`, window.location.origin);
     const trimmedSearch = search.trim();
     if (trimmedSearch) url.searchParams.append('search', trimmedSearch);
+    if (includeInactive) url.searchParams.append('include_inactive', '1');
     const response = await apiFetch(url.toString(), { signal });
     if (!response.ok) throw new Error('Failed to fetch course list');
     const data = await response.json();
     return data.map((item: any) => ({
       id: item.id.toString(),
       name: item.name || item.course_name,
+      level: item.level || null,
       packages: Array.isArray(item.packages) ? item.packages : [],
     }));
   },

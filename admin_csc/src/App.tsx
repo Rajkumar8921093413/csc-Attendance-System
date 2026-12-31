@@ -847,6 +847,26 @@ function App() {
     setEditingStaff(null);
   };
 
+  const handleDeleteStaff = async (stf: StaffMember) => {
+    await staffService.deleteStaff(stf.id);
+    setStaff(prev => prev.filter(s => s.id !== stf.id));
+    triggerToast(`Staff "${stf.name}" deleted successfully.`, 'success');
+  };
+
+  const handleRefreshStaff = async () => {
+    try {
+      setStaffLoading(true);
+      const res = await staffService.getStaff(1, '');
+      setStaff(res.data);
+      setHasMoreStaff(res.current_page < res.last_page);
+      setStaffPage(res.current_page);
+    } catch (error: any) {
+      triggerToast(error?.message || 'Failed to refresh staff.', 'warning');
+    } finally {
+      setStaffLoading(false);
+    }
+  };
+
   const handleCreateOrUpdatePackage = async (payload: {
     package_name: string;
     description: string;
@@ -1128,6 +1148,8 @@ function App() {
                   }}
                   onAddStaffTrigger={() => { setEditingStaff(null); setShowAddStaffModal(true); }}
                   onEditStaffTrigger={(stf) => { setEditingStaff(stf); setShowAddStaffModal(true); }}
+                  onDeleteStaffTrigger={handleDeleteStaff}
+                  onRefreshStaff={handleRefreshStaff}
                   currentUser={currentUser}
                   triggerToast={triggerToast}
                 />

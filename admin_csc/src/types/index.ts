@@ -87,7 +87,9 @@ export interface StaffMember {
     id: number | string;
     course_name?: string;
     name?: string;
+    level?: string | null;
   }>;
+  active_batches_count?: number;
   batches?: any[];
   attendance?: any[];
   permissions?: Record<string, boolean>;

@@ -2462,6 +2462,55 @@ select.filter-input option {
   }
 }
 
+/* ==========================================================================
+   STAFF BATCHES SLIDE-OVER CHECKLIST DRAWER
+   ========================================================================== */
+.planner-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  background: rgba(15, 23, 42, 0.56);
+  backdrop-filter: blur(4px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.planner-drawer-panel {
+  width: min(560px, 100vw);
+  height: 100dvh;
+  background: var(--bg-modal);
+  border-left: 1px solid var(--border-glass);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  animation: popoverReveal 0.18s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.planner-drawer-header {
+  padding: 18px 20px 14px;
+  border-bottom: 1px solid var(--border-glass);
+  flex-shrink: 0;
+}
+
+.planner-drawer-body {
+  padding: 16px 20px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.planner-drawer-footer {
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-glass);
+  background: var(--bg-card);
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
 /* Print Styles */
 .print-only {
   display: none;

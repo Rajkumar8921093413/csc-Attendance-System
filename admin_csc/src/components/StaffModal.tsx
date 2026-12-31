@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { X, Plus, Save, UserCheck, BookOpen, Search, Check } from 'lucide-react';
 import type { StaffMember } from '../types';
 import { courseService } from '../services/courseService';
+import { groupCoursesByCategory } from '../utils/courseCategories';
+import AppLoader from './AppLoader';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { useFormHotkeys } from '../hooks/useFormHotkeys';
 
@@ -59,7 +61,8 @@ const StaffModal: React.FC<StaffModalProps> = ({
   const [shiftTimeTo, setShiftTimeTo] = useState('');
   const [roleId, setRoleId] = useState<number>(0);
   const [roles, setRoles] = useState<any[]>([]);
-  const [allCourses, setAllCourses] = useState<{ id: string; name: string }[]>([]);
+  const [allCourses, setAllCourses] = useState<{ id: string; name: string; level?: string | null }[]>([]);
+  const [coursesLoading, setCoursesLoading] = useState(false);
   const [selectedCourseIds, setSelectedCourseIds] = useState<number[]>([]);
   const [courseSearch, setCourseSearch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -103,12 +106,22 @@ const StaffModal: React.FC<StaffModalProps> = ({
 
   useEffect(() => {
     if (!show) return;
+    let active = true;
+    setCoursesLoading(true);
     courseService
-      .getCoursesList()
-      .then((list) => setAllCourses(list))
+      .getCoursesList('', undefined, true)
+      .then((list) => {
+        if (active) setAllCourses(list);
+      })
       .catch(() => {
         // silent fallback
+      })
+      .finally(() => {
+        if (active) setCoursesLoading(false);
       });
+    return () => {
+      active = false;
+    };
   }, [show]);
 
   useEffect(() => {
@@ -159,6 +172,28 @@ const StaffModal: React.FC<StaffModalProps> = ({
     }
   }, [show, editingStaff]);
 
+  const visibleCourses = useMemo(
+    () =>
+      allCourses.filter((c) =>
+        !courseSearch.trim() ? true : c.name.toLowerCase().includes(courseSearch.trim().toLowerCase())
+      ),
+    [allCourses, courseSearch]
+  );
+
+  const groupedVisibleCourses = useMemo(
+    () => groupCoursesByCategory(visibleCourses),
+    [visibleCourses]
+  );
+
+  const handleSelectAllVisibleCourses = () => {
+    const visibleIds = visibleCourses.map((c) => Number(c.id)).filter((id) => id > 0);
+    setSelectedCourseIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+  };
+
+  const handleClearSelectedCourses = () => {
+    setSelectedCourseIds([]);
+  };
+
   if (!show) return null;
 
   const toggleCourseEligibility = (courseId: number) => {
@@ -166,10 +201,6 @@ const StaffModal: React.FC<StaffModalProps> = ({
       prev.includes(courseId) ? prev.filter((id) => id !== courseId) : [...prev, courseId]
     );
   };
-
-  const visibleCourses = allCourses.filter((c) =>
-    !courseSearch.trim() ? true : c.name.toLowerCase().includes(courseSearch.trim().toLowerCase())
-  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -350,24 +381,45 @@ const StaffModal: React.FC<StaffModalProps> = ({
               </div>
             </div>
 
-            {/* Eligible Courses Multi-Select Chips */}
+            {/* Eligible Courses Multi-Select Chips Grouped by Category */}
             <div
               className="login-form-group"
               style={{
-                padding: '12px 14px',
-                borderRadius: '10px',
+                padding: '14px',
+                borderRadius: '12px',
                 background: 'var(--bg-main)',
                 border: '1px solid var(--border-glass)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
                 <label className="login-label" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   <BookOpen size={14} style={{ color: 'var(--primary)' }} />
                   <span>Eligible Courses (Can Teach)</span>
                 </label>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--primary)' }}>
-                  {selectedCourseIds.length} selected
-                </span>
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--primary)' }}>
+                    Selected: {selectedCourseIds.length} / {allCourses.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="glass-btn glass-btn-sm"
+                    onClick={handleSelectAllVisibleCourses}
+                    disabled={visibleCourses.length === 0}
+                    style={{ height: '26px', padding: '0 8px', fontSize: '11px' }}
+                  >
+                    Select All
+                  </button>
+                  {selectedCourseIds.length > 0 && (
+                    <button
+                      type="button"
+                      className="glass-btn glass-btn-sm"
+                      onClick={handleClearSelectedCourses}
+                      style={{ height: '26px', padding: '0 8px', fontSize: '11px', color: 'var(--danger)' }}
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div style={{ position: 'relative', marginBottom: '10px' }}>
@@ -375,35 +427,46 @@ const StaffModal: React.FC<StaffModalProps> = ({
                 <input
                   type="text"
                   className="glass-input"
-                  placeholder="Search courses (e.g. Java, Python, Tally)..."
+                  placeholder="Search courses (e.g. Java, Python, Tally, React)..."
                   value={courseSearch}
                   onChange={(e) => setCourseSearch(e.target.value)}
-                  style={{ paddingLeft: '30px', height: '34px', fontSize: '12.5px' }}
+                  style={{ paddingLeft: '30px', height: '36px', fontSize: '12.5px' }}
                 />
               </div>
 
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
-                {visibleCourses.length === 0 ? (
-                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No matching courses found.</span>
-                ) : (
-                  visibleCourses.map((course) => {
-                    const cId = Number(course.id);
-                    const isSelected = selectedCourseIds.includes(cId);
-                    return (
-                      <button
-                        key={course.id}
-                        type="button"
-                        onClick={() => toggleCourseEligibility(cId)}
-                        className={`quick-pill${isSelected ? ' active' : ''}`}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
-                      >
-                        {isSelected && <Check size={12} />}
-                        <span>{course.name}</span>
-                      </button>
-                    );
-                  })
-                )}
-              </div>
+              {coursesLoading ? (
+                <AppLoader variant="inline" label="Loading full course catalog..." />
+              ) : groupedVisibleCourses.length === 0 ? (
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>No matching courses found.</span>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '210px', overflowY: 'auto', paddingRight: '2px' }}>
+                  {groupedVisibleCourses.map((group) => (
+                    <div key={group.category}>
+                      <div style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.4px', color: 'var(--text-muted)', marginBottom: '5px' }}>
+                        {group.category} ({group.items.length})
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                        {group.items.map((course) => {
+                          const cId = Number(course.id);
+                          const isSelected = selectedCourseIds.includes(cId);
+                          return (
+                            <button
+                              key={course.id}
+                              type="button"
+                              onClick={() => toggleCourseEligibility(cId)}
+                              className={`quick-pill${isSelected ? ' active' : ''}`}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', fontSize: '12px' }}
+                            >
+                              {isSelected && <Check size={12} />}
+                              <span>{course.name}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             <div className="responsive-grid-2" style={{ gap: '12px' }}>

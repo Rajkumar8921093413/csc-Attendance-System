@@ -1,5 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { CheckCircle2, Clock, Send, Users, CheckSquare } from 'lucide-react';
+import {
+  CheckCircle2,
+  Clock,
+  Send,
+  Users,
+  CheckSquare,
+  Search,
+  X,
+  ClipboardCheck,
+  Calendar,
+} from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
 import EmptyState from './EmptyState';
@@ -9,6 +19,7 @@ import {
   type PlannerBatch,
   type PlannerStaff,
 } from '../services/batchPlannerService';
+import { useEscapeKey } from '../hooks/useEscapeKey';
 
 interface StaffBatchesTabProps {
   currentUser: any;
@@ -37,10 +48,17 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
   const [selectedStaffId, setSelectedStaffId] = useState<string>('all');
   const [staffSearch, setStaffSearch] = useState('');
 
+  // Slide-Over Detail Checklist Drawer state
+  const [drawerBatchId, setDrawerBatchId] = useState<number | null>(null);
+  const [drawerSearch, setDrawerSearch] = useState('');
+  const [drawerFilter, setDrawerFilter] = useState<'all' | 'pending' | 'completed'>('all');
+
   const [togglingKey, setTogglingKey] = useState<string | null>(null);
   const [sendingWaBatchId, setSendingWaBatchId] = useState<number | null>(null);
   const [markAllTarget, setMarkAllTarget] = useState<PlannerBatch | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
+
+  useEscapeKey(drawerBatchId !== null && !markAllTarget, () => setDrawerBatchId(null));
 
   const checkPermission = (action: 'view' | 'edit') => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -89,10 +107,51 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
     });
   }, [batches, selectedStaffId, showCompleted]);
 
+  const kpiSummary = useMemo(() => {
+    const activeBatches = visibleBatches.filter(
+      (b) => String(b.status).toLowerCase() !== 'completed'
+    );
+    let inProgressStudents = 0;
+    let readyToCloseCount = 0;
+    activeBatches.forEach((b) => {
+      const students = b.students || [];
+      const pending = students.filter((s) => s.course_progress_status !== 'completed').length;
+      inProgressStudents += pending;
+      if (students.length > 0 && pending <= 1) {
+        readyToCloseCount += 1;
+      }
+    });
+    return {
+      activeBatches: activeBatches.length,
+      inProgressStudents,
+      readyToCloseCount,
+    };
+  }, [visibleBatches]);
+
   const selectedTrainer = useMemo(
     () => (selectedStaffId === 'all' ? null : staffList.find((s) => String(s.id) === selectedStaffId) || null),
     [staffList, selectedStaffId]
   );
+
+  const drawerBatch = useMemo(
+    () => (drawerBatchId !== null ? batches.find((b) => b.id === drawerBatchId) || null : null),
+    [batches, drawerBatchId]
+  );
+
+  const drawerStudents = useMemo(() => {
+    if (!drawerBatch) return [];
+    const q = drawerSearch.trim().toLowerCase();
+    return (drawerBatch.students || []).filter((stu) => {
+      const isDone = stu.course_progress_status === 'completed';
+      if (drawerFilter === 'pending' && isDone) return false;
+      if (drawerFilter === 'completed' && !isDone) return false;
+      if (q) {
+        const hay = `${stu.first_name || ''} ${stu.last_name || ''} ${stu.enrollment_no || ''} ${stu.student_code || ''} ${stu.mobile || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [drawerBatch, drawerSearch, drawerFilter]);
 
   const handleToggleStudent = async (batch: PlannerBatch, studentId: number, nextCompleted: boolean) => {
     if (!canEdit) {
@@ -102,6 +161,27 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
 
     const key = `${batch.id}:${studentId}`;
     setTogglingKey(key);
+
+    // Optimistic UI feedback inside batch & drawer
+    setBatches((prev) =>
+      prev.map((b) =>
+        b.id !== batch.id
+          ? b
+          : {
+              ...b,
+              students: b.students.map((s) =>
+                Number(s.id) === studentId
+                  ? {
+                      ...s,
+                      course_progress_status: nextCompleted ? 'completed' : 'in_progress',
+                      course_completed_at: nextCompleted ? new Date().toISOString() : null,
+                    }
+                  : s
+              ),
+            }
+      )
+    );
+
     try {
       const res = await batchPlannerService.toggleCompletion({
         batch_id: batch.id,
@@ -112,6 +192,9 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
 
       if (res.batch_auto_closed) {
         triggerToast('All students completed! Batch automatically closed as Completed.', 'success');
+        if (!showCompleted && drawerBatchId === batch.id) {
+          setDrawerBatchId(null);
+        }
       } else {
         triggerToast(
           nextCompleted ? 'Marked student course as Completed.' : 'Reverted student status to In Progress.',
@@ -122,6 +205,7 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
       await loadData();
     } catch (err: any) {
       triggerToast(err?.message || 'Failed to update student completion.', 'warning');
+      await loadData();
     } finally {
       setTogglingKey(null);
     }
@@ -137,8 +221,9 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
 
     setMarkingAll(true);
     try {
+      const closedId = markAllTarget.id;
       const res = await batchPlannerService.toggleCompletion({
-        batch_id: markAllTarget.id,
+        batch_id: closedId,
         student_ids: studentIds,
         completed: true,
         staff_id: markAllTarget.trainer_id,
@@ -146,6 +231,9 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
       setMarkAllTarget(null);
       if (res.batch_auto_closed) {
         triggerToast('All students completed! Batch automatically closed as Completed.', 'success');
+        if (!showCompleted && drawerBatchId === closedId) {
+          setDrawerBatchId(null);
+        }
       } else {
         triggerToast(`Marked ${studentIds.length} student(s) completed.`, 'success');
       }
@@ -193,7 +281,7 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
             <span>Staff Batches &amp; Completions</span>
           </h1>
           <p className="page-subtitle">
-            Tick completed students per batch — batches automatically close as Completed once 100% of enrolled students finish.
+            Open any batch checklist to tick completed students — batches auto-close cleanly once 100% of students finish.
           </p>
         </div>
 
@@ -220,14 +308,58 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
         </label>
       </div>
 
+      {/* 3-Card Quick KPI Summary */}
+      <div className="bento-grid-3" style={{ marginBottom: '14px', gap: '12px' }}>
+        <div className="glass-panel pos-kpi-card">
+          <span className="royal-icon-badge" style={{ width: 38, height: 38, background: 'var(--primary-muted)' }}>
+            <App3DIcon name="calendar" size={22} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              Active Batches
+            </div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--text-primary)', fontVariantNumeric: 'tabular-nums' }}>
+              {kpiSummary.activeBatches}
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-panel pos-kpi-card">
+          <span className="royal-icon-badge" style={{ width: 38, height: 38, background: 'rgba(6,182,212,0.12)' }}>
+            <App3DIcon name="conference-call" size={22} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              Students In Progress
+            </div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--accent-cyan)', fontVariantNumeric: 'tabular-nums' }}>
+              {kpiSummary.inProgressStudents}
+            </div>
+          </div>
+        </div>
+
+        <div className="glass-panel pos-kpi-card">
+          <span className="royal-icon-badge" style={{ width: 38, height: 38, background: 'var(--success-badge-bg)' }}>
+            <App3DIcon name="ok" size={22} />
+          </span>
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+              Ready to Close
+            </div>
+            <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--success)', fontVariantNumeric: 'tabular-nums' }}>
+              {kpiSummary.readyToCloseCount}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Staff Selector Bar */}
       <div className="glass-panel" style={{ padding: '14px 16px', marginBottom: '16px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
           <div style={{ position: 'relative', flex: '1 1 220px', maxWidth: '320px' }}>
-            <App3DIcon
-              name="search"
+            <Search
               size={14}
-              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }}
+              style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }}
             />
             <input
               type="text"
@@ -292,7 +424,7 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
         </div>
       </div>
 
-      {/* Assigned Batches Grid */}
+      {/* Spacious Batch Overview List */}
       {visibleBatches.length === 0 ? (
         <div className="glass-panel">
           <EmptyState
@@ -302,94 +434,102 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
           />
         </div>
       ) : (
-        <div className="responsive-grid-2" style={{ gap: '16px', alignItems: 'start' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
           {visibleBatches.map((batch) => {
             const students = batch.students || [];
             const totalCount = students.length;
             const completedCount = students.filter((s) => s.course_progress_status === 'completed').length;
             const pct = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
             const isCompletedBatch = String(batch.status).toLowerCase() === 'completed';
+            const isReadyToClose = !isCompletedBatch && totalCount > 0 && completedCount === totalCount - 1;
 
             return (
               <div
                 key={batch.id}
                 className="glass-panel"
                 style={{
-                  padding: '18px 20px',
+                  padding: '16px 20px',
                   display: 'flex',
-                  flexDirection: 'column',
-                  gap: '14px',
-                  borderColor: isCompletedBatch ? 'var(--success-badge-border)' : undefined,
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '18px',
+                  flexWrap: 'wrap',
+                  borderColor: isCompletedBatch
+                    ? 'var(--success-badge-border)'
+                    : isReadyToClose
+                    ? 'var(--warning)'
+                    : undefined,
                 }}
               >
-                {/* Batch Header */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap' }}>
-                  <div style={{ minWidth: 0 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        {batch.batch_name}
-                      </h3>
+                {/* Left Metadata */}
+                <div style={{ minWidth: 0, flex: '2 1 280px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {batch.batch_name}
+                    </h3>
+                    <span className="pos-code-pill">{batch.course?.course_name || 'Course'}</span>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        background: isCompletedBatch ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
+                        color: isCompletedBatch ? 'var(--success)' : 'var(--primary)',
+                        border: `1px solid ${isCompletedBatch ? 'var(--success-badge-border)' : 'var(--primary-glow)'}`,
+                      }}
+                    >
+                      {batch.status}
+                    </span>
+                    {isReadyToClose && (
                       <span
                         style={{
                           padding: '2px 8px',
                           borderRadius: '9999px',
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          background: isCompletedBatch ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
-                          color: isCompletedBatch ? 'var(--success)' : 'var(--primary)',
-                          border: `1px solid ${isCompletedBatch ? 'var(--success-badge-border)' : 'var(--primary-glow)'}`,
+                          fontSize: '10.5px',
+                          fontWeight: 800,
+                          background: 'var(--warning-badge-bg)',
+                          color: 'var(--warning)',
+                          border: '1px solid var(--warning-badge-border)',
                         }}
                       >
-                        {batch.status}
+                        1 left to auto-close
                       </span>
-                    </div>
-
-                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
-                      <span><strong>{batch.course?.course_name || 'Course'}</strong></span>
-                      <span>&bull; Trainer: <strong>{batch.trainer?.name || '—'}</strong></span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                        <Clock size={12} /> {fmtTime12(batch.start_time)} – {fmtTime12(batch.end_time)}
-                      </span>
-                      <span>{normDate(batch.start_date)} &rarr; {normDate(batch.end_date)}</span>
-                      {batch.room_name && <span>&bull; {batch.room_name}</span>}
-                    </div>
+                    )}
                   </div>
 
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-                    {canEdit && (
-                      <button
-                        type="button"
-                        className="glass-btn glass-btn-sm"
-                        disabled={sendingWaBatchId === batch.id}
-                        onClick={() => handleSendWhatsapp(batch)}
-                        title="Send WhatsApp notice to batch students"
-                      >
-                        {sendingWaBatchId === batch.id ? <span className="spinner spinner-sm" /> : <Send size={13} />}
-                        <span>WhatsApp</span>
-                      </button>
-                    )}
-
-                    {canEdit && !isCompletedBatch && totalCount > 0 && completedCount < totalCount && (
-                      <button
-                        type="button"
-                        className="btn-primary glass-btn-sm"
-                        onClick={() => setMarkAllTarget(batch)}
-                      >
-                        <CheckSquare size={13} />
-                        <span>Mark All Completed</span>
-                      </button>
-                    )}
+                  <div
+                    style={{
+                      fontSize: '12.5px',
+                      color: 'var(--text-secondary)',
+                      marginTop: '6px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '12px',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <span>
+                      Trainer: <strong>{batch.trainer?.name || '—'}</strong>
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Clock size={12} /> {fmtTime12(batch.start_time)} – {fmtTime12(batch.end_time)}
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                      <Calendar size={12} /> {normDate(batch.start_date)} &rarr; {normDate(batch.end_date)}
+                    </span>
+                    {batch.room_name && <span>Room: <strong>{batch.room_name}</strong></span>}
                   </div>
                 </div>
 
-                {/* Progress Bar */}
-                <div>
+                {/* Middle Progress Bar */}
+                <div style={{ flex: '1 1 220px', minWidth: '190px' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '12px', marginBottom: '6px' }}>
                     <span style={{ fontWeight: 700, color: 'var(--text-secondary)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <Users size={13} /> Course Completion Progress
+                      <Users size={13} /> Completions
                     </span>
                     <span style={{ fontWeight: 800, color: pct === 100 ? 'var(--success)' : 'var(--primary)', fontVariantNumeric: 'tabular-nums' }}>
-                      {completedCount} / {totalCount} Completed ({pct}%)
+                      {completedCount} / {totalCount} &bull; {pct}%
                     </span>
                   </div>
                   <div style={{ height: '7px', borderRadius: '999px', background: 'var(--border-glass)', overflow: 'hidden' }}>
@@ -405,97 +545,292 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
                   </div>
                 </div>
 
-                {/* Student Checklist */}
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
-                  {totalCount === 0 ? (
-                    <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', padding: '12px', textAlign: 'center', background: 'var(--bg-main)', borderRadius: '10px' }}>
-                      No students enrolled in this batch yet.
-                    </div>
-                  ) : (
-                    students.map((stu) => {
-                      const isDone = stu.course_progress_status === 'completed';
-                      const fullName = `${stu.first_name || ''} ${stu.last_name || ''}`.replace(/\s+/g, ' ').trim();
-                      const key = `${batch.id}:${stu.id}`;
-                      const busy = togglingKey === key;
-
-                      return (
-                        <label
-                          key={stu.id}
-                          style={{
-                            padding: '9px 12px',
-                            borderRadius: '10px',
-                            background: 'var(--bg-main)',
-                            border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'space-between',
-                            gap: '10px',
-                            cursor: canEdit && !busy ? 'pointer' : 'default',
-                          }}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0, flex: 1 }}>
-                            <input
-                              type="checkbox"
-                              checked={isDone}
-                              disabled={!canEdit || busy}
-                              onChange={(e) => handleToggleStudent(batch, Number(stu.id), e.target.checked)}
-                              style={{ width: '16px', height: '16px', accentColor: 'var(--success)', cursor: canEdit ? 'pointer' : 'default', flexShrink: 0 }}
-                            />
-                            <div style={{ minWidth: 0, flex: 1 }}>
-                              <div style={{ fontWeight: 700, fontSize: '13px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                {fullName}
-                              </div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                                {stu.enrollment_no || stu.student_code || '—'}
-                                {stu.mobile ? ` • ${stu.mobile}` : ''}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div style={{ flexShrink: 0 }}>
-                            {busy ? (
-                              <span className="spinner spinner-sm" />
-                            ) : isDone ? (
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '4px',
-                                  padding: '3px 9px',
-                                  borderRadius: '9999px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  background: 'var(--success-badge-bg)',
-                                  color: 'var(--success)',
-                                  border: '1px solid var(--success-badge-border)',
-                                }}
-                              >
-                                <CheckCircle2 size={12} /> Completed
-                              </span>
-                            ) : (
-                              <span
-                                style={{
-                                  padding: '3px 9px',
-                                  borderRadius: '9999px',
-                                  fontSize: '11px',
-                                  fontWeight: 700,
-                                  background: 'var(--primary-muted)',
-                                  color: 'var(--primary)',
-                                  border: '1px solid var(--primary-glow)',
-                                }}
-                              >
-                                In Progress
-                              </span>
-                            )}
-                          </div>
-                        </label>
-                      );
-                    })
+                {/* Right Action Buttons */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  {canEdit && (
+                    <button
+                      type="button"
+                      className="glass-btn"
+                      disabled={sendingWaBatchId === batch.id}
+                      onClick={() => handleSendWhatsapp(batch)}
+                    >
+                      {sendingWaBatchId === batch.id ? <span className="spinner spinner-sm" /> : <Send size={14} />}
+                      <span>WhatsApp</span>
+                    </button>
                   )}
+
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      setDrawerSearch('');
+                      setDrawerFilter('all');
+                      setDrawerBatchId(batch.id);
+                    }}
+                  >
+                    <ClipboardCheck size={15} />
+                    <span>Open Checklist</span>
+                  </button>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Slide-Over Detail Checklist Drawer */}
+      {drawerBatch && (
+        <div
+          className="planner-drawer-backdrop"
+          onClick={() => {
+            if (!markingAll) setDrawerBatchId(null);
+          }}
+        >
+          <aside
+            className="planner-drawer-panel"
+            onClick={(e) => e.stopPropagation()}
+            aria-label={`Completion checklist for ${drawerBatch.batch_name}`}
+          >
+            {/* Drawer Header */}
+            <div className="planner-drawer-header">
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      {drawerBatch.batch_name}
+                    </h2>
+                    <span className="pos-code-pill">{drawerBatch.course?.course_name || 'Course'}</span>
+                    <span
+                      style={{
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        background:
+                          String(drawerBatch.status).toLowerCase() === 'completed'
+                            ? 'var(--success-badge-bg)'
+                            : 'var(--primary-muted)',
+                        color:
+                          String(drawerBatch.status).toLowerCase() === 'completed'
+                            ? 'var(--success)'
+                            : 'var(--primary)',
+                      }}
+                    >
+                      {drawerBatch.status}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                    Trainer: <strong>{drawerBatch.trainer?.name || '—'}</strong> &bull; {fmtTime12(drawerBatch.start_time)}–{fmtTime12(drawerBatch.end_time)}
+                    {drawerBatch.room_name ? ` • ${drawerBatch.room_name}` : ''}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setDrawerBatchId(null)}
+                  aria-label="Close checklist drawer"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {(() => {
+                const total = drawerBatch.students?.length || 0;
+                const done = (drawerBatch.students || []).filter(
+                  (s) => s.course_progress_status === 'completed'
+                ).length;
+                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                return (
+                  <div style={{ marginTop: '12px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
+                      <span style={{ color: 'var(--text-secondary)' }}>Batch Completion Progress</span>
+                      <span style={{ color: pct === 100 ? 'var(--success)' : 'var(--primary)' }}>
+                        {done} / {total} Students Completed ({pct}%)
+                      </span>
+                    </div>
+                    <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border-glass)', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          height: '100%',
+                          width: `${pct}%`,
+                          borderRadius: '999px',
+                          background: pct === 100 ? 'var(--success)' : 'var(--primary)',
+                          transition: 'width 0.25s ease',
+                        }}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {/* Drawer Search & Filter Pills */}
+              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
+                <div style={{ position: 'relative', flex: '1 1 180px' }}>
+                  <Search
+                    size={13}
+                    style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }}
+                  />
+                  <input
+                    type="text"
+                    className="glass-input"
+                    placeholder="Search student in this batch..."
+                    value={drawerSearch}
+                    onChange={(e) => setDrawerSearch(e.target.value)}
+                    style={{ paddingLeft: '30px', height: '34px', fontSize: '12.5px' }}
+                  />
+                </div>
+                <div style={{ display: 'inline-flex', gap: '5px' }}>
+                  {(['all', 'pending', 'completed'] as const).map((f) => (
+                    <button
+                      key={f}
+                      type="button"
+                      className={`quick-pill${drawerFilter === f ? ' active' : ''}`}
+                      onClick={() => setDrawerFilter(f)}
+                      style={{ textTransform: 'capitalize', fontSize: '11.5px' }}
+                    >
+                      {f}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Drawer Student List */}
+            <div className="planner-drawer-body">
+              {drawerStudents.length === 0 ? (
+                <EmptyState
+                  icon="conference-call"
+                  title="No Students Matching Filter"
+                  description="Try clearing the search or filter pills above."
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                  {drawerStudents.map((stu) => {
+                    const isDone = stu.course_progress_status === 'completed';
+                    const fullName = `${stu.first_name || ''} ${stu.last_name || ''}`.replace(/\s+/g, ' ').trim();
+                    const initials = fullName
+                      .split(/\s+/)
+                      .slice(0, 2)
+                      .map((p) => p[0] || '')
+                      .join('')
+                      .toUpperCase() || 'S';
+                    const key = `${drawerBatch.id}:${stu.id}`;
+                    const busy = togglingKey === key;
+
+                    return (
+                      <label
+                        key={stu.id}
+                        style={{
+                          padding: '12px 14px',
+                          borderRadius: '12px',
+                          background: 'var(--bg-main)',
+                          border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          cursor: canEdit && !busy ? 'pointer' : 'default',
+                          transition: 'border-color 0.16s ease, background 0.16s ease',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0, flex: 1 }}>
+                          <span
+                            style={{
+                              width: '34px',
+                              height: '34px',
+                              borderRadius: '10px',
+                              background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
+                              color: isDone ? 'var(--success)' : 'var(--primary)',
+                              fontWeight: 800,
+                              fontSize: '12px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              flexShrink: 0,
+                            }}
+                          >
+                            {initials}
+                          </span>
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {fullName}
+                            </div>
+                            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                              {stu.enrollment_no || stu.student_code || '—'}
+                              {stu.mobile ? ` • ${stu.mobile}` : ''}
+                              {isDone && stu.course_completed_at
+                                ? ` • Done ${new Date(stu.course_completed_at).toLocaleDateString('en-IN')}`
+                                : ''}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                          {busy ? (
+                            <span className="spinner spinner-sm" />
+                          ) : (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '5px',
+                                padding: '4px 10px',
+                                borderRadius: '9999px',
+                                fontSize: '11.5px',
+                                fontWeight: 700,
+                                background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
+                                color: isDone ? 'var(--success)' : 'var(--primary)',
+                                border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--primary-glow)'}`,
+                              }}
+                            >
+                              {isDone && <CheckCircle2 size={12} />}
+                              <span>{isDone ? 'Completed ✓' : 'In Progress'}</span>
+                            </span>
+                          )}
+                          <input
+                            type="checkbox"
+                            checked={isDone}
+                            disabled={!canEdit || busy}
+                            onChange={(e) => handleToggleStudent(drawerBatch, Number(stu.id), e.target.checked)}
+                            style={{ width: '18px', height: '18px', accentColor: 'var(--success)', cursor: canEdit ? 'pointer' : 'default' }}
+                          />
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Drawer Footer */}
+            <div className="planner-drawer-footer">
+              {canEdit && (
+                <button
+                  type="button"
+                  className="glass-btn"
+                  disabled={sendingWaBatchId === drawerBatch.id}
+                  onClick={() => handleSendWhatsapp(drawerBatch)}
+                >
+                  {sendingWaBatchId === drawerBatch.id ? <span className="spinner spinner-sm" /> : <Send size={14} />}
+                  <span>Send Batch WhatsApp</span>
+                </button>
+              )}
+
+              {canEdit &&
+                String(drawerBatch.status).toLowerCase() !== 'completed' &&
+                (drawerBatch.students?.length || 0) > 0 &&
+                (drawerBatch.students || []).some((s) => s.course_progress_status !== 'completed') && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => setMarkAllTarget(drawerBatch)}
+                  >
+                    <CheckSquare size={15} />
+                    <span>Mark All Completed</span>
+                  </button>
+                )}
+            </div>
+          </aside>
         </div>
       )}
 

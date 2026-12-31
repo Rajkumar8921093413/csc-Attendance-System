@@ -13,6 +13,7 @@ import {
   Send,
   Layers,
   Search,
+  BarChart3,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
@@ -116,6 +117,12 @@ function timesOverlap(aStart: string, aEnd: string, bStart: string, bEnd: string
   return aStart < bEnd && aEnd > bStart;
 }
 
+function parseMinutes(raw?: string | null): number {
+  const [h, m] = normTime(raw).split(':').map(Number);
+  if (Number.isNaN(h) || Number.isNaN(m)) return 0;
+  return h * 60 + m;
+}
+
 function studentFullName(s: { first_name?: string; last_name?: string | null }): string {
   return `${s.first_name || ''} ${s.last_name || ''}`.replace(/\s+/g, ' ').trim() || 'Student';
 }
@@ -143,6 +150,8 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
   const [poolSearchQuery, setPoolSearchQuery] = useState('');
   const [poolFreeOnly, setPoolFreeOnly] = useState(false);
   const [autoSendWhatsApp, setAutoSendWhatsApp] = useState(true);
+  const [showWorkloadGraph, setShowWorkloadGraph] = useState(true);
+  const [selectedTrainerFilter, setSelectedTrainerFilter] = useState<number | null>(null);
 
   // Drag & conflict visual states
   const [dragPayload, setDragPayload] = useState<{
@@ -443,6 +452,9 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
   const visibleBatches = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return plannerBatches.filter((b) => {
+      if (selectedTrainerFilter !== null && Number(b.trainer_id) !== selectedTrainerFilter) {
+        return false;
+      }
       if (selectedCourseFilter !== 'all' && String(b.course_id) !== selectedCourseFilter) {
         return false;
       }
@@ -458,17 +470,85 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
       }
       return true;
     });
-  }, [plannerBatches, selectedCourseFilter, selectedTimeFilter, searchTerm]);
+  }, [plannerBatches, selectedTrainerFilter, selectedCourseFilter, selectedTimeFilter, searchTerm]);
+
+  // Trainer workload computation across live + staged draft slots
+  const trainerWorkloadStats = useMemo(() => {
+    const rows = staffList.map((stf) => {
+      const activeSlots = plannerBatches.filter(
+        (b) =>
+          Number(b.trainer_id) === Number(stf.id) &&
+          !['completed', 'cancelled'].includes(b.status.toLowerCase())
+      );
+      let totalMinutes = 0;
+      let totalStudents = 0;
+      activeSlots.forEach((b) => {
+        const diff = parseMinutes(b.end_time) - parseMinutes(b.start_time);
+        if (diff > 0) totalMinutes += diff;
+        totalStudents += b.students.length;
+      });
+      const dailyHours = Math.round((totalMinutes / 60) * 10) / 10;
+      return {
+        staffId: Number(stf.id),
+        name: stf.name,
+        designation: stf.designation || 'Trainer',
+        dailyHours,
+        slotCount: activeSlots.length,
+        totalStudents,
+      };
+    });
+    rows.sort((a, b) => b.dailyHours - a.dailyHours || b.slotCount - a.slotCount || a.name.localeCompare(b.name));
+    return rows;
+  }, [staffList, plannerBatches]);
+
+  const trainerLoadMap = useMemo(() => {
+    const map = new Map<number, number>();
+    trainerWorkloadStats.forEach((row) => map.set(row.staffId, row.dailyHours));
+    return map;
+  }, [trainerWorkloadStats]);
+
+  const maxWorkloadHours = useMemo(
+    () => Math.max(8, ...trainerWorkloadStats.map((r) => r.dailyHours)),
+    [trainerWorkloadStats]
+  );
+
+  // Pure recommendation helper: matches student's pending course, free capacity, zero clash, lowest trainer load
+  const findRecommendedSlot = (studentId: number, pendingCourseIds: number[]): PlannerSlotCard | null => {
+    if (pendingCourseIds.length === 0) return null;
+    const preferredCid = selectedCourseFilter !== 'all' ? Number(selectedCourseFilter) : null;
+
+    const candidates = plannerBatches.filter((b) => {
+      const st = b.status.toLowerCase();
+      if (st === 'completed' || st === 'cancelled') return false;
+      if (preferredCid !== null && Number(b.course_id) !== preferredCid) return false;
+      if (!pendingCourseIds.includes(Number(b.course_id))) return false;
+      return validateStudentDrop(studentId, b).ok;
+    });
+
+    if (candidates.length === 0) return null;
+
+    candidates.sort((a, b) => {
+      const loadA = trainerLoadMap.get(Number(a.trainer_id)) ?? 0;
+      const loadB = trainerLoadMap.get(Number(b.trainer_id)) ?? 0;
+      if (loadA !== loadB) return loadA - loadB;
+      return a.start_time.localeCompare(b.start_time);
+    });
+
+    return candidates[0];
+  };
 
   // Trainer columns sorted: eligible for selectedCourseFilter first, then trainers with visible batches
   const visibleStaffColumns = useMemo(() => {
     return staffList.filter((stf) => {
+      if (selectedTrainerFilter !== null && Number(stf.id) !== selectedTrainerFilter) {
+        return false;
+      }
       const hasBatches = visibleBatches.some((b) => Number(b.trainer_id) === Number(stf.id));
       if (selectedCourseFilter === 'all') return true;
       const isEligible = (stf.courses || []).some((c) => String(c.id) === selectedCourseFilter);
       return isEligible || hasBatches;
     });
-  }, [staffList, visibleBatches, selectedCourseFilter]);
+  }, [staffList, visibleBatches, selectedCourseFilter, selectedTrainerFilter]);
 
   const visibleCourseGroups = useMemo(() => {
     if (selectedCourseFilter !== 'all') {
@@ -1003,6 +1083,16 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
             />
           </label>
 
+          <button
+            type="button"
+            className={showWorkloadGraph ? 'btn-primary glass-btn-sm' : 'glass-btn'}
+            onClick={() => setShowWorkloadGraph((v) => !v)}
+            title="Toggle Trainer Workload & Daily Teaching Hours Graph"
+          >
+            <BarChart3 size={15} />
+            <span>Workload Graph</span>
+          </button>
+
           {canAdd && (
             <button type="button" className="glass-btn" onClick={() => openNewSlotModal()}>
               <Plus size={15} />
@@ -1165,6 +1255,91 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
       </div>
 
       {/* Main Split Studio: Left Active Pending Pool + Right Interactive Scheduler */}
+      {showWorkloadGraph && trainerWorkloadStats.length > 0 && (
+        <div className="glass-panel" style={{ padding: '14px 16px', marginBottom: '14px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '10px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+              <BarChart3 size={16} style={{ color: 'var(--primary)' }} />
+              <h3 style={{ margin: 0, fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                Trainer Workload &amp; Daily Teaching Hours
+              </h3>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                Click any trainer bar to filter the board
+              </span>
+            </div>
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', fontSize: '11px', fontWeight: 700 }}>
+              <span style={{ color: 'var(--success)' }}>&bull; &lt;4h Available</span>
+              <span style={{ color: 'var(--warning)' }}>&bull; 4–6h Balanced</span>
+              <span style={{ color: 'var(--danger)' }}>&bull; &gt;6h High Load</span>
+              {selectedTrainerFilter !== null && (
+                <button
+                  type="button"
+                  className="quick-pill active"
+                  onClick={() => setSelectedTrainerFilter(null)}
+                  style={{ fontSize: '11px', padding: '2px 8px' }}
+                >
+                  Clear Trainer Filter &times;
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="responsive-grid-2" style={{ gap: '10px 18px' }}>
+            {trainerWorkloadStats.map((row) => {
+              const barColor =
+                row.dailyHours > 6
+                  ? 'var(--danger)'
+                  : row.dailyHours >= 4
+                  ? 'var(--warning)'
+                  : 'var(--success)';
+              const widthPct = Math.min(100, Math.round((row.dailyHours / maxWorkloadHours) * 100));
+              const isSelected = selectedTrainerFilter === row.staffId;
+
+              return (
+                <button
+                  key={row.staffId}
+                  type="button"
+                  onClick={() =>
+                    setSelectedTrainerFilter((prev) => (prev === row.staffId ? null : row.staffId))
+                  }
+                  style={{
+                    padding: '8px 10px',
+                    borderRadius: '10px',
+                    background: isSelected ? 'var(--primary-muted)' : 'var(--bg-main)',
+                    border: `1px solid ${isSelected ? 'var(--primary)' : 'var(--border-glass)'}`,
+                    textAlign: 'left',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '6px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', fontSize: '12px' }}>
+                    <span style={{ fontWeight: 700, color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {row.name}
+                    </span>
+                    <span style={{ fontWeight: 800, color: barColor, whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+                      {row.dailyHours.toFixed(1)} hrs/day &bull; {row.slotCount} slot{row.slotCount === 1 ? '' : 's'} &bull; {row.totalStudents} stu
+                    </span>
+                  </div>
+                  <div style={{ width: '100%', height: '7px', borderRadius: '999px', background: 'var(--border-glass)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        width: `${Math.max(row.dailyHours > 0 ? 6 : 0, widthPct)}%`,
+                        height: '100%',
+                        borderRadius: '999px',
+                        background: barColor,
+                        transition: 'width 0.3s ease',
+                      }}
+                    />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="planner-split-layout">
         {/* LEFT: Pending Students Pool */}
         <div className="glass-panel planner-pool-panel">
@@ -1291,6 +1466,15 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
                 const name = studentFullName(stu);
                 const courseBadges = getStudentCourseBadges(stu);
                 const busySlot = getStudentBusySlot(stu);
+                const enrolledBatches = plannerBatches.filter(
+                  (b) =>
+                    !['completed', 'cancelled'].includes(b.status.toLowerCase()) &&
+                    b.students.some((ms) => Number(ms.id) === Number(stu.id))
+                );
+                const pendingCourseIds = courseBadges
+                  .filter((c) => c.status !== 'completed')
+                  .map((c) => Number(c.id));
+                const recommendedSlot = findRecommendedSlot(Number(stu.id), pendingCourseIds);
                 const initials = name
                   .split(/\s+/)
                   .slice(0, 2)
@@ -1454,6 +1638,75 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
                         );
                       })}
                     </div>
+
+                    {/* Full Currently Enrolled Batch Details */}
+                    {enrolledBatches.length > 0 && (
+                      <div
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: '7px',
+                          background: 'var(--bg-card)',
+                          border: '1px solid var(--border-glass)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '3px',
+                        }}
+                      >
+                        <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
+                          Currently Enrolled
+                        </div>
+                        {enrolledBatches.map((eb) => (
+                          <div
+                            key={eb.draftKey}
+                            style={{
+                              fontSize: '10.5px',
+                              fontWeight: 600,
+                              color: 'var(--text-secondary)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                            }}
+                            title={`${eb.batch_name} • ${eb.course_name} • ${fmtTime12(eb.start_time)}–${fmtTime12(eb.end_time)}`}
+                          >
+                            <strong style={{ color: 'var(--primary)' }}>{eb.batch_name}</strong> &bull; {eb.course_name} &bull;{' '}
+                            {fmtTime12(eb.start_time)}–{fmtTime12(eb.end_time)}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Smart Auto-Recommend Slot + 1-Click Assign */}
+                    {recommendedSlot && (canAdd || canEdit) && (
+                      <div
+                        style={{
+                          padding: '6px 8px',
+                          borderRadius: '8px',
+                          background: 'var(--primary-muted)',
+                          border: '1px solid var(--primary-glow)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '6px',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                            <Sparkles size={11} style={{ flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              Best Match: {fmtTime12(recommendedSlot.start_time)}–{fmtTime12(recommendedSlot.end_time)} &bull; {recommendedSlot.course_name} ({recommendedSlot.trainer_name.split(' ')[0]})
+                            </span>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-primary glass-btn-sm"
+                          onClick={() => handleAssignStudent(Number(stu.id), recommendedSlot.draftKey)}
+                          style={{ height: '24px', padding: '0 8px', fontSize: '10.5px', flexShrink: 0 }}
+                        >
+                          Assign
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })

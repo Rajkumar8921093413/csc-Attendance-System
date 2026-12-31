@@ -14,13 +14,15 @@ class CourseController extends Controller
      */
     public function list(Request $request)
     {
-        $query = Course::select('id', 'course_name', 'course_name as name', 'status')
-            ->whereRaw("LOWER(COALESCE(status, 'active')) = 'active'")
+        $query = Course::select('id', 'course_name', 'course_name as name', 'level', 'status')
+            ->when(!$request->boolean('include_inactive'), function ($q) {
+                $q->whereRaw("LOWER(COALESCE(status, 'active')) = 'active'");
+            })
             ->with(['packages:id,package_name']);
-        if ($request->has('search')) {
+        if ($request->filled('search')) {
             $query->where('course_name', 'like', '%' . $request->input('search') . '%');
         }
-        $courses = $query->orderBy('course_name', 'asc')->limit(2000)->get();
+        $courses = $query->orderBy('course_name', 'asc')->limit(5000)->get();
         return response()->json($courses);
     }
 

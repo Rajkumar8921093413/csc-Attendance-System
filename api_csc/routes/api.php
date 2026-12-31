@@ -112,6 +112,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::put('/{id}', [StaffController::class, 'update'])->middleware('check.permission:staff,edit');
         Route::put('/{id}/credentials', [StaffController::class, 'updateStaffCredentials'])->middleware('check.permission:staff,edit');
         Route::get('/{id}', [StaffController::class, 'show'])->middleware('check.permission:staff,view');
+        Route::delete('/{id}', [StaffController::class, 'destroy'])->middleware('check.permission:staff,delete');
     });
 
     // Staff Attendance
