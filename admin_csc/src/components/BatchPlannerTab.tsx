@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Plus,
   CheckCircle2,
@@ -14,6 +15,7 @@ import {
   Layers,
   Search,
   BarChart3,
+  User,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
@@ -77,6 +79,19 @@ const TIME_PRESETS = [
   { label: '14:00–15:00', start: '14:00', end: '15:00' },
   { label: '15:00–16:00', start: '15:00', end: '16:00' },
   { label: '16:00–17:00', start: '16:00', end: '17:00' },
+];
+
+const STANDARD_PREDICT_SLOTS = [
+  { start: '09:00', end: '10:00' },
+  { start: '10:00', end: '11:00' },
+  { start: '11:00', end: '12:00' },
+  { start: '12:00', end: '13:00' },
+  { start: '13:00', end: '14:00' },
+  { start: '14:00', end: '15:00' },
+  { start: '15:00', end: '16:00' },
+  { start: '16:00', end: '17:00' },
+  { start: '17:00', end: '18:00' },
+  { start: '18:00', end: '19:00' },
 ];
 
 function normTime(raw?: string | null): string {
@@ -161,6 +176,10 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
   const [hoverDropKey, setHoverDropKey] = useState<string | null>(null);
   const [conflictFlash, setConflictFlash] = useState<{ key: string; message: string } | null>(null);
 
+  // Smart Batch Predictor modal
+  const [showPredictModal, setShowPredictModal] = useState(false);
+  const [predictTab, setPredictTab] = useState<'existing' | 'new'>('existing');
+
   // Quick touch/mobile assign fallback modal/popover
   const [assignStudentTarget, setAssignStudentTarget] = useState<PlannerStudent | null>(null);
 
@@ -181,6 +200,7 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
   });
 
   useEscapeKey(showSlotModal, () => setShowSlotModal(false));
+  useEscapeKey(showPredictModal, () => setShowPredictModal(false));
   useEscapeKey(Boolean(assignStudentTarget), () => setAssignStudentTarget(null));
 
   const checkPermission = (action: 'view' | 'add' | 'edit') => {
@@ -535,6 +555,364 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
     });
 
     return candidates[0];
+  };
+
+  // Smart Batch Predictor computations (Tab 1: existing open batches, Tab 2: suggested new batches)
+  const smartPredictions = useMemo(() => {
+    const todayIso = new Date().toISOString().split('T')[0];
+    const defaultEndIso = addDaysIso(todayIso, 30);
+
+    const activeCards = plannerBatches.filter((b) => {
+      const st = b.status.toLowerCase();
+      return st !== 'completed' && st !== 'cancelled';
+    });
+
+    // Track simulated batch occupancy & student busy slots so Assign All Safe Matches has zero conflicts
+    const simCounts = new Map<string, number>();
+    const simMemberSet = new Map<string, Set<number>>();
+    const simStudentIntervals = new Map<number, Array<{ start_date: string; end_date: string; start_time: string; end_time: string }>>();
+
+    activeCards.forEach((b) => {
+      simCounts.set(b.draftKey, b.students.length);
+      const ids = new Set(b.students.map((s) => Number(s.id)));
+      simMemberSet.set(b.draftKey, ids);
+      ids.forEach((sid) => {
+        const list = simStudentIntervals.get(sid) || [];
+        list.push({
+          start_date: b.start_date,
+          end_date: b.end_date,
+          start_time: b.start_time,
+          end_time: b.end_time,
+        });
+        simStudentIntervals.set(sid, list);
+      });
+    });
+
+    const existingMatches: Array<{
+      key: string;
+      student: PlannerStudent;
+      courseId: number;
+      courseName: string;
+      batch: PlannerSlotCard;
+      occupiedBefore: number;
+      maxStudents: number;
+      seatsLeftBefore: number;
+    }> = [];
+
+    const waitingByCourse = new Map<number, { courseName: string; students: PlannerStudent[] }>();
+
+    pendingStudents.forEach((stu) => {
+      const badges = getStudentCourseBadges(stu);
+      const pendingCourses = badges.filter((c) => c.status === 'pending');
+      if (pendingCourses.length === 0) return;
+
+      pendingCourses.forEach((pc) => {
+        const sid = Number(stu.id);
+        const currentIntervals = simStudentIntervals.get(sid) || [];
+
+        const openCandidates = activeCards
+          .filter((b) => {
+            if (Number(b.course_id) !== pc.id) return false;
+            const occ = simCounts.get(b.draftKey) ?? b.students.length;
+            if (occ >= b.max_students) return false;
+            if (simMemberSet.get(b.draftKey)?.has(sid)) return false;
+
+            const hasOverlap = currentIntervals.some(
+              (iv) =>
+                rangesOverlap(b.start_date, b.end_date, iv.start_date, iv.end_date) &&
+                timesOverlap(b.start_time, b.end_time, iv.start_time, iv.end_time)
+            );
+            return !hasOverlap;
+          })
+          .sort((a, b) => {
+            const loadA = trainerLoadMap.get(Number(a.trainer_id)) ?? 0;
+            const loadB = trainerLoadMap.get(Number(b.trainer_id)) ?? 0;
+            if (loadA !== loadB) return loadA - loadB;
+            return a.start_time.localeCompare(b.start_time);
+          });
+
+        if (openCandidates.length > 0) {
+          const best = openCandidates[0];
+          const occ = simCounts.get(best.draftKey) ?? best.students.length;
+          existingMatches.push({
+            key: `${sid}:${pc.id}:${best.draftKey}`,
+            student: stu,
+            courseId: pc.id,
+            courseName: pc.course_name,
+            batch: best,
+            occupiedBefore: occ,
+            maxStudents: best.max_students,
+            seatsLeftBefore: Math.max(0, best.max_students - occ),
+          });
+          simCounts.set(best.draftKey, occ + 1);
+          simMemberSet.get(best.draftKey)?.add(sid);
+          simStudentIntervals.set(sid, [
+            ...currentIntervals,
+            {
+              start_date: best.start_date,
+              end_date: best.end_date,
+              start_time: best.start_time,
+              end_time: best.end_time,
+            },
+          ]);
+        } else {
+          const bucket = waitingByCourse.get(pc.id) || { courseName: pc.course_name, students: [] };
+          if (!bucket.students.some((s) => Number(s.id) === sid)) {
+            bucket.students.push(stu);
+          }
+          waitingByCourse.set(pc.id, bucket);
+        }
+      });
+    });
+
+    // Tab 2: Suggest new clash-free batches for remaining waiting courses
+    const newBatchSuggestions: Array<{
+      key: string;
+      courseId: number;
+      courseName: string;
+      trainer: PlannerStaff;
+      startTime: string;
+      endTime: string;
+      matchedStudents: PlannerStudent[];
+      totalWaitingForCourse: number;
+    }> = [];
+
+    const reservedTrainerSlots = new Map<number, Array<{ start_time: string; end_time: string }>>();
+    activeCards.forEach((b) => {
+      const list = reservedTrainerSlots.get(Number(b.trainer_id)) || [];
+      list.push({ start_time: b.start_time, end_time: b.end_time });
+      reservedTrainerSlots.set(Number(b.trainer_id), list);
+    });
+
+    waitingByCourse.forEach((bucket, courseId) => {
+      if (bucket.students.length === 0) return;
+
+      const eligibleTrainers = staffList.filter((stf) =>
+        (stf.courses || []).some((c) => Number(c.id) === courseId)
+      );
+      if (eligibleTrainers.length === 0) return;
+
+      let bestProposal: {
+        trainer: PlannerStaff;
+        startTime: string;
+        endTime: string;
+        matched: PlannerStudent[];
+        score: number;
+      } | null = null;
+
+      eligibleTrainers.forEach((trainer) => {
+        const tid = Number(trainer.id);
+        const trainerIntervals = [
+          ...activeCards
+            .filter((b) => Number(b.trainer_id) === tid)
+            .map((b) => ({
+              start_date: b.start_date,
+              end_date: b.end_date,
+              start_time: b.start_time,
+              end_time: b.end_time,
+            })),
+          ...(reservedTrainerSlots.get(tid) || []).map((iv) => ({
+            start_date: todayIso,
+            end_date: defaultEndIso,
+            start_time: iv.start_time,
+            end_time: iv.end_time,
+          })),
+        ];
+
+        const shiftStart = trainer.shift_time_from ? normTime(trainer.shift_time_from) : null;
+        const shiftEnd = trainer.shift_time_to ? normTime(trainer.shift_time_to) : null;
+
+        STANDARD_PREDICT_SLOTS.forEach((slot) => {
+          const trainerClash = trainerIntervals.some(
+            (iv) =>
+              rangesOverlap(todayIso, defaultEndIso, iv.start_date, iv.end_date) &&
+              timesOverlap(slot.start, slot.end, iv.start_time, iv.end_time)
+          );
+          if (trainerClash) return;
+
+          const freeStudents = bucket.students.filter((stu) => {
+            const ivs = simStudentIntervals.get(Number(stu.id)) || [];
+            return !ivs.some(
+              (iv) =>
+                rangesOverlap(todayIso, defaultEndIso, iv.start_date, iv.end_date) &&
+                timesOverlap(slot.start, slot.end, iv.start_time, iv.end_time)
+            );
+          });
+          if (freeStudents.length === 0) return;
+
+          const matched = freeStudents.slice(0, 12);
+          const inShift =
+            shiftStart && shiftEnd ? slot.start >= shiftStart && slot.end <= shiftEnd : true;
+          const load = trainerLoadMap.get(tid) ?? 0;
+          const score = matched.length * 1000 + (inShift ? 200 : 0) - load * 10;
+
+          if (
+            !bestProposal ||
+            score > bestProposal.score ||
+            (score === bestProposal.score && slot.start < bestProposal.startTime)
+          ) {
+            bestProposal = {
+              trainer,
+              startTime: slot.start,
+              endTime: slot.end,
+              matched,
+              score,
+            };
+          }
+        });
+      });
+
+      if (bestProposal) {
+        const chosen = bestProposal as {
+          trainer: PlannerStaff;
+          startTime: string;
+          endTime: string;
+          matched: PlannerStudent[];
+          score: number;
+        };
+        const tid = Number(chosen.trainer.id);
+        reservedTrainerSlots.set(tid, [
+          ...(reservedTrainerSlots.get(tid) || []),
+          { start_time: chosen.startTime, end_time: chosen.endTime },
+        ]);
+        chosen.matched.forEach((stu) => {
+          const sid = Number(stu.id);
+          simStudentIntervals.set(sid, [
+            ...(simStudentIntervals.get(sid) || []),
+            {
+              start_date: todayIso,
+              end_date: defaultEndIso,
+              start_time: chosen.startTime,
+              end_time: chosen.endTime,
+            },
+          ]);
+        });
+        newBatchSuggestions.push({
+          key: `suggest-${courseId}-${tid}-${chosen.startTime}`,
+          courseId,
+          courseName: bucket.courseName,
+          trainer: chosen.trainer,
+          startTime: chosen.startTime,
+          endTime: chosen.endTime,
+          matchedStudents: chosen.matched,
+          totalWaitingForCourse: bucket.students.length,
+        });
+      }
+    });
+
+    newBatchSuggestions.sort((a, b) => b.matchedStudents.length - a.matchedStudents.length);
+
+    return {
+      existingMatches,
+      newBatchSuggestions,
+    };
+  }, [plannerBatches, pendingStudents, staffList, trainerLoadMap]);
+
+  const handleAssignAllSafeMatches = () => {
+    if (!canAdd && !canEdit) {
+      triggerToast('You do not have permission to edit batches.', 'warning');
+      return;
+    }
+    const matches = smartPredictions.existingMatches;
+    if (matches.length === 0) return;
+
+    let applied = 0;
+    setPlannerBatches((prev) => {
+      const next = prev.map((b) => ({ ...b, students: [...b.students] }));
+
+      matches.forEach((m) => {
+        const target = next.find((b) => b.draftKey === m.batch.draftKey);
+        if (!target) return;
+        const sid = Number(m.student.id);
+        if (target.students.some((s) => Number(s.id) === sid)) return;
+        if (target.students.length >= target.max_students) return;
+
+        const hasOverlap = next.some((other) => {
+          const st = other.status.toLowerCase();
+          if (st === 'completed' || st === 'cancelled') return false;
+          if (!other.students.some((s) => Number(s.id) === sid)) return false;
+          return (
+            rangesOverlap(target.start_date, target.end_date, other.start_date, other.end_date) &&
+            timesOverlap(target.start_time, target.end_time, other.start_time, other.end_time)
+          );
+        });
+        if (hasOverlap) return;
+
+        target.students.push({
+          id: sid,
+          first_name: m.student.first_name,
+          last_name: m.student.last_name,
+          student_code: m.student.student_code,
+          enrollment_no: m.student.enrollment_no,
+          common_ent_no: m.student.common_ent_no,
+          mobile: m.student.mobile,
+          package_id: m.student.package_id,
+          status: m.student.status,
+          course_progress_status: 'in_progress',
+        });
+        target.isDirty = true;
+        applied += 1;
+      });
+
+      return next;
+    });
+
+    if (applied > 0) {
+      triggerToast(
+        `Assigned ${applied} student(s) into matching open batches. Review and click Save & Publish ✓.`,
+        'success'
+      );
+    }
+  };
+
+  const handleCreatePredictedDraftBatch = (suggestion: {
+    courseId: number;
+    courseName: string;
+    trainer: PlannerStaff;
+    startTime: string;
+    endTime: string;
+    matchedStudents: PlannerStudent[];
+  }) => {
+    if (!canAdd) {
+      triggerToast('You do not have permission to create batches.', 'warning');
+      return;
+    }
+
+    const todayIso = new Date().toISOString().split('T')[0];
+    const draftCard: PlannerSlotCard = {
+      draftKey: `draft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      batch_name: `${suggestion.courseName} (${fmtTime12(suggestion.startTime)})`,
+      course_id: suggestion.courseId,
+      course_name: suggestion.courseName,
+      trainer_id: Number(suggestion.trainer.id),
+      trainer_name: suggestion.trainer.name,
+      room_name: 'Lab 1',
+      start_date: todayIso,
+      end_date: addDaysIso(todayIso, 30),
+      start_time: suggestion.startTime,
+      end_time: suggestion.endTime,
+      max_students: Math.max(12, suggestion.matchedStudents.length),
+      status: 'Active',
+      students: suggestion.matchedStudents.map((stu) => ({
+        id: Number(stu.id),
+        first_name: stu.first_name,
+        last_name: stu.last_name,
+        student_code: stu.student_code,
+        enrollment_no: stu.enrollment_no,
+        common_ent_no: stu.common_ent_no,
+        mobile: stu.mobile,
+        package_id: stu.package_id,
+        status: stu.status,
+        course_progress_status: 'in_progress',
+      })),
+      isDirty: true,
+    };
+
+    setPlannerBatches((prev) => [draftCard, ...prev]);
+    triggerToast(
+      `Created draft batch "${draftCard.batch_name}" with ${draftCard.students.length} student(s). Click Save & Publish ✓ when ready.`,
+      'success'
+    );
   };
 
   // Trainer columns sorted: eligible for selectedCourseFilter first, then trainers with visible batches
@@ -1093,6 +1471,31 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
             <span>Workload Graph</span>
           </button>
 
+          {(canAdd || canEdit) && (
+            <button
+              type="button"
+              className="glass-btn"
+              onClick={() => {
+                setPredictTab(smartPredictions.existingMatches.length > 0 ? 'existing' : 'new');
+                setShowPredictModal(true);
+              }}
+              style={{
+                borderColor: 'var(--primary)',
+                color: 'var(--primary)',
+                fontWeight: 700,
+              }}
+              title="Auto-match unassigned students to open slots or recommend clash-free new batches"
+            >
+              <Sparkles size={15} />
+              <span>
+                Smart Predict
+                {smartPredictions.existingMatches.length + smartPredictions.newBatchSuggestions.length > 0
+                  ? ` (${smartPredictions.existingMatches.length + smartPredictions.newBatchSuggestions.length})`
+                  : ''}
+              </span>
+            </button>
+          )}
+
           {canAdd && (
             <button type="button" className="glass-btn" onClick={() => openNewSlotModal()}>
               <Plus size={15} />
@@ -1639,39 +2042,98 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
                       })}
                     </div>
 
-                    {/* Full Currently Enrolled Batch Details */}
+                    {/* Full Currently Enrolled Batch Details (2-Line Compact Card, Zero Clipping) */}
                     {enrolledBatches.length > 0 && (
                       <div
                         style={{
-                          padding: '6px 8px',
-                          borderRadius: '7px',
+                          padding: '7px 8px',
+                          borderRadius: '8px',
                           background: 'var(--bg-card)',
                           border: '1px solid var(--border-glass)',
                           display: 'flex',
                           flexDirection: 'column',
-                          gap: '3px',
+                          gap: '6px',
                         }}
                       >
-                        <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                          Currently Enrolled
+                        <div style={{ fontSize: '9.5px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.4px', color: 'var(--text-muted)' }}>
+                          Currently Enrolled ({enrolledBatches.length})
                         </div>
-                        {enrolledBatches.map((eb) => (
-                          <div
-                            key={eb.draftKey}
-                            style={{
-                              fontSize: '10.5px',
-                              fontWeight: 600,
-                              color: 'var(--text-secondary)',
-                              whiteSpace: 'nowrap',
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                            }}
-                            title={`${eb.batch_name} • ${eb.course_name} • ${fmtTime12(eb.start_time)}–${fmtTime12(eb.end_time)}`}
-                          >
-                            <strong style={{ color: 'var(--primary)' }}>{eb.batch_name}</strong> &bull; {eb.course_name} &bull;{' '}
-                            {fmtTime12(eb.start_time)}–{fmtTime12(eb.end_time)}
-                          </div>
-                        ))}
+                        {enrolledBatches.map((eb) => {
+                          const rawMatch = (stu.batches || []).find((sb) => Number(sb.id) === Number(eb.id));
+                          const trainerName =
+                            eb.trainer_name ||
+                            staffList.find((st) => Number(st.id) === Number(eb.trainer_id))?.name ||
+                            rawMatch?.trainer?.name ||
+                            'Unassigned';
+                          return (
+                            <div
+                              key={eb.draftKey}
+                              style={{
+                                padding: '6px 8px',
+                                borderRadius: '6px',
+                                background: 'var(--bg-main)',
+                                border: '1px solid var(--border-glass)',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: '4px',
+                              }}
+                            >
+                              {/* Line 1: Bold Batch Code/Name + Subtle Course Tag */}
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                                <span style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--primary)', lineHeight: 1.25 }}>
+                                  {eb.batch_name}
+                                </span>
+                                <span
+                                  style={{
+                                    fontSize: '10px',
+                                    fontWeight: 700,
+                                    color: 'var(--text-secondary)',
+                                    background: 'var(--bg-card)',
+                                    border: '1px solid var(--border-glass)',
+                                    padding: '1px 6px',
+                                    borderRadius: '9999px',
+                                  }}
+                                >
+                                  {eb.course_name}
+                                </span>
+                              </div>
+
+                              {/* Line 2: Trainer/Staff Name + Full Unclipped Time Badge */}
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px', flexWrap: 'wrap' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '4px',
+                                    fontSize: '10.5px',
+                                    fontWeight: 600,
+                                    color: 'var(--text-secondary)',
+                                  }}
+                                >
+                                  <User size={11} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
+                                  <span>{trainerName}</span>
+                                </span>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '3px',
+                                    padding: '1px 6px',
+                                    borderRadius: '5px',
+                                    fontSize: '10px',
+                                    fontWeight: 700,
+                                    background: 'var(--primary-muted)',
+                                    color: 'var(--primary)',
+                                    whiteSpace: 'nowrap',
+                                  }}
+                                >
+                                  <Clock size={10} />
+                                  <span>{fmtTime12(eb.start_time)} – {fmtTime12(eb.end_time)}</span>
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -2193,6 +2655,360 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
           </div>
         </div>
       )}
+
+      {/* Smart Batch Predictor Portal Modal */}
+      {showPredictModal &&
+        createPortal(
+          <div
+            onClick={() => setShowPredictModal(false)}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1200,
+              background: 'rgba(15, 23, 42, 0.62)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+            }}
+          >
+            <div
+              className="modern-modal-shell"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Smart Batch Predictor"
+              style={{
+                width: 'min(820px, 100%)',
+                maxHeight: '88vh',
+                display: 'flex',
+                flexDirection: 'column',
+              }}
+            >
+              {/* Modal Header */}
+              <div className="modern-modal-header">
+                <div className="modern-modal-title-group">
+                  <div className="modern-modal-icon" style={{ background: 'var(--primary-muted)', color: 'var(--primary)' }}>
+                    <Sparkles size={19} />
+                  </div>
+                  <div>
+                    <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Smart Batch Predictor
+                    </h3>
+                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
+                      Stage clash-free assignments into drafts — review on the board and click Save &amp; Publish ✓.
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => setShowPredictModal(false)}
+                  aria-label="Close Smart Batch Predictor"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              {/* Tabs Bar */}
+              <div
+                style={{
+                  padding: '10px 20px',
+                  borderBottom: '1px solid var(--border-glass)',
+                  background: 'var(--bg-card)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  flexShrink: 0,
+                }}
+              >
+                <div style={{ display: 'inline-flex', gap: '8px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className={`quick-pill${predictTab === 'existing' ? ' active' : ''}`}
+                    onClick={() => setPredictTab('existing')}
+                    style={{ padding: '6px 13px', fontSize: '12.5px', fontWeight: 700 }}
+                  >
+                    Assign to Existing Batches ({smartPredictions.existingMatches.length})
+                  </button>
+                  <button
+                    type="button"
+                    className={`quick-pill${predictTab === 'new' ? ' active' : ''}`}
+                    onClick={() => setPredictTab('new')}
+                    style={{ padding: '6px 13px', fontSize: '12.5px', fontWeight: 700 }}
+                  >
+                    Recommend New Batches ({smartPredictions.newBatchSuggestions.length})
+                  </button>
+                </div>
+
+                {predictTab === 'existing' && smartPredictions.existingMatches.length > 0 && (canAdd || canEdit) && (
+                  <button
+                    type="button"
+                    className="btn-primary glass-btn-sm"
+                    onClick={handleAssignAllSafeMatches}
+                  >
+                    <CheckCircle2 size={14} />
+                    <span>Assign All Safe Matches ({smartPredictions.existingMatches.length})</span>
+                  </button>
+                )}
+              </div>
+
+              {/* Modal Body */}
+              <div
+                className="modern-modal-body"
+                style={{
+                  flex: 1,
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '10px',
+                  padding: '16px 20px',
+                }}
+              >
+                {predictTab === 'existing' ? (
+                  smartPredictions.existingMatches.length === 0 ? (
+                    <EmptyState
+                      icon="checkmark"
+                      title="No Open Existing-Batch Matches"
+                      description="All pending student courses either already have batches, conflict on time slots, or need a new batch recommendation."
+                      actionLabel={
+                        smartPredictions.newBatchSuggestions.length > 0
+                          ? `View ${smartPredictions.newBatchSuggestions.length} New Batch Suggestion(s)`
+                          : undefined
+                      }
+                      onAction={
+                        smartPredictions.newBatchSuggestions.length > 0
+                          ? () => setPredictTab('new')
+                          : undefined
+                      }
+                    />
+                  ) : (
+                    smartPredictions.existingMatches.map((m) => (
+                      <div
+                        key={m.key}
+                        className="glass-panel"
+                        style={{
+                          padding: '12px 14px',
+                          background: 'var(--bg-main)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '12px',
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <strong style={{ fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                              {studentFullName(m.student)}
+                            </strong>
+                            <span style={{ fontSize: '11.5px', fontFamily: 'monospace', color: 'var(--text-muted)' }}>
+                              {m.student.enrollment_no || m.student.student_code || 'No ID'}
+                            </span>
+                            <span
+                              style={{
+                                padding: '2px 7px',
+                                borderRadius: '9999px',
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                background: 'var(--warning-badge-bg)',
+                                color: 'var(--warning)',
+                                border: '1px solid var(--warning-badge-border)',
+                              }}
+                            >
+                              Needs: {m.courseName}
+                            </span>
+                          </div>
+
+                          <div
+                            style={{
+                              marginTop: '6px',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '10px',
+                              flexWrap: 'wrap',
+                              fontSize: '12px',
+                              color: 'var(--text-secondary)',
+                            }}
+                          >
+                            <span>
+                              Match: <strong style={{ color: 'var(--primary)' }}>{m.batch.batch_name}</strong>
+                            </span>
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                              <User size={11} /> {m.batch.trainer_name}
+                            </span>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '1px 6px',
+                                borderRadius: '5px',
+                                background: 'var(--primary-muted)',
+                                color: 'var(--primary)',
+                                fontWeight: 700,
+                                fontSize: '11px',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <Clock size={10} /> {fmtTime12(m.batch.start_time)} – {fmtTime12(m.batch.end_time)}
+                            </span>
+                            <span
+                              style={{
+                                padding: '1px 7px',
+                                borderRadius: '9999px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                background: 'var(--success-badge-bg)',
+                                color: 'var(--success)',
+                                border: '1px solid var(--success-badge-border)',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              {m.seatsLeftBefore} seats free ({m.occupiedBefore}/{m.maxStudents})
+                            </span>
+                          </div>
+                        </div>
+
+                        {(canAdd || canEdit) && (
+                          <button
+                            type="button"
+                            className="btn-primary glass-btn-sm"
+                            onClick={() => {
+                              handleAssignStudent(Number(m.student.id), m.batch.draftKey);
+                              triggerToast(
+                                `Added ${studentFullName(m.student)} to "${m.batch.batch_name}" draft.`,
+                                'success'
+                              );
+                            }}
+                          >
+                            <UserPlus size={13} />
+                            <span>Assign</span>
+                          </button>
+                        )}
+                      </div>
+                    ))
+                  )
+                ) : smartPredictions.newBatchSuggestions.length === 0 ? (
+                  <EmptyState
+                    icon="calendar"
+                    title="No New Batch Suggestions Needed"
+                    description="Either all waiting students already fit open batches or no clash-free eligible trainer slots exist."
+                  />
+                ) : (
+                  smartPredictions.newBatchSuggestions.map((sug) => (
+                    <div
+                      key={sug.key}
+                      className="glass-panel"
+                      style={{
+                        padding: '14px 16px',
+                        background: 'var(--bg-main)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '10px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
+                        <div style={{ minWidth: 0, flex: '1 1 280px' }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                            <span className="pos-code-pill" style={{ fontSize: '12px', fontWeight: 800 }}>
+                              {sug.courseName}
+                            </span>
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '4px',
+                                padding: '2px 8px',
+                                borderRadius: '6px',
+                                fontSize: '11.5px',
+                                fontWeight: 800,
+                                background: 'var(--primary-muted)',
+                                color: 'var(--primary)',
+                                whiteSpace: 'nowrap',
+                              }}
+                            >
+                              <Clock size={12} /> {fmtTime12(sug.startTime)} – {fmtTime12(sug.endTime)}
+                            </span>
+                            <span
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: '9999px',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                background: 'var(--success-badge-bg)',
+                                color: 'var(--success)',
+                                border: '1px solid var(--success-badge-border)',
+                              }}
+                            >
+                              {sug.matchedStudents.length} Waiting Student{sug.matchedStudents.length === 1 ? '' : 's'} Free
+                            </span>
+                          </div>
+
+                          <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '6px', display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                            <User size={12} style={{ color: 'var(--primary)' }} />
+                            <span>
+                              Suggested Trainer: <strong style={{ color: 'var(--text-primary)' }}>{sug.trainer.name}</strong>
+                            </span>
+                            {sug.trainer.designation && (
+                              <span style={{ color: 'var(--text-muted)' }}>({sug.trainer.designation})</span>
+                            )}
+                          </div>
+                        </div>
+
+                        {canAdd && (
+                          <button
+                            type="button"
+                            className="btn-primary glass-btn-sm"
+                            onClick={() => handleCreatePredictedDraftBatch(sug)}
+                          >
+                            <Plus size={14} />
+                            <span>Create Draft Batch</span>
+                          </button>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                        {sug.matchedStudents.map((stu) => (
+                          <span
+                            key={stu.id}
+                            style={{
+                              padding: '3px 8px',
+                              borderRadius: '9999px',
+                              fontSize: '11px',
+                              fontWeight: 600,
+                              background: 'var(--bg-card)',
+                              border: '1px solid var(--border-glass)',
+                              color: 'var(--text-primary)',
+                            }}
+                          >
+                            {studentFullName(stu)} ({stu.enrollment_no || stu.student_code || 'No ID'})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="modern-modal-footer">
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)', marginRight: 'auto' }}>
+                  {dirtyBatches.length > 0
+                    ? `${dirtyBatches.length} unsaved draft(s) ready — click Save & Publish ✓ on the board.`
+                    : 'Drafts remain unsaved until you click Save & Publish ✓.'}
+                </span>
+                <button type="button" className="btn-secondary" onClick={() => setShowPredictModal(false)}>
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
 };

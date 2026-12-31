@@ -150,11 +150,28 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Offers
-    Route::apiResource('offers', OfferController::class)->middleware('check.permission:offers,view');
+    Route::prefix('offers')->group(function () {
+        Route::get('/', [OfferController::class, 'index'])->middleware('check.permission:offers,view');
+        Route::post('/', [OfferController::class, 'store'])->middleware('check.permission:offers,add');
+        Route::put('/{offer}', [OfferController::class, 'update'])->middleware('check.permission:offers,edit');
+        Route::patch('/{offer}', [OfferController::class, 'update'])->middleware('check.permission:offers,edit');
+        Route::delete('/{offer}', [OfferController::class, 'destroy'])->middleware('check.permission:offers,delete');
+    });
 
     // Fees & Payments
-    Route::apiResource('fees', \App\Http\Controllers\FeeController::class)->only(['index', 'show', 'update'])->middleware('check.permission:fees,view');
-    Route::apiResource('payments', \App\Http\Controllers\PaymentController::class)->only(['index', 'store', 'update', 'destroy'])->middleware('check.permission:fees,add');
+    Route::prefix('fees')->group(function () {
+        Route::get('/', [\App\Http\Controllers\FeeController::class, 'index'])->middleware('check.permission:fees,view');
+        Route::get('/{fee}', [\App\Http\Controllers\FeeController::class, 'show'])->middleware('check.permission:fees,view');
+        Route::put('/{fee}', [\App\Http\Controllers\FeeController::class, 'update'])->middleware('check.permission:fees,edit');
+        Route::patch('/{fee}', [\App\Http\Controllers\FeeController::class, 'update'])->middleware('check.permission:fees,edit');
+    });
+    Route::prefix('payments')->group(function () {
+        Route::get('/', [\App\Http\Controllers\PaymentController::class, 'index'])->middleware('check.permission:fees,view');
+        Route::post('/', [\App\Http\Controllers\PaymentController::class, 'store'])->middleware('check.permission:fees,add');
+        Route::put('/{payment}', [\App\Http\Controllers\PaymentController::class, 'update'])->middleware('check.permission:fees,edit');
+        Route::patch('/{payment}', [\App\Http\Controllers\PaymentController::class, 'update'])->middleware('check.permission:fees,edit');
+        Route::delete('/{payment}', [\App\Http\Controllers\PaymentController::class, 'destroy'])->middleware('check.permission:fees,delete');
+    });
 
     // Expenses
     Route::prefix('expenses')->group(function() {
@@ -182,7 +199,14 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/whatsapp/defaults', [\App\Http\Controllers\WhatsAppController::class, 'getDefaults']);
 
     // Roles Management
-    Route::apiResource('roles', RoleController::class)->middleware('check.permission:settings,view');
+    Route::prefix('roles')->group(function () {
+        Route::get('/', [RoleController::class, 'index'])->middleware('check.permission:roles,view');
+        Route::get('/{role}', [RoleController::class, 'show'])->middleware('check.permission:roles,view');
+        Route::post('/', [RoleController::class, 'store'])->middleware('check.permission:roles,add');
+        Route::put('/{role}', [RoleController::class, 'update'])->middleware('check.permission:roles,edit');
+        Route::patch('/{role}', [RoleController::class, 'update'])->middleware('check.permission:roles,edit');
+        Route::delete('/{role}', [RoleController::class, 'destroy'])->middleware('check.permission:roles,delete');
+    });
 
     // Chat
     Route::post('/chat', [\App\Http\Controllers\GeminiController::class, 'chat']);

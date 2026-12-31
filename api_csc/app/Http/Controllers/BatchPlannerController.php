@@ -92,6 +92,7 @@ class BatchPlannerController extends Controller
                 'package.courses:id,course_name',
                 'batches' => function ($q) {
                     $q->select('batches.id', 'batch_name', 'course_id', 'trainer_id', 'start_date', 'end_date', 'start_time', 'end_time', 'status')
+                        ->with(['trainer:id,name', 'course:id,course_name'])
                         ->whereIn('status', ['Active', 'Upcoming', 'active', 'upcoming']);
                 },
                 'courseProgress',

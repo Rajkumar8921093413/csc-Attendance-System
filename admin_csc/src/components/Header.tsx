@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Sun, Moon, Check, Menu } from 'lucide-react';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
+import AiMascotAvatar from './AiMascotAvatar';
 import type { User, BirthdayItem } from '../types';
 import type { PosItem } from '../services/posService';
 import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../constants/themes';
@@ -274,7 +275,7 @@ const Header: React.FC<HeaderProps> = ({
             }}
             style={{ cursor: 'pointer' }}
           >
-            <App3DIcon name="ai" size={18} className={geminiAiActive ? 'pulse-indicator' : ''} />
+            <AiMascotAvatar size={20} variant="head" animated={false} isOffline={!geminiAiActive} />
             <span>Gemini: {geminiAiActive ? 'Online' : 'Offline'}</span>
             <span className={`status-dot ${geminiAiActive ? 'active' : ''}`}></span>
           </div>

@@ -2460,6 +2460,16 @@ select.filter-input option {
     position: static;
     max-height: none;
   }
+  .rbac-split-layout {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+.rbac-split-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 315px) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
 }
 
 /* ==========================================================================

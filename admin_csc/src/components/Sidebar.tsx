@@ -491,7 +491,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* 3. Academics & Schedules */}
-        {(hasPermission('courses') || hasPermission('packages') || hasPermission('offers') || hasPermission('batches') || hasPermission('timetable')) && (
+        {(hasPermission('courses') || hasPermission('packages') || hasPermission('offers') || hasPermission('batches')) && (
           <div className="menu-group-label">Academics &amp; Schedules</div>
         )}
 
@@ -584,10 +584,10 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         )}
 
-        {(hasPermission('batches') || hasPermission('timetable')) && (
+        {hasPermission('batches') && (
           <>
             <div
-              className={`menu-item ${activeTab === 'batch_planner' || activeTab === 'batches' || activeTab === 'batch_add' || activeTab === 'batch_edit' || activeTab === 'batch_view' || activeTab === 'timetable' ? 'active' : ''}`}
+              className={`menu-item ${activeTab === 'batch_planner' || activeTab === 'batches' || activeTab === 'batch_add' || activeTab === 'batch_edit' || activeTab === 'batch_view' ? 'active' : ''}`}
               onClick={() => handleSelectTab('batch_planner')}
               onMouseEnter={(e) => showFloatingTooltip(e, 'Batch Planner')}
               onFocus={(e) => showFloatingTooltip(e, 'Batch Planner')}
@@ -734,7 +734,7 @@ const Sidebar: React.FC<SidebarProps> = ({
         )}
 
         {/* 5. System Control */}
-        {(hasPermission('notifications') || hasPermission('settings') || hasPermission('profile')) && (
+        {(hasPermission('notifications') || hasPermission('roles') || hasPermission('settings') || hasPermission('profile')) && (
           <div className="menu-group-label">System Control</div>
         )}
 
@@ -757,6 +757,29 @@ const Sidebar: React.FC<SidebarProps> = ({
             <div className="menu-item-left">
               <App3DIcon name="megaphone" size={22} className="menu-item-icon" />
               <span>Broadcast Alerts</span>
+            </div>
+          </div>
+        )}
+
+        {(hasPermission('roles') || hasPermission('settings')) && (
+          <div
+            className={`menu-item ${activeTab === 'roles' ? 'active' : ''}`}
+            onClick={() => handleSelectTab('roles')}
+            onMouseEnter={(e) => showFloatingTooltip(e, 'Roles & Access')}
+            onFocus={(e) => showFloatingTooltip(e, 'Roles & Access')}
+            onMouseLeave={hideFloatingTooltip}
+            onBlur={hideFloatingTooltip}
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleSelectTab('roles');
+              }
+            }}
+          >
+            <div className="menu-item-left">
+              <App3DIcon name="shield" size={22} className="menu-item-icon" />
+              <span>Roles &amp; Access</span>
             </div>
           </div>
         )}

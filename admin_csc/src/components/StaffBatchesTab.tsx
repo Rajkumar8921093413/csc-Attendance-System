@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Clock,
@@ -48,17 +49,17 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
   const [selectedStaffId, setSelectedStaffId] = useState<string>('all');
   const [staffSearch, setStaffSearch] = useState('');
 
-  // Slide-Over Detail Checklist Drawer state
+  // Centered Checklist Modal state
   const [drawerBatchId, setDrawerBatchId] = useState<number | null>(null);
   const [drawerSearch, setDrawerSearch] = useState('');
   const [drawerFilter, setDrawerFilter] = useState<'all' | 'pending' | 'completed'>('all');
 
-  const [togglingKey, setTogglingKey] = useState<string | null>(null);
+  const [togglingKeys, setTogglingKeys] = useState<Set<string>>(() => new Set());
   const [sendingWaBatchId, setSendingWaBatchId] = useState<number | null>(null);
   const [markAllTarget, setMarkAllTarget] = useState<PlannerBatch | null>(null);
   const [markingAll, setMarkingAll] = useState(false);
 
-  useEscapeKey(drawerBatchId !== null && !markAllTarget, () => setDrawerBatchId(null));
+  useEscapeKey(drawerBatchId !== null && !markAllTarget && !markingAll, () => setDrawerBatchId(null));
 
   const checkPermission = (action: 'view' | 'edit') => {
     if (currentUser?.role === 'Super Admin') return true;
@@ -160,9 +161,18 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
     }
 
     const key = `${batch.id}:${studentId}`;
-    setTogglingKey(key);
+    const targetStu = (batch.students || []).find((s) => Number(s.id) === studentId);
+    const prevStatus = targetStu?.course_progress_status ?? 'in_progress';
+    const prevCompletedAt = targetStu?.course_completed_at ?? null;
+    const optimisticCompletedAt = nextCompleted ? new Date().toISOString() : null;
 
-    // Optimistic UI feedback inside batch & drawer
+    setTogglingKeys((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+
+    // Immediate optimistic update without page reload
     setBatches((prev) =>
       prev.map((b) =>
         b.id !== batch.id
@@ -174,7 +184,7 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
                   ? {
                       ...s,
                       course_progress_status: nextCompleted ? 'completed' : 'in_progress',
-                      course_completed_at: nextCompleted ? new Date().toISOString() : null,
+                      course_completed_at: optimisticCompletedAt,
                     }
                   : s
               ),
@@ -190,6 +200,13 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
         staff_id: batch.trainer_id,
       });
 
+      if (res.batch_auto_closed || res.batch_status) {
+        const updatedStatus = res.batch_auto_closed ? 'Completed' : (res.batch_status || batch.status);
+        setBatches((prev) =>
+          prev.map((b) => (b.id === batch.id ? { ...b, status: updatedStatus } : b))
+        );
+      }
+
       if (res.batch_auto_closed) {
         triggerToast('All students completed! Batch automatically closed as Completed.', 'success');
         if (!showCompleted && drawerBatchId === batch.id) {
@@ -201,13 +218,33 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
           nextCompleted ? 'success' : 'info'
         );
       }
-
-      await loadData();
     } catch (err: any) {
+      // Revert only the failed student row cleanly
+      setBatches((prev) =>
+        prev.map((b) =>
+          b.id !== batch.id
+            ? b
+            : {
+                ...b,
+                students: b.students.map((s) =>
+                  Number(s.id) === studentId
+                    ? {
+                        ...s,
+                        course_progress_status: prevStatus,
+                        course_completed_at: prevCompletedAt,
+                      }
+                    : s
+                ),
+              }
+        )
+      );
       triggerToast(err?.message || 'Failed to update student completion.', 'warning');
-      await loadData();
     } finally {
-      setTogglingKey(null);
+      setTogglingKeys((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   };
 
@@ -222,12 +259,30 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
     setMarkingAll(true);
     try {
       const closedId = markAllTarget.id;
+      const nowIso = new Date().toISOString();
       const res = await batchPlannerService.toggleCompletion({
         batch_id: closedId,
         student_ids: studentIds,
         completed: true,
         staff_id: markAllTarget.trainer_id,
       });
+
+      setBatches((prev) =>
+        prev.map((b) =>
+          b.id !== closedId
+            ? b
+            : {
+                ...b,
+                status: res.batch_auto_closed ? 'Completed' : (res.batch_status || b.status),
+                students: b.students.map((s) => ({
+                  ...s,
+                  course_progress_status: 'completed',
+                  course_completed_at: s.course_completed_at || nowIso,
+                })),
+              }
+        )
+      );
+
       setMarkAllTarget(null);
       if (res.batch_auto_closed) {
         triggerToast('All students completed! Batch automatically closed as Completed.', 'success');
@@ -237,7 +292,6 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
       } else {
         triggerToast(`Marked ${studentIds.length} student(s) completed.`, 'success');
       }
-      await loadData();
     } catch (err: any) {
       triggerToast(err?.message || 'Failed to mark all students completed.', 'warning');
     } finally {
@@ -578,261 +632,302 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
         </div>
       )}
 
-      {/* Slide-Over Detail Checklist Drawer */}
-      {drawerBatch && (
-        <div
-          className="planner-drawer-backdrop"
-          onClick={() => {
-            if (!markingAll) setDrawerBatchId(null);
-          }}
-        >
-          <aside
-            className="planner-drawer-panel"
-            onClick={(e) => e.stopPropagation()}
-            aria-label={`Completion checklist for ${drawerBatch.batch_name}`}
+      {/* Centered Portal Checklist Modal */}
+      {drawerBatch &&
+        createPortal(
+          <div
+            onClick={() => {
+              if (!markingAll) setDrawerBatchId(null);
+            }}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 1200,
+              background: 'rgba(15, 23, 42, 0.62)',
+              backdropFilter: 'blur(4px)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              padding: '16px',
+            }}
           >
-            {/* Drawer Header */}
-            <div className="planner-drawer-header">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      {drawerBatch.batch_name}
-                    </h2>
-                    <span className="pos-code-pill">{drawerBatch.course?.course_name || 'Course'}</span>
-                    <span
-                      style={{
-                        padding: '2px 8px',
-                        borderRadius: '9999px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        background:
-                          String(drawerBatch.status).toLowerCase() === 'completed'
-                            ? 'var(--success-badge-bg)'
-                            : 'var(--primary-muted)',
-                        color:
-                          String(drawerBatch.status).toLowerCase() === 'completed'
-                            ? 'var(--success)'
-                            : 'var(--primary)',
-                      }}
-                    >
-                      {drawerBatch.status}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
-                    Trainer: <strong>{drawerBatch.trainer?.name || '—'}</strong> &bull; {fmtTime12(drawerBatch.start_time)}–{fmtTime12(drawerBatch.end_time)}
-                    {drawerBatch.room_name ? ` • ${drawerBatch.room_name}` : ''}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="icon-button"
-                  onClick={() => setDrawerBatchId(null)}
-                  aria-label="Close checklist drawer"
-                >
-                  <X size={18} />
-                </button>
-              </div>
-
-              {(() => {
-                const total = drawerBatch.students?.length || 0;
-                const done = (drawerBatch.students || []).filter(
-                  (s) => s.course_progress_status === 'completed'
-                ).length;
-                const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-                return (
-                  <div style={{ marginTop: '12px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
-                      <span style={{ color: 'var(--text-secondary)' }}>Batch Completion Progress</span>
-                      <span style={{ color: pct === 100 ? 'var(--success)' : 'var(--primary)' }}>
-                        {done} / {total} Students Completed ({pct}%)
-                      </span>
-                    </div>
-                    <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border-glass)', overflow: 'hidden' }}>
-                      <div
+            <div
+              className="modern-modal-shell"
+              onClick={(e) => e.stopPropagation()}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Completion checklist for ${drawerBatch.batch_name}`}
+              style={{
+                width: '100%',
+                maxWidth: '680px',
+                maxHeight: '86vh',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+              }}
+            >
+              {/* Sticky Modal Header */}
+              <div
+                style={{
+                  padding: '18px 20px 14px',
+                  borderBottom: '1px solid var(--border-glass)',
+                  background: 'var(--bg-card)',
+                  flexShrink: 0,
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <h2 style={{ margin: 0, fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        {drawerBatch.batch_name}
+                      </h2>
+                      <span className="pos-code-pill">{drawerBatch.course?.course_name || 'Course'}</span>
+                      <span
                         style={{
-                          height: '100%',
-                          width: `${pct}%`,
-                          borderRadius: '999px',
-                          background: pct === 100 ? 'var(--success)' : 'var(--primary)',
-                          transition: 'width 0.25s ease',
-                        }}
-                      />
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {/* Drawer Search & Filter Pills */}
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
-                <div style={{ position: 'relative', flex: '1 1 180px' }}>
-                  <Search
-                    size={13}
-                    style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }}
-                  />
-                  <input
-                    type="text"
-                    className="glass-input"
-                    placeholder="Search student in this batch..."
-                    value={drawerSearch}
-                    onChange={(e) => setDrawerSearch(e.target.value)}
-                    style={{ paddingLeft: '30px', height: '34px', fontSize: '12.5px' }}
-                  />
-                </div>
-                <div style={{ display: 'inline-flex', gap: '5px' }}>
-                  {(['all', 'pending', 'completed'] as const).map((f) => (
-                    <button
-                      key={f}
-                      type="button"
-                      className={`quick-pill${drawerFilter === f ? ' active' : ''}`}
-                      onClick={() => setDrawerFilter(f)}
-                      style={{ textTransform: 'capitalize', fontSize: '11.5px' }}
-                    >
-                      {f}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Drawer Student List */}
-            <div className="planner-drawer-body">
-              {drawerStudents.length === 0 ? (
-                <EmptyState
-                  icon="conference-call"
-                  title="No Students Matching Filter"
-                  description="Try clearing the search or filter pills above."
-                />
-              ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
-                  {drawerStudents.map((stu) => {
-                    const isDone = stu.course_progress_status === 'completed';
-                    const fullName = `${stu.first_name || ''} ${stu.last_name || ''}`.replace(/\s+/g, ' ').trim();
-                    const initials = fullName
-                      .split(/\s+/)
-                      .slice(0, 2)
-                      .map((p) => p[0] || '')
-                      .join('')
-                      .toUpperCase() || 'S';
-                    const key = `${drawerBatch.id}:${stu.id}`;
-                    const busy = togglingKey === key;
-
-                    return (
-                      <label
-                        key={stu.id}
-                        style={{
-                          padding: '12px 14px',
-                          borderRadius: '12px',
-                          background: 'var(--bg-main)',
-                          border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          gap: '12px',
-                          cursor: canEdit && !busy ? 'pointer' : 'default',
-                          transition: 'border-color 0.16s ease, background 0.16s ease',
+                          padding: '2px 8px',
+                          borderRadius: '9999px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          background:
+                            String(drawerBatch.status).toLowerCase() === 'completed'
+                              ? 'var(--success-badge-bg)'
+                              : 'var(--primary-muted)',
+                          color:
+                            String(drawerBatch.status).toLowerCase() === 'completed'
+                              ? 'var(--success)'
+                              : 'var(--primary)',
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0, flex: 1 }}>
-                          <span
-                            style={{
-                              width: '34px',
-                              height: '34px',
-                              borderRadius: '10px',
-                              background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
-                              color: isDone ? 'var(--success)' : 'var(--primary)',
-                              fontWeight: 800,
-                              fontSize: '12px',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              justifyContent: 'center',
-                              flexShrink: 0,
-                            }}
-                          >
-                            {initials}
-                          </span>
-                          <div style={{ minWidth: 0, flex: 1 }}>
-                            <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {fullName}
-                            </div>
-                            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
-                              {stu.enrollment_no || stu.student_code || '—'}
-                              {stu.mobile ? ` • ${stu.mobile}` : ''}
-                              {isDone && stu.course_completed_at
-                                ? ` • Done ${new Date(stu.course_completed_at).toLocaleDateString('en-IN')}`
-                                : ''}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
-                          {busy ? (
-                            <span className="spinner spinner-sm" />
-                          ) : (
-                            <span
-                              style={{
-                                display: 'inline-flex',
-                                alignItems: 'center',
-                                gap: '5px',
-                                padding: '4px 10px',
-                                borderRadius: '9999px',
-                                fontSize: '11.5px',
-                                fontWeight: 700,
-                                background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
-                                color: isDone ? 'var(--success)' : 'var(--primary)',
-                                border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--primary-glow)'}`,
-                              }}
-                            >
-                              {isDone && <CheckCircle2 size={12} />}
-                              <span>{isDone ? 'Completed ✓' : 'In Progress'}</span>
-                            </span>
-                          )}
-                          <input
-                            type="checkbox"
-                            checked={isDone}
-                            disabled={!canEdit || busy}
-                            onChange={(e) => handleToggleStudent(drawerBatch, Number(stu.id), e.target.checked)}
-                            style={{ width: '18px', height: '18px', accentColor: 'var(--success)', cursor: canEdit ? 'pointer' : 'default' }}
-                          />
-                        </div>
-                      </label>
-                    );
-                  })}
-                </div>
-              )}
-            </div>
-
-            {/* Drawer Footer */}
-            <div className="planner-drawer-footer">
-              {canEdit && (
-                <button
-                  type="button"
-                  className="glass-btn"
-                  disabled={sendingWaBatchId === drawerBatch.id}
-                  onClick={() => handleSendWhatsapp(drawerBatch)}
-                >
-                  {sendingWaBatchId === drawerBatch.id ? <span className="spinner spinner-sm" /> : <Send size={14} />}
-                  <span>Send Batch WhatsApp</span>
-                </button>
-              )}
-
-              {canEdit &&
-                String(drawerBatch.status).toLowerCase() !== 'completed' &&
-                (drawerBatch.students?.length || 0) > 0 &&
-                (drawerBatch.students || []).some((s) => s.course_progress_status !== 'completed') && (
+                        {drawerBatch.status}
+                      </span>
+                    </div>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: '4px' }}>
+                      Trainer: <strong>{drawerBatch.trainer?.name || '—'}</strong> &bull; {fmtTime12(drawerBatch.start_time)}–{fmtTime12(drawerBatch.end_time)}
+                      {drawerBatch.room_name ? ` • ${drawerBatch.room_name}` : ''}
+                    </div>
+                  </div>
                   <button
                     type="button"
-                    className="btn-primary"
-                    onClick={() => setMarkAllTarget(drawerBatch)}
+                    className="icon-button"
+                    onClick={() => setDrawerBatchId(null)}
+                    aria-label="Close checklist modal"
                   >
-                    <CheckSquare size={15} />
-                    <span>Mark All Completed</span>
+                    <X size={18} />
+                  </button>
+                </div>
+
+                {(() => {
+                  const total = drawerBatch.students?.length || 0;
+                  const done = (drawerBatch.students || []).filter(
+                    (s) => s.course_progress_status === 'completed'
+                  ).length;
+                  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+                  return (
+                    <div style={{ marginTop: '12px' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700, marginBottom: '5px' }}>
+                        <span style={{ color: 'var(--text-secondary)' }}>Batch Completion Progress</span>
+                        <span style={{ color: pct === 100 ? 'var(--success)' : 'var(--primary)' }}>
+                          {done} / {total} Students Completed ({pct}%)
+                        </span>
+                      </div>
+                      <div style={{ height: '8px', borderRadius: '999px', background: 'var(--border-glass)', overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${pct}%`,
+                            borderRadius: '999px',
+                            background: pct === 100 ? 'var(--success)' : 'var(--primary)',
+                            transition: 'width 0.25s ease',
+                          }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Sticky Search & Filter Pills */}
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', marginTop: '12px' }}>
+                  <div style={{ position: 'relative', flex: '1 1 180px' }}>
+                    <Search
+                      size={13}
+                      style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', pointerEvents: 'none' }}
+                    />
+                    <input
+                      type="text"
+                      className="glass-input"
+                      placeholder="Search student in this batch..."
+                      value={drawerSearch}
+                      onChange={(e) => setDrawerSearch(e.target.value)}
+                      style={{ paddingLeft: '30px', height: '34px', fontSize: '12.5px' }}
+                    />
+                  </div>
+                  <div style={{ display: 'inline-flex', gap: '5px' }}>
+                    {(['all', 'pending', 'completed'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        className={`quick-pill${drawerFilter === f ? ' active' : ''}`}
+                        onClick={() => setDrawerFilter(f)}
+                        style={{ textTransform: 'capitalize', fontSize: '11.5px' }}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Independently Scrollable Student Checklist Body */}
+              <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '16px 20px' }}>
+                {drawerStudents.length === 0 ? (
+                  <EmptyState
+                    icon="conference-call"
+                    title="No Students Matching Filter"
+                    description="Try clearing the search or filter pills above."
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '9px' }}>
+                    {drawerStudents.map((stu) => {
+                      const isDone = stu.course_progress_status === 'completed';
+                      const fullName = `${stu.first_name || ''} ${stu.last_name || ''}`.replace(/\s+/g, ' ').trim();
+                      const initials = fullName
+                        .split(/\s+/)
+                        .slice(0, 2)
+                        .map((p) => p[0] || '')
+                        .join('')
+                        .toUpperCase() || 'S';
+                      const key = `${drawerBatch.id}:${stu.id}`;
+                      const busy = togglingKeys.has(key);
+
+                      return (
+                        <label
+                          key={stu.id}
+                          style={{
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            background: 'var(--bg-main)',
+                            border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--border-glass)'}`,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '12px',
+                            cursor: canEdit && !busy ? 'pointer' : 'default',
+                            transition: 'border-color 0.16s ease, background 0.16s ease',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '11px', minWidth: 0, flex: 1 }}>
+                            <span
+                              style={{
+                                width: '34px',
+                                height: '34px',
+                                borderRadius: '10px',
+                                background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
+                                color: isDone ? 'var(--success)' : 'var(--primary)',
+                                fontWeight: 800,
+                                fontSize: '12px',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                              }}
+                            >
+                              {initials}
+                            </span>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--text-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {fullName}
+                              </div>
+                              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: '2px' }}>
+                                {stu.enrollment_no || stu.student_code || '—'}
+                                {stu.mobile ? ` • ${stu.mobile}` : ''}
+                                {isDone && stu.course_completed_at
+                                  ? ` • Done ${new Date(stu.course_completed_at).toLocaleDateString('en-IN')}`
+                                  : ''}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '10px', flexShrink: 0 }}>
+                            {busy ? (
+                              <span className="spinner spinner-sm" />
+                            ) : (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '5px',
+                                  padding: '4px 10px',
+                                  borderRadius: '9999px',
+                                  fontSize: '11.5px',
+                                  fontWeight: 700,
+                                  background: isDone ? 'var(--success-badge-bg)' : 'var(--primary-muted)',
+                                  color: isDone ? 'var(--success)' : 'var(--primary)',
+                                  border: `1px solid ${isDone ? 'var(--success-badge-border)' : 'var(--primary-glow)'}`,
+                                }}
+                              >
+                                {isDone && <CheckCircle2 size={12} />}
+                                <span>{isDone ? 'Completed ✓' : 'In Progress'}</span>
+                              </span>
+                            )}
+                            <input
+                              type="checkbox"
+                              checked={isDone}
+                              disabled={!canEdit || busy}
+                              onChange={(e) => handleToggleStudent(drawerBatch, Number(stu.id), e.target.checked)}
+                              style={{ width: '18px', height: '18px', accentColor: 'var(--success)', cursor: canEdit ? 'pointer' : 'default' }}
+                            />
+                          </div>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Sticky Modal Footer */}
+              <div
+                style={{
+                  padding: '14px 20px',
+                  borderTop: '1px solid var(--border-glass)',
+                  background: 'var(--bg-card)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'flex-end',
+                  gap: '10px',
+                  flexWrap: 'wrap',
+                  flexShrink: 0,
+                }}
+              >
+                {canEdit && (
+                  <button
+                    type="button"
+                    className="glass-btn"
+                    disabled={sendingWaBatchId === drawerBatch.id}
+                    onClick={() => handleSendWhatsapp(drawerBatch)}
+                  >
+                    {sendingWaBatchId === drawerBatch.id ? <span className="spinner spinner-sm" /> : <Send size={14} />}
+                    <span>Send Batch WhatsApp</span>
                   </button>
                 )}
+
+                {canEdit &&
+                  String(drawerBatch.status).toLowerCase() !== 'completed' &&
+                  (drawerBatch.students?.length || 0) > 0 &&
+                  (drawerBatch.students || []).some((s) => s.course_progress_status !== 'completed') && (
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      onClick={() => setMarkAllTarget(drawerBatch)}
+                    >
+                      <CheckSquare size={15} />
+                      <span>Mark All Completed</span>
+                    </button>
+                  )}
+              </div>
             </div>
-          </aside>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       <ConfirmDialog
         isOpen={Boolean(markAllTarget)}

@@ -99,6 +99,8 @@ export interface PlannerStudent {
     start_time: string;
     end_time: string;
     status: string;
+    trainer?: { id: number; name: string } | null;
+    course?: { id: number; course_name: string } | null;
   }>;
   course_progress?: PlannerStudentProgress[];
 }

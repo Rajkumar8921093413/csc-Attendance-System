@@ -14,7 +14,6 @@ import {
   Phone,
   Mail,
   FileText,
-  Sparkles,
   Key,
   Eye,
   EyeOff,
@@ -32,6 +31,7 @@ import { ROYAL_THEME_PALETTES, type ThemeMode, type ThemePalette } from '../cons
 import RolesManager from './RolesManager';
 import App3DIcon from './App3DIcon';
 import AppLoader from './AppLoader';
+import AiMascotAvatar from './AiMascotAvatar';
 import { apiFetch } from '../utils/api';
 import {
   getWhatsAppConfig,
@@ -53,6 +53,7 @@ interface SettingsTabProps {
   triggerToast: (msg: string, type?: 'success' | 'info') => void;
   instituteProfile: InstituteProfile;
   setInstituteProfile: (profile: InstituteProfile) => void;
+  onOpenRoles?: () => void;
 }
 
 const SettingsTab: React.FC<SettingsTabProps> = ({
@@ -66,7 +67,8 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
   setFaceAiActive,
   triggerToast,
   instituteProfile,
-  setInstituteProfile
+  setInstituteProfile,
+  onOpenRoles
 }) => {
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'hardware' | 'ai_config' | 'whatsapp' | 'config' | 'security' | 'roles'>('profile');
   const [isSaving, setIsSaving] = useState(false);
@@ -382,14 +384,20 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
           </button>
 
           <button
-            onClick={() => setActiveSubTab('roles')}
+            onClick={() => {
+              if (onOpenRoles) {
+                onOpenRoles();
+              } else {
+                setActiveSubTab('roles');
+              }
+            }}
             style={{
               padding: '12px 16px', borderRadius: '12px', border: 'none', background: activeSubTab === 'roles' ? 'var(--accent-purple)' : 'transparent',
               color: activeSubTab === 'roles' ? '#fff' : 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '12px',
               fontWeight: activeSubTab === 'roles' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <App3DIcon name="shield" size={18} /> Roles & Permissions
+            <App3DIcon name="shield" size={18} /> Roles &amp; Permissions
           </button>
           <button
             onClick={() => setActiveSubTab('config')}
@@ -421,7 +429,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               fontWeight: activeSubTab === 'ai_config' ? '600' : '500', cursor: 'pointer', transition: 'all 0.2s', textAlign: 'left'
             }}
           >
-            <App3DIcon name="ai" size={18} /> AI Configuration
+            <AiMascotAvatar size={20} variant="head" animated={false} /> AI Configuration
           </button>
 
           <button
@@ -627,7 +635,7 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
               <div style={{ position: 'absolute', top: -100, right: -100, width: 250, height: 250, background: 'var(--secondary)', filter: 'blur(120px)', opacity: 0.15, borderRadius: '50%', pointerEvents: 'none' }}></div>
               
               <h3 style={{ margin: '0 0 24px 0', fontSize: '20px', display: 'flex', alignItems: 'center', gap: '10px' }}>
-                <Sparkles size={24} color="var(--secondary)" /> Gemini AI Configuration
+                <AiMascotAvatar size={26} variant="head" animated={false} /> Gemini AI Configuration
               </h3>
               
               <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: '24px' }}>
@@ -1434,7 +1442,29 @@ const SettingsTab: React.FC<SettingsTabProps> = ({
 
           {activeSubTab === 'roles' && (
             <div className="fade-in" style={{ flex: 1, minHeight: 0 }}>
-              <RolesManager triggerToast={triggerToast} />
+              {onOpenRoles ? (
+                <div className="glass-panel" style={{ padding: '28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '14px', minWidth: 0 }}>
+                    <span className="royal-icon-badge royal-icon-badge-md" style={{ background: 'var(--primary-muted)' }}>
+                      <App3DIcon name="shield" size={26} />
+                    </span>
+                    <div>
+                      <h4 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        Dedicated Roles &amp; Permissions Studio
+                      </h4>
+                      <p style={{ margin: '4px 0 0', fontSize: '13px', color: 'var(--text-secondary)' }}>
+                        Manage user roles, domain permission matrices, and quick presets in full-screen workspace.
+                      </p>
+                    </div>
+                  </div>
+                  <button type="button" className="btn-primary" onClick={onOpenRoles}>
+                    <App3DIcon name="shield" size={16} />
+                    <span>Manage Roles &amp; Permissions</span>
+                  </button>
+                </div>
+              ) : (
+                <RolesManager triggerToast={(msg, type) => triggerToast(msg, type === 'warning' ? 'info' : type)} />
+              )}
             </div>
           )}
           

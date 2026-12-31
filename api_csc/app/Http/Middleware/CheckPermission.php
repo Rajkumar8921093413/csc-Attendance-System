@@ -29,7 +29,7 @@ class CheckPermission
         }
 
         // Super Admin bypass
-        if ($user->role->role_name === 'Super Admin') {
+        if (strtolower(trim((string) $user->role->role_name)) === 'super admin') {
             return $next($request);
         }
 

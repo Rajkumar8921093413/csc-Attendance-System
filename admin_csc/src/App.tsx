@@ -31,7 +31,7 @@ import BatchAddEditPage from './components/BatchAddEditPage';
 import BatchViewPage from './components/BatchViewPage';
 import BatchPlannerTab from './components/BatchPlannerTab';
 import StaffBatchesTab from './components/StaffBatchesTab';
-import TimetableTab from './components/TimetableTab';
+import RolesManager from './components/RolesManager';
 import OffersTab from './components/OffersTab';
 import FeesTab from './components/FeesTab';
 import ExpensesTab from './components/ExpensesTab';
@@ -64,7 +64,9 @@ function App() {
   const [theme, setTheme] = useState<ThemeMode>(getStoredThemeMode);
   const [palette, setPalette] = useState<ThemePalette>(getStoredThemePalette);
   const [activeTab, setActiveTab] = useState<string>(() => {
-    return sessionStorage.getItem('csc_active_tab') || 'dashboard';
+    const saved = sessionStorage.getItem('csc_active_tab');
+    if (saved === 'timetable') return 'batch_planner';
+    return saved || 'dashboard';
   });
   const [isPackageModalOpen, setIsPackageModalOpen] = useState(false);
   const [selectedLeadForAdmission, setSelectedLeadForAdmission] = useState<StudentLead | null>(null);
@@ -1247,8 +1249,8 @@ function App() {
                 />
               )}
 
-              {activeTab === 'timetable' && (
-                <TimetableTab />
+              {activeTab === 'roles' && (
+                <RolesManager triggerToast={triggerToast} currentUser={currentUser} />
               )}
 
               {activeTab === 'expenses' && (
@@ -1307,6 +1309,7 @@ function App() {
                   triggerToast={triggerToast}
                   instituteProfile={instituteProfile}
                   setInstituteProfile={setInstituteProfile}
+                  onOpenRoles={() => setActiveTab('roles')}
                 />
               )}
 
