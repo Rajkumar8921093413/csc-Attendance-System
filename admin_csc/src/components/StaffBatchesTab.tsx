@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
@@ -61,6 +61,11 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
 
   useEscapeKey(drawerBatchId !== null && !markAllTarget && !markingAll, () => setDrawerBatchId(null));
 
+  const triggerToastRef = useRef(triggerToast);
+  useEffect(() => {
+    triggerToastRef.current = triggerToast;
+  }, [triggerToast]);
+
   const checkPermission = (action: 'view' | 'edit') => {
     if (currentUser?.role === 'Super Admin') return true;
     const perm = currentUser?.permissions?.find((p: any) => p.module_name === 'batches');
@@ -68,18 +73,18 @@ const StaffBatchesTab: React.FC<StaffBatchesTabProps> = ({ currentUser, triggerT
   };
   const canEdit = checkPermission('edit');
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const data = await batchPlannerService.bootstrap(showCompleted);
       setStaffList(data.staff || []);
       setBatches(data.batches || []);
     } catch (err: any) {
-      triggerToast(err?.message || 'Failed to load trainer batches.', 'warning');
+      triggerToastRef.current(err?.message || 'Failed to load trainer batches.', 'warning');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, [showCompleted, triggerToast]);
+  }, [showCompleted]);
 
   useEffect(() => {
     loadData();

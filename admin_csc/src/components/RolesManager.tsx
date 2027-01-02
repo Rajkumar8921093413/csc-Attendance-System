@@ -7,11 +7,11 @@ import {
   Save,
   Search,
   Shield,
-  Sparkles,
   Trash2,
   Users,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AiMascotAvatar from './AiMascotAvatar';
 import AppLoader from './AppLoader';
 import ConfirmDialog from './ConfirmDialog';
 import EmptyState from './EmptyState';
@@ -789,7 +789,7 @@ const RolesManager: React.FC<RolesManagerProps> = ({ triggerToast, currentUser }
                 {!isReadOnly && (
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-muted)', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <Sparkles size={12} style={{ color: 'var(--primary)' }} /> Quick Presets:
+                      <AiMascotAvatar size={16} variant="head" animated={false} /> Quick Presets:
                     </span>
                     <button type="button" className="quick-pill" onClick={() => applyPreset('admin')}>
                       Admin Full

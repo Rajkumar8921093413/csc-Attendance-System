@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import PANDA_AI_ICON from '../assets/mascot/panda-ai-icon.png';
 import PANDA_STATIC_SRC from '../assets/mascot/csc-panda.png';
 import PANDA_IDLE_WEBP from '../assets/mascot/panda-idle.webp';
 import PANDA_HOVER_WEBP from '../assets/mascot/panda-hover.webp';
@@ -61,12 +62,9 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
         style={{
           width: `${size}px`,
           height: `${size}px`,
-          borderRadius: '50%',
-          overflow: 'hidden',
           display: 'inline-flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.95), var(--primary-muted))',
           flexShrink: 0,
         }}
         aria-hidden="true"
@@ -83,16 +81,14 @@ const AiMascotAvatar: React.FC<AiMascotAvatarProps> = ({
           </span>
         ) : (
           <img
-            src={PANDA_STATIC_SRC}
+            src={PANDA_AI_ICON}
             alt=""
             draggable={false}
             onError={() => setStaticFailed(true)}
             style={{
               width: '100%',
               height: '100%',
-              objectFit: 'cover',
-              objectPosition: '54% 25%',
-              transform: 'scale(1.45)',
+              objectFit: 'contain',
               filter: isOffline ? 'grayscale(0.75) opacity(0.75)' : undefined,
               pointerEvents: 'none',
             }}

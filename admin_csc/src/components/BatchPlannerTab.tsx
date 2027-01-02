@@ -8,7 +8,6 @@ import {
   Clock,
   Users,
   AlertTriangle,
-  Sparkles,
   UserPlus,
   Calendar,
   Send,
@@ -18,6 +17,7 @@ import {
   User,
 } from 'lucide-react';
 import App3DIcon from './App3DIcon';
+import AiMascotAvatar from './AiMascotAvatar';
 import AppLoader from './AppLoader';
 import EmptyState from './EmptyState';
 import {
@@ -1486,7 +1486,7 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
               }}
               title="Auto-match unassigned students to open slots or recommend clash-free new batches"
             >
-              <Sparkles size={15} />
+              <AiMascotAvatar size={18} variant="head" animated={false} />
               <span>
                 Smart Predict
                 {smartPredictions.existingMatches.length + smartPredictions.newBatchSuggestions.length > 0
@@ -1511,7 +1511,7 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
               onClick={handlePublishAll}
               style={{ opacity: dirtyBatches.length === 0 ? 0.65 : 1 }}
             >
-              {publishing ? <AppLoader variant="button" /> : <Sparkles size={15} />}
+              {publishing ? <AppLoader variant="button" /> : <AiMascotAvatar size={18} variant="head" animated={false} />}
               <span>
                 {publishing
                   ? 'Publishing...'
@@ -2153,7 +2153,7 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
                       >
                         <div style={{ minWidth: 0, flex: 1 }}>
                           <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--primary)', display: 'flex', alignItems: 'center', gap: '4px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                            <Sparkles size={11} style={{ flexShrink: 0 }} />
+                            <AiMascotAvatar size={15} variant="head" animated={false} />
                             <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                               Best Match: {fmtTime12(recommendedSlot.start_time)}–{fmtTime12(recommendedSlot.end_time)} &bull; {recommendedSlot.course_name} ({recommendedSlot.trainer_name.split(' ')[0]})
                             </span>
@@ -2690,7 +2690,7 @@ const BatchPlannerTab: React.FC<BatchPlannerTabProps> = ({
               <div className="modern-modal-header">
                 <div className="modern-modal-title-group">
                   <div className="modern-modal-icon" style={{ background: 'var(--primary-muted)', color: 'var(--primary)' }}>
-                    <Sparkles size={19} />
+                    <AiMascotAvatar size={24} variant="head" animated={false} />
                   </div>
                   <div>
                     <h3 style={{ margin: 0, fontSize: '17px', fontWeight: 800, color: 'var(--text-primary)' }}>

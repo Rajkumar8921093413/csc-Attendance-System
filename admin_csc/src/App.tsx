@@ -678,10 +678,10 @@ function App() {
     }
   }, [isLoggedIn]);
 
-  // Function to show toast
-  const triggerToast = (message: string, type: 'success' | 'info' | 'warning' = 'success') => {
+  // Function to show toast (ref-stable so child effects never re-run on toast updates)
+  const triggerToast = useCallback((message: string, type: 'success' | 'info' | 'warning' = 'success') => {
     setToast({ show: true, message, type });
-  };
+  }, []);
 
   const handleLoginSubmit = async (emailVal: string, passwordVal: string) => {
     if (!emailVal.trim() || !passwordVal.trim()) {

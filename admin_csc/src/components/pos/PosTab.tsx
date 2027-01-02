@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { RotateCcw, Plus, Trash2, ChevronDown, ChevronRight, CheckCircle2, Save, Phone, Printer, Sparkles } from 'lucide-react';
+import { RotateCcw, Plus, Trash2, ChevronDown, ChevronRight, CheckCircle2, Save, Phone, Printer } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import App3DIcon from '../App3DIcon';
+import AiMascotAvatar from '../AiMascotAvatar';
 import AppLoader from '../AppLoader';
 import TableSkeleton from '../TableSkeleton';
 import EmptyState from '../EmptyState';
@@ -965,7 +966,7 @@ const PosTab: React.FC<PosTabProps> = ({
                         onClick={handleAutoFillLowStockToPurchase}
                         title="Pre-fill all low stock items into Quick Purchase bill"
                       >
-                        <Sparkles size={13} />
+                        <AiMascotAvatar size={16} variant="head" animated={false} />
                         <span>Auto-Fill Low Stock to Purchase ({allLowStockItems.length || lowStockCount})</span>
                       </button>
                     )}

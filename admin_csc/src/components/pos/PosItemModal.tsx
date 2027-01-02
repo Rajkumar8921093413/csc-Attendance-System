@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Save, Zap, Check, Sparkles } from 'lucide-react';
+import { X, Save, Zap, Check } from 'lucide-react';
 import App3DIcon from '../App3DIcon';
+import AiMascotAvatar from '../AiMascotAvatar';
 import AppLoader from '../AppLoader';
 import { useEscapeKey } from '../../hooks/useEscapeKey';
 import { useFormHotkeys } from '../../hooks/useFormHotkeys';
@@ -462,7 +463,7 @@ const PosItemModal: React.FC<PosItemModalProps> = ({
                   lineHeight: 1.4,
                 }}
               >
-                <Sparkles size={14} color="var(--primary)" style={{ flexShrink: 0 }} />
+                <AiMascotAvatar size={16} variant="head" animated={false} />
                 <span>
                   {selectedCourseIds.length > 0 ? (
                     <>

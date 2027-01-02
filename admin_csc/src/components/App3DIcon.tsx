@@ -1,4 +1,5 @@
 import React from 'react';
+import PANDA_AI_ICON from '../assets/mascot/panda-ai-icon.png';
 
 export type Icon3DName =
   | 'control-panel'
@@ -73,7 +74,7 @@ const App3DIcon: React.FC<App3DIconProps> = ({
 }) => {
   return (
     <img
-      src={`/icons/3d/${name}.png`}
+      src={name === 'ai' ? PANDA_AI_ICON : `/icons/3d/${name}.png`}
       alt={alt}
       width={size}
       height={size}
